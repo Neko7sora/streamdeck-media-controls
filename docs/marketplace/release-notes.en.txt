@@ -1,9 +1,0 @@
-Media Controls 1.1.0
-
-Adds support for macOS 13 or later on Apple silicon and Intel. Control playback in Music and Spotify, adjust system volume, and connect Chrome. On macOS, native artwork and per-app volume are unavailable.
-
-Now Playing keys and dials show when Chrome video is in Picture-in-Picture. Chrome can use a page's artwork when track artwork is missing and use a higher-resolution copy when it matches. This update also fixes repeated disconnect notices and keeps seek requests within the available timeline.
-
-You can turn off Chrome integration and register the extension again from Stream Deck. This update also changes authentication for the local Chrome bridge. If you previously set it up, register Chrome integration again and fully reopen Chrome after updating.
-
-This release ships without iCUE integration. It requires Stream Deck 7.1 or later and runs on Windows 11 or later (x64) or macOS 13 or later. Chrome integration remains optional.
