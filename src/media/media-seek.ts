@@ -16,7 +16,10 @@ export function seekPosition(media: MediaItem | null, position: number): number 
   let nearest: number | undefined;
   for (const [start, end] of ranges) {
     if (start === undefined || end === undefined) continue;
-    const candidate = Math.max(start, Math.min(end, position));
+    const lower = Math.max(start, t.min_seek_sec);
+    const upper = Math.min(end, t.max_seek_sec);
+    if (lower > upper) continue;
+    const candidate = Math.max(lower, Math.min(upper, position));
     if (nearest === undefined || Math.abs(position - candidate) < Math.abs(position - nearest)) nearest = candidate;
   }
   if (nearest === undefined) throw new Error("Seek unavailable");

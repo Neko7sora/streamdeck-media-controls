@@ -50,6 +50,13 @@ test('seek bounds respect nonzero starts, browser gaps and unsupported sessions'
  assert.throws(()=>seekPosition(media,NaN),/unavailable/);
 });
 
+test('browser seeks stay within both the timeline and the reported ranges',()=>{
+ const browser={...media,source:'chrome',browser_media:{seekable_ranges:[[0,20],[90,150]]}};
+ assert.equal(seekPosition(browser,0),10);
+ assert.equal(seekPosition(browser,150),110);
+ assert.throws(()=>seekPosition({...browser,browser_media:{seekable_ranges:[[120,150]]}},100),/unavailable/);
+});
+
 test('small ticks accumulate across browser seek gaps without repeating the same command',async()=>{
  const dial=new DialSeeking(),sent=[],send=async p=>{sent.push(p);};
  const browser={...media,source:'chrome',timeline:{...media.timeline,position_sec:30},
