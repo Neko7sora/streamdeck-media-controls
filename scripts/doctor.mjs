@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import manifest from '../dev.n7s.media-controls.sdPlugin/manifest.json' with { type: 'json' };
+import packageJson from '../package.json' with { type: 'json' };
 
 let failures = 0;
 function report(ok, label, advice) {
@@ -9,7 +10,8 @@ function report(ok, label, advice) {
 }
 const nodeMajor = Number(manifest.Nodejs.Version);
 report(Number(process.versions.node.split('.')[0]) >= nodeMajor, `Node ${process.versions.node}`, `Install Node.js ${nodeMajor} or later.`);
-for (const name of ['typescript', 'esbuild', 'sharp', 'icuewidget-cli']) {
+const dependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
+for (const name of Object.keys(dependencies).sort()) {
   report(existsSync(new URL(`../node_modules/${name}/package.json`, import.meta.url)), name, 'Run npm ci from the repository root.');
 }
 const git = spawnSync('git', ['--version'], { encoding: 'utf8', windowsHide: true });

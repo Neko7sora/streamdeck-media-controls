@@ -15,7 +15,7 @@ node --test --test-name-pattern="seek" tests/media-seek.test.mjs
 
 ## セットアップと検証のトラブル対応
 
-`npm run doctor` は Node.js・主要依存・Git の不足を終了コード 1 で報告します。Rust の有無も表示します。Windows SDK、C++ リンカー、ブラウザの確認は、該当するビルドやテストを実行して行います。
+`npm run doctor` は Node.js・package.json に記載した直接依存（開発用を含む）・Git の不足を終了コード 1 で報告します。Rust の有無も表示します。Windows SDK、C++ リンカー、ブラウザの確認は、該当するビルドやテストを実行して行います。
 
 | 症状 | 確認すること |
 |---|---|
