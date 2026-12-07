@@ -6,7 +6,7 @@
 
 ## 最初のセットアップ
 
-Git と Volta を用意してください。クローンしたリポジトリで `node` や `npm` を実行すると、Volta が [package.json](package.json) に固定した Node.js 26 を使用します。CI も同じバージョン設定を読み込みます。Windows x64 と macOS で、Stream Deck、iCUE、Rust、Playwright 用 Chromium を導入せずに下記の検証を実行できます。[Volta のインストール手順](https://docs.volta.sh/guide/getting-started)
+Git と Node.js 26 以降を用意します。Volta を使うと、CI と同じく [package.json](package.json) で固定した Node.js が選ばれます。高速チェックは Windows x64 と macOS で実行でき、Stream Deck、iCUE、Rust、Playwright 用 Chromium の導入は不要です。[Volta のインストール手順](https://docs.volta.sh/guide/getting-started)
 
 1. GitHub でこのリポジトリをフォークします。
 2. `YOUR-USERNAME` を自分の GitHub ユーザー名に置き換え、クローンして作業ブランチを作ります。
@@ -30,13 +30,9 @@ Git と Volta を用意してください。クローンしたリポジトリで
 
 ## 変更するファイルと検証を選ぶ
 
-| やりたいこと | 編集先と手元での確認 |
-|---|---|
-| 説明や手順を直す | [README](README.md) や [利用者向け FAQ](docs/faq.ja.md) を編集し、`npm run consistency:check` を実行します。 |
-| 表示文言を直す | [翻訳元](locales/README.md) を編集し、`npm run locales:build` で再生成します。生成ファイルも変更に含めます。 |
-| メディア選択ロジックを直す | [media-model.ts](src/media/media-model.ts) を編集し、`node --test tests/media-model.test.mjs` で確認します。 |
-
-ほかの機能の編集先は [ソース構成](docs/source-structure.md)、Chrome、描画、iCUE、ネイティブなどの追加検証は [変更別の検査一覧](docs/development.md#変更に応じた追加検査) を参照してください。
+- 説明や手順を直すときは、対象の文書を [ドキュメント一覧](docs/README.md) で探します。
+- 画面の文言は [翻訳カタログ](locales/README.md) を編集し、`npm run locales:build` で再生成したファイルも差分に含めます。
+- 機能の編集先は [ソース構成](docs/source-structure.md)、実行するテストは [変更別の検査一覧](docs/development.md#変更に応じた追加検査) で確認します。
 
 ## プルリクエストを送る
 
@@ -48,15 +44,6 @@ Git と Volta を用意してください。クローンしたリポジトリで
 
 Bug reports, feature proposals, documentation, translations, and code changes are welcome. Small fixes can go straight to a pull request. Discuss larger changes in [GitHub Issues](https://github.com/Neko7sora/streamdeck-media-controls/issues).
 
-Install Git and Volta, fork the repository, clone your fork, and create a branch. Volta and CI use the Node.js version pinned in [package.json](package.json). Run these commands from the repository root on Windows x64 or macOS. [Volta installation guide](https://docs.volta.sh/guide/getting-started)
+Install Git and Node.js 26 or later. Volta selects the version pinned in [package.json](package.json), which CI also uses. Fork and clone the repository, create a branch, then run `npm ci`, `npm run doctor` and `npm run check:fast` from the repository root. [Volta installation guide](https://docs.volta.sh/guide/getting-started)
 
-```sh
-node --version
-npm ci
-npm run doctor
-npm run check:fast
-```
-
-The fast check needs no Stream Deck, iCUE, Rust build, or Playwright browser download. For a documentation-only edit, run `npm run consistency:check`. For translations, edit the [source catalogs](locales/README.md), run `npm run locales:build`, and include the generated changes. Use the [source layout](docs/source-structure.md) to locate code and the [development guide](docs/development.md#変更に応じた追加検査) to select additional checks.
-
-Push your branch to your fork and open a pull request against `main`. Explain the change and record what you tested, the results, and any checks you could not run. Issues and pull requests can be written in English or Japanese.
+Find the relevant files and checks in the [documentation index](docs/README.md). For documentation-only edits, run `npm run consistency:check`. Open a pull request from your fork against `main` and include the reason for the change, the checks you ran and any checks still pending. Issues and pull requests can be written in English or Japanese.

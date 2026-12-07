@@ -1,6 +1,6 @@
 # macOS 開発版
 
-macOS 13 以降、Stream Deck 7.1 以降を対象にしたソース実装です。プラグインは Stream Deck 同梱の Node.js 26 で実行し、ソースからのビルドには Node.js 26 以降を使用します。Marketplace の公開済み Windows 版とは別で、macOS の実機受け入れ・公開審査は未完了です。
+macOS 13 以降と Stream Deck 7.1 以降を対象にした開発版です。プラグインは Stream Deck 同梱の Node.js 26 で動作し、ソースからのビルドには Node.js 26 以降を使います。macOS での実機受け入れと公開審査は未完了です。
 
 ## 対応範囲
 
@@ -31,7 +31,7 @@ npm run link
 
 Rust / Xcode のコンパイルは不要です。macOS 標準の `/usr/bin/osascript` で JavaScript for Automation を実行します。画像処理の sharp はビルドした Mac のアーキテクチャ向けに同梱されます。Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos.txt` に生成し、既存の Windows 用一覧も保持します。
 
-[GitHub Actions](../README.md#github-actions-でビルド) は Windows x64・Apple Silicon・Intel の各ビルドを1つのインストーラーへ統合します。Mac のライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` として両方を同梱し、同じパッケージから各環境で画像描画を確認します。ローカルの `npm run build` は従来どおり実行環境の資産だけを生成します。`npm run pack` は従来の正式リリース手順です。macOS の正式配布は別途、実機検証と公開前の確認が必要です。
+動作確認用のインストーラーは GitHub Actions からも入手できます。Windows x64・Apple Silicon・Intel の資産を同梱し、Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` に分けて収録します。[GitHub Actions でビルド](build.md#github-actions-でビルド)
 
 ### Chrome 連携の登録
 

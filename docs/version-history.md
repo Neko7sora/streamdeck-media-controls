@@ -1,16 +1,18 @@
 # リリース履歴
 
-## 1.0.1（公開準備中）
+## 1.0.1
+
+ストア掲載の更新日は Windows 版が 2026-11-03、Chrome 拡張が 2026-11-02 です。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)・[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
 
 - ダイヤルを連続して回した際、早送り・巻き戻しが1回分反映されない不具合を修正。
 - Chrome 連携のローカル通信を、ユーザー専用証明書で接続先を検証する HTTPS に変更。
 - npm の検査・パッケージ作成手順を修正し、公開前の確認が未完了の場合の案内を改善。
 
-Chrome 連携を利用している場合は、更新後に [セットアップガイド](marketplace/setup.md) に従ってローカル連携を再登録してください。
+以前の HTTP 方式から更新する場合は、ローカル連携を再登録してください。[Chrome 連携の更新手順](faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
 
 ## 1.0.0 (STABLE)
 
-Media Controls の初回 STABLE リリースです。プラグインは [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc) で無料公開中、任意の Chrome 拡張は [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) で公開中です。Windows 11 以降（x64）、Stream Deck 7.1 以降に対応します。
+Media Controls の初回安定版です。Windows 11 以降（x64）と Stream Deck 7.1 以降に対応します。
 
 - 再生／一時停止、停止、前へ／次への移動と、再生対象の選択。
 - PC全体または選択したアプリの音量・ミュート操作。
@@ -26,7 +28,7 @@ Chrome 連携には、Chrome 111 以降、Chrome Web Store からの拡張機能
 
 Windows x64 のビルド・API 読み取り・自動テストの結果、実機・実サイトの確認記録、更新時の検査手順は [ガイドライン総合監査](guideline-audit.md) を参照してください。
 
-導入・操作手順は [README](../README.md)、英語のリリースノートは [release-notes.en.txt](marketplace/release-notes.en.txt) を参照してください。
+現在の導入・操作手順は [よくある質問](faq.ja.md)、英語のリリースノートは [release-notes.en.txt](marketplace/release-notes.en.txt) を参照してください。
 
 ### 公開前の開発記録
 

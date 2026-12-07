@@ -1,6 +1,6 @@
 # 開発と検証
 
-作業環境のセットアップとプルリクエストの手順は [貢献ガイド](../CONTRIBUTING.md) を参照してください。
+作業環境の準備とプルリクエストの手順は [貢献ガイド](../CONTRIBUTING.md)、インストーラーの作成は [ビルドと配布](build.md) を参照してください。
 
 ## 日常の検証
 
@@ -39,18 +39,31 @@ node --test --test-name-pattern="seek" tests/media-seek.test.mjs
 | iCUE ウィジェット／内蔵・独立ブリッジ | `tests/icue-widget.test.mjs`、`tests/icue-server.test.mjs`、`tests/icue-runtime.test.mjs`、`tests/icue-integration.test.mjs`、`tests/plugin-routing.test.mjs`、`tests/settings.test.mjs`、`npm run icue:check`、`npm run test:icue:e2e`、`npm run icue:pack`、`npm run icue:bridge:pack`。ネイティブ変更時はRustテストとビルドも実施。実機確認は別途 iCUE / XENEON EDGE で実施 |
 | 文書・コマンド・バージョン | `npm run consistency:check` |
 
-macOS のビルド・権限・検証は [macOS ガイド](macos.md) を参照してください。`npm run build` はホスト OS に対応するヘルパーを同梱します。
+### OS・ブラウザ固有の検査
 
-[GitHub Actions](../.github/workflows/build.yml) は3環境のビルドを `scripts/assemble-universal.mjs` で統合します。共通ファイルが一致し、Windows x64・macOS arm64・macOS x64 の資産とライセンス一覧が揃っていることを検査します。統合後に `npm run build` や `npm run pack:review` を実行すると画像ランタイムがホスト用だけに作り直されるため、統合先へ直接 `scripts/check-package.mjs --universal --plugin <パス>` と `scripts/validate-plugin.mjs <パス>` を実行し、Elgato CLI でパッケージ化します。最終インストーラーは全3環境で展開・検査します。手動実行と成果物の取得は [README](../README.md#github-actions-でビルド) を参照してください。
+- Node.js と `@types/node` はプラグイン実行環境の26系に合わせています。型検査は TypeScript 7、Chrome 拡張の静的検査は Node.js と Acorn を使用します。依存バージョンは `package-lock.json` で固定します。
+- Chrome と iCUE のブラウザテストは Playwright の Chromium を共用します。初回と Playwright の更新後に `npm run test:chrome:install` を実行します。
+- Rust があれば macOS でも `npm run test:native` で差分 JSON とメディアキーの対応表を検証できます。Windows API のテストと Windows 用ヘルパーのビルドは [Windows x64 ビルド](build.md#windows-x64-ビルド) の環境で実施してください。macOS の権限と検証は [macOS 開発版](macos.md) を参照してください。
+- iCUE の高速チェックは JS 構文・公式 CLI によるソース検証・単体テストを含みます。Chromium と iCUE / XENEON EDGE 実機の検査はそれぞれ実施します。インポーターと CLI の権限表記の差は [Edge Media Deck](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) にまとめています。
 
-Rust が導入済みなら、macOS でも `npm run test:native` で差分 JSON の生成とメディアキーの対応表を検証できます。Windows API を使うテストと Windows 用ヘルパーのビルドには、Windows x64 の Developer PowerShell for Visual Studio と C++ ビルドツールが必要です。実ブラウザテストの初回準備は `npm run test:chrome:install` です。これらを実行できない場合は未検証として記録します。
+## Chrome 拡張の手動登録
 
-iCUEのブラウザテストも既存のPlaywright / Chromiumを共用します。`check:fast` はウィジェットのJS構文、公式CLIのソース検証、単体テストを含みます。ブラウザテスト、ネイティブビルド、配布物生成は含みません。初期値のブリッジモードはStream Deckプラグイン内で自動起動し、既存Rustヘルパー・メディア状態・Chrome接続を共有します。Stream Deckアプリなしで動作する独立ブリッジも維持します。明示的に切り替えるiCUE標準モードはMedia Data Providerだけを使用します。構成・権限・独立版とのポート競合は [ウィジェット README](../icue-widget/README.md) を参照してください。
+インストール済みのプラグインでは、設定画面の「Chrome 連携を登録」を使えます。通常の導入・接続確認は [利用者向け FAQ](faq.ja.md#chrome-連携) を参照してください。
+
+1. ソースから拡張を試す場合は `chrome://extensions` でデベロッパーモードを有効にし、`chrome-extension` フォルダーを「パッケージ化されていない拡張機能を読み込む」から開きます。
+2. 拡張の「はじめての設定」で、実際に読み込んだ拡張の ID を確認します。ストア版と開発版の ID は異なる場合があります。
+3. Windows で手動登録する場合は Node.js 26 以降を用意し、リポジトリのルートで次を実行します。引数には確認した拡張 ID を指定します。macOS では [macOS 用の登録コマンド](macos.md#chrome-連携の登録) を使います。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-chrome-native-host.ps1 -ExtensionId 確認した拡張ID
+```
+
+`-ExtensionId` は必須です。指定した ID ひとつを現在のユーザーの HKCU に登録します。必要に応じて `-NodePath C:\path\to\node.exe` で Node.js を指定できます。`-DetectOnly` で確認できるのは ID の形式です。拡張の提供元は事前に確認してください。
+
+拡張を再読み込みし、拡張の設定で送信を有効にして保存します。拡張 ID を変更した場合は Chrome を完全に終了してから再起動します。その後、再生ページを再読み込みし、プラグイン設定でセッションを受信できることを確認します。登録の削除方法は [データとプライバシー](marketplace/privacy.md#stopping-use-and-deleting-local-data) を参照してください。
 
 ## 配布前
 
-iCUE 5.52.93のインポーターと公式CLI 0.5.2では自己署名証明書の権限タイプ名と項目名が異なります。`npm run icue:check` は `scripts/check-icue.mjs` 経由で一時コピーだけをCLI表記へ変換し、ソースと配布manifestの `self-signed-certificate` / `domain` を維持します。詳細は [互換性の説明](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) を参照してください。
+`npm run check` は高速チェック、ストア素材の検査、OS 別ビルド、パッケージ資産の検査を実行します。実機操作と公開前の確認記録は [ビルドと配布](build.md#配布前の確認) に沿って確認します。
 
-`npm run check` は高速チェック、ストア素材の検査、OS 別ビルド、パッケージ資産の検査を実行します。正式配布は [README のビルド手順](../README.md#windows-x64-ビルド) と [総合監査](guideline-audit.md) に従います。実機確認・公開者確認の記録は自動テストとは別に必要です。
-
-編集先の一覧は [AGENTS.md](../AGENTS.md)、実装の責務は [ソース構成](source-structure.md)、生成物の編集元は [ドキュメント一覧](README.md) を参照してください。
+実装の責務は [ソース構成](source-structure.md)、エージェント向けの編集先は [AGENTS.md](../AGENTS.md)、文書と生成物の編集元は [ドキュメント一覧](README.md#変更時に照合する編集元) を参照してください。
