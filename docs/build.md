@@ -33,10 +33,10 @@ npm run pack:review
 [Build Windows and macOS](../.github/workflows/build.yml) は push・プルリクエスト・手動実行に対応しています。手動では GitHub の **Actions → Build Windows and macOS → Run workflow** を選びます。
 
 1. ワークフロー全体が成功した実行を開きます。
-2. **Artifacts** から `media-controls-windows-macos-<コミットSHA>` をダウンロードします。保存期間は14日です。
+2. **Artifacts** から通常版の `media-controls-windows-macos-<コミットSHA>` または iCUE 連携を除いた版の `media-controls-windows-macos-no-icue-<コミットSHA>` をダウンロードします。保存期間はどちらも14日です。
 3. ZIP 内の `dev.n7s.media-controls.streamDeckPlugin` を展開し、対象の Windows または Mac で開きます。
 
-CI は Windows x64、macOS Apple Silicon（arm64）、macOS Intel（x64）で検査・ビルドします。`scripts/assemble-universal.mjs` は共通ファイルの一致と各環境のヘルパー・sharp・ライセンス一覧を確認し、単一パッケージ用のディレクトリに統合します。Elgato CLI による検証後にパッケージを作成し、3環境で展開・画像描画を検査します。CI の成果物は動作確認用です。実機操作、Windows API のスモークテスト、Chrome の実ブラウザテストは別途実施します。
+CI は Windows x64、macOS Apple Silicon（arm64）、macOS Intel（x64）で両方の構成を検査・ビルドします。`scripts/assemble-universal.mjs` は共通ファイルの一致と各環境のヘルパー・sharp・ライセンス一覧を確認し、構成ごとに単一パッケージ用のディレクトリへ統合します。Elgato CLI による検証後にパッケージを作成し、3環境で展開・画像描画を検査します。CI の成果物は動作確認用です。実機操作、Windows API のスモークテスト、Chrome の実ブラウザテストは別途実施します。
 
 統合済みディレクトリを手動で検証する場合は、以下のコマンドの `<パス>` を統合先に置き換えます。統合後に `npm run build` や `npm run pack:review` を実行すると、画像ランタイムがホスト用に作り直されます。
 
