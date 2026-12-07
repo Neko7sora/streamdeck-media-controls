@@ -8,6 +8,10 @@ test('display interpolation ticks do not trigger inspector collection work; stat
   state.publish(false);assert.equal(frames,1);assert.equal(changes,0);
   state.ingestChrome(33,0,{title:'Track'},1,'doc');assert.equal(changes,1);
   state.chromeSessions(Date.now()+state.CHROME_TTL);assert.equal(changes,2);
+  const framesAfterExpiry=frames;
+  assert.equal(state.ingestChrome(33,0,null,2,'doc'),true);
+  assert.equal(state.ingestChrome(33,0,{title:''},3,'doc'),true);
+  assert.equal(frames,framesAfterExpiry);assert.equal(changes,2);
   stopFrame();stopChanges();
 });
 test("frame isolation, out-of-order rejection, explicit clear and expiry",()=>{
