@@ -54,6 +54,8 @@ npm run chrome:pack
 
 `chrome:pack` は検査後に `media-bridge-<version>.zip` を作成する。ZIP の直下に manifest があり、Windows の実行ファイル、node_modules、秘密トークン、ストア用原稿は含めない。生成物はローカルの提出候補であり、公開済みパッケージそのものの検証記録ではない。更新を提出する場合は、ストアの公開済みバージョンを確認し、更新番号を先に変更する。
 
+[Build Chrome Extension](../.github/workflows/build-chrome.yml) は push・プルリクエスト・手動実行で同じ検査と ZIP 作成を行う。成功した実行の **Artifacts** から `media-bridge-<version>.zip` をそのままダウンロードできる。保存期間は14日間。手動実行は GitHub の **Actions → Build Chrome Extension → Run workflow** から行う。
+
 更新時はダッシュボードとローカル原稿の公開情報を揃え、`npm run chrome:pack -- -Release` でリリース検査を通してから ZIP を作成する。実機確認・ダッシュボード・公開者設定の記録も更新する。
 
 ## 更新時の受け入れチェック
