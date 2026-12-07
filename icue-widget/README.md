@@ -62,7 +62,7 @@ Get-Content "$env:LOCALAPPDATA\StreamDeckMediaControls\icue-token.txt"
 
 ### macOS で独立ブリッジを使う
 
-Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで `node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
+Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで Node.js 26 以降を使い、`node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
 
 Music・Spotify・Chrome とシステム音量の対応範囲は [macOS ガイド](../docs/macos.md) を参照してください。Mac での XENEON EDGE ウィジェット表示・操作は未検証です。
 
@@ -76,7 +76,7 @@ Stream DeckでMedia Controlsのキーまたはダイヤルを選び、設定画�
 
 ### 任意のChrome連携
 
-既存のChrome拡張を導入し、展開したブリッジのフォルダーで、実際の拡張IDを指定して登録します。登録は明示的に実行したときだけHKCUのNative Messaging設定を変更します。
+既存の Chrome 拡張を導入し、展開したブリッジのフォルダーで、実際の拡張 ID を指定して登録します。手動登録には Node.js 26 以降が必要です。登録は明示的に実行したときだけ HKCU の Native Messaging 設定を変更します。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\register-chrome-native-host.ps1 -ExtensionId 実際の拡張ID

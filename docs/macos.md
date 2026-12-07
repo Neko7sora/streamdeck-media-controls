@@ -1,6 +1,6 @@
 # macOS 開発版
 
-macOS 13 以降、Stream Deck 7.1 以降、Node.js 24 以降を対象にしたソース実装です。Marketplace の公開済み Windows 版とは別で、macOS の実機受け入れ・公開審査は未完了です。
+macOS 13 以降、Stream Deck 7.1 以降を対象にしたソース実装です。プラグインは Stream Deck 同梱の Node.js 26 で実行し、ソースからのビルドには Node.js 26 以降を使用します。Marketplace の公開済み Windows 版とは別で、macOS の実機受け入れ・公開審査は未完了です。
 
 ## 対応範囲
 
@@ -33,7 +33,15 @@ Rust / Xcode のコンパイルは不要です。macOS 標準の `/usr/bin/osasc
 
 [GitHub Actions](../README.md#github-actions-でビルド) は Windows x64・Apple Silicon・Intel の各ビルドを1つのインストーラーへ統合します。Mac のライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` として両方を同梱し、同じパッケージから各環境で画像描画を確認します。ローカルの `npm run build` は従来どおり実行環境の資産だけを生成します。`npm run pack` は従来の正式リリース手順です。macOS の正式配布は別途、実機検証と公開前の確認が必要です。
 
+### Chrome 連携の登録
+
 Chrome 拡張の ID を `chrome://extensions` で確認して、プラグイン設定画面の登録ボタンを押します。登録先は `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.n7s.media_controls.json`、許可する拡張は入力した ID ひとつだけです。プラグインまたは Stream Deck の場所を移動した場合は再登録してください。
+
+ソースから手動登録する場合は、Node.js 26 以降を使ってリポジトリのルートで実行します。`<確認した拡張機能ID>` は確認した ID に置き換えてください。
+
+```sh
+node scripts/register-chrome-native-host-macos.mjs '<確認した拡張機能ID>'
+```
 
 認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。macOS 標準の OpenSSL でローカル証明書を作成します。キーチェーンへの追加・システム全体の信頼設定変更は行いません。アンインストール時は上記登録ファイルと専用ディレクトリを削除できます。
 

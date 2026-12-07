@@ -4,6 +4,15 @@ import {mkdtemp,readFile,stat,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {register} from '../scripts/register-chrome-native-host-macos.mjs';
+
+test('macOS registration rejects Node.js 24 before creating the host or manifest',async t=>{
+  const home=await mkdtemp(join(tmpdir(),'sdmc-old-node-'));
+  t.after(()=>rm(home,{recursive:true,force:true}));
+  t.mock.property(process.versions,'node','24.0.0');
+  assert.throws(()=>register('a'.repeat(32),process.execPath,home),/Node\.js 26 or newer is required/);
+  await assert.rejects(stat(join(home,'Library')),{code:'ENOENT'});
+});
+
 test('macOS registration scopes origins and quotes executable paths',async t=>{
   const home=await mkdtemp(join(tmpdir(),"sdmc-'mac-"));t.after(()=>rm(home,{recursive:true,force:true}));
   assert.throws(()=>register('../bad',process.execPath,home));

@@ -6,6 +6,8 @@ Windows のメディア再生、音量調整、メディア情報の表示を St
 
 XENEON EDGE用のiCUEウィジェットは [Edge Media Deck](icue-widget/README.md) を参照してください。メディア情報・アート・再生操作・シーク・プレーヤー選択・マスター／アプリ別音量と任意のChrome連携を使用できます。iCUE用ブリッジはStream Deckプラグイン起動時に自動起動し、メディア状態とChrome接続を共有します。Stream Deckアプリを使わない独立ブリッジも利用できます。`npm run icue:pack` と `npm run icue:bridge:pack` でウィジェットと独立ブリッジの配布物を生成します。
 
+[貢献ガイド / Contributing](CONTRIBUTING.md) に、初回セットアップ、編集先、プルリクエストの送り方をまとめています。
+
 ## インストール / Installation
 
 **[Elgato Marketplace からインストール / Install from Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)**
@@ -69,9 +71,9 @@ v1.0.1 では、ダイヤルを連続して回した際のシーク取りこぼ�
 
 ## Windows x64 ビルド
 
-Codex・開発者向けの編集先と検査手順は [AGENTS.md](AGENTS.md) と [開発ガイド](docs/development.md) を参照してください。通常の変更確認には、Rust ビルド不要の `npm run check:fast` を使用できます。環境の診断は `npm run doctor` で行えます。
+ソースの変更と実機なしでの検証は [貢献ガイド](CONTRIBUTING.md) を参照してください。以下の手順は Windows x64 でのビルドとローカル導入に使用します。
 
-Windows 11 以降（x64）、Stream Deck 7.1+、Node.js 24 以降、Rust MSVC toolchain と Visual Studio C++ Build Tools / Windows SDK が必要です。プラグインの実行には Stream Deck 同梱の Node.js 24 を使用します。CLI はプロジェクト依存に含まれます。
+Windows 11 以降（x64）、Stream Deck 7.1+、Node.js 26 以降、Rust MSVC toolchain と Visual Studio C++ Build Tools / Windows SDK が必要です。プラグインの実行には Stream Deck 同梱の Node.js 26 を使用します。CLI はプロジェクト依存に含まれます。
 
 **Developer PowerShell for Visual Studio（x64）** でリポジトリを開きます。`cargo` / `node` / `npm` が PATH にあることを確認してください。
 
@@ -84,11 +86,11 @@ npm run validate
 npm run pack:review
 ```
 
-`check` はリリース情報・文書リンク・npm コマンド参照の横断検査、JS 構文、TypeScript の SDK 型、JS テスト、Rust release ビルド、パッケージ資産と同梱画像ランタイムを検証します。横断検査だけなら `npm run consistency:check` を使えます。`test:native` は Rust テスト（ローカル実行ファイルの Shell アイコン読み取りを含む）、`test:smoke` は実際の Windows API 読み取り・存在しない対象の操作拒否・終了確認です。再生や音量は変更しません。
+`check` は高速チェックに加え、ストア用の素材、Rust release ビルド、パッケージ資産と同梱画像ランタイムを検証します。`test:native` は Rust テスト（ローカル実行ファイルの Shell アイコン読み取りを含む）、`test:smoke` は実際の Windows API 読み取り・存在しない対象の操作拒否・終了確認です。再生や音量は変更しません。
 
 Cargo.lock / package-lock.json を固定してビルドします。`link.exe not found` は C++ ツール未導入か開発用シェルの環境設定不備を確認してください。GSMTC が `0x80070005` を返す制限付きシェルでは、通常の対話 Windows ユーザー環境で実行してください。スキーマ取得エラーがある場合、CLI の「成功」表示だけを正式な検証成功と扱わないでください。
 
-型検査は TypeScript 7 を使用します。Chrome 拡張の構文検査は Node.js、コード読み込みの静的検査は Acorn を使用し、TypeScript のコンパイラー API から独立させています。`@types/node` は Stream Deck の Node.js 24 に合わせて 24 系を使用し、実際の依存バージョンは `package-lock.json` で固定します。
+型検査は TypeScript 7 を使用します。Chrome 拡張の構文検査は Node.js、コード読み込みの静的検査は Acorn を使用し、TypeScript のコンパイラー API から独立させています。`@types/node` は Stream Deck の Node.js 26 に合わせて 26 系を使用し、実際の依存バージョンは `package-lock.json` で固定します。
 
 Chrome の実ブラウザテストには Playwright 用 Chromium が別途必要です。初回セットアップ時と Playwright 更新後に `npm run test:chrome:install` を実行し、その後 `npm run test:chrome:e2e` で検査してください。`npm ci` だけではブラウザはインストールされません。
 
@@ -107,7 +109,7 @@ npm run restart
 
 ### GitHub Actions でビルド
 
-[Build Windows and macOS](.github/workflows/build.yml) は push・プルリクエスト・手動実行に対応しています。GitHub の **Actions → Build Windows and macOS → Run workflow** からも開始できます。Windows x64・macOS Apple Silicon（arm64）・macOS Intel（x64）で Node.js 24 とロック済み依存を使用して検査・ビルドし、Windows では Rust MSVC のテストも実行します。
+[Build Windows and macOS](.github/workflows/build.yml) は push・プルリクエスト・手動実行に対応しています。GitHub の **Actions → Build Windows and macOS → Run workflow** からも開始できます。Windows x64・macOS Apple Silicon（arm64）・macOS Intel（x64）で Volta と同じ Node.js 26 とロック済み依存を使用して検査・ビルドし、Windows では Rust MSVC のテストも実行します。
 
 各環境のヘルパー・sharp 画像処理ランタイム・ライセンス一覧を1つの `.streamDeckPlugin` に統合します。共通ファイルの不一致や資産の欠落があれば失敗させ、Elgato CLI で検証してからパッケージを作成します。完成したインストーラーを3環境で展開し、同梱ランタイムによる画像描画も確認します。
 
@@ -156,9 +158,9 @@ Chrome 公式のセキュリティ要件との対応と自動検査は [Chrome �
 
 1. プラグインを起動します。Chrome 連携が有効なとき、Native Messaging ホストからの中継を受けるため、`127.0.0.1:39761` にだけ待ち受けます。
 2. [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) から拡張をインストールします。ストア版の拡張 ID は `iagfcpchjohmpnnlcgppdcadehinhdpa` です。開発時は、代わりに `chrome://extensions` の開発者モードで、このリポジトリの `chrome-extension` を「パッケージ化されていない拡張機能」として読み込めます。その場合の ID はストア版と異なることがあるため、実際に読み込んだ拡張の ID を確認してください。
-3. Stream Deck アプリで Media Controls のアクションを選択し、「Chrome 連携の設定」を開きます。拡張の導入元を確認し、拡張の設定の「はじめての設定」に自動表示される ID を「ID をコピー」でコピーして貼り付け、「Chrome 連携を登録」をクリックします。入力した拡張機能 ID のみを許可し、現在のユーザーの HKCU に Native Messaging ホストを登録します。起動時や定期的な登録は行わず、ボタンを押したときだけ実行します。未導入の場合は Chrome で拡張をインストールしてから再度クリックしてください。Stream Deck に同梱された Node.js 24 を使い、ホストを LOCALAPPDATA にコピーします。管理者権限や別途 Node.js のインストールは不要です。拡張のオプションで送信を有効にして保存してください。トークンの貼り付けは不要です。
+3. Stream Deck アプリで Media Controls のアクションを選択し、「Chrome 連携の設定」を開きます。拡張の導入元を確認し、拡張の設定の「はじめての設定」に自動表示される ID を「ID をコピー」でコピーして貼り付け、「Chrome 連携を登録」をクリックします。入力した拡張機能 ID のみを許可し、現在のユーザーの HKCU に Native Messaging ホストを登録します。起動時や定期的な登録は行わず、ボタンを押したときだけ実行します。未導入の場合は Chrome で拡張をインストールしてから再度クリックしてください。プラグインを実行中の Node.js 26 を使い、ホストを LOCALAPPDATA にコピーします。管理者権限や別途 Node.js のインストールは不要です。拡張のオプションで送信を有効にして保存してください。トークンの貼り付けは不要です。
 
-   手動で登録・修復したい場合は、リポジトリで次を実行できます（Node.js 24 以降が必要）。ストアからインストールした拡張、またはこのリポジトリから読み込んだ拡張の「はじめての設定」で、自動表示される ID を確認してください。登録スクリプトは名前で拡張を推測せず、指定した ID だけを許可します。
+   Windows で手動登録・修復する場合は、Node.js 26 以降を使ってリポジトリのルートで次を実行します。macOS のコマンドは [macOS ガイド](docs/macos.md#chrome-連携の登録) を参照してください。ストアからインストールした拡張、またはこのリポジトリから読み込んだ拡張の「はじめての設定」で、自動表示される ID を確認してください。登録スクリプトは名前で拡張を推測せず、指定した ID だけを許可します。
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-chrome-native-host.ps1 -ExtensionId <確認した拡張機能ID>
@@ -166,7 +168,7 @@ Chrome 公式のセキュリティ要件との対応と自動検査は [Chrome �
 
    `-ExtensionId` は必須で、1つの ID だけを登録します。`-NodePath C:\path\to\node.exe` も指定できます。`-DetectOnly` は指定した ID の形式確認と表示だけを行い、インストール元の検証は行いません。Chrome のプロファイルから登録対象を選ぶことはありません。
 4. 既に開いていたメディアページを再読み込みして、再生を開始します。Stream Deck の設定に Chrome の各フレームが現れるか確認してください。
-5. 拡張更新後は Chrome で拡張を再読み込みしてください。ホスト更新や拡張 ID の変更後は「Chrome 連携を登録」を再度クリックします。HTTP 方式からの更新時は、送信を無効にして保存し、プラグイン更新・再起動後に再登録して、Chrome を完全に終了・再起動してから送信を有効にしてください。更新前のホストプロセスには新しい保護が適用されません。登録と送信の有効化は自動では変更しません。
+5. 拡張更新後は Chrome で拡張を再読み込みしてください。プラグインを Node.js 26 版へ更新した場合や、ホスト・拡張 ID を変更した場合は、「Chrome 連携を登録」を再度クリックします。HTTP 方式からの更新時は、送信を無効にして保存し、プラグイン更新・再起動後に再登録して、Chrome を完全に終了・再起動してから送信を有効にしてください。更新前のホストプロセスには新しい保護が適用されません。登録と送信の有効化は自動では変更しません。
 
 Stream Deck の設定画面上部の「Chrome 連携の設定」は接続中も開けます。「Chrome 連携を有効にする」をオフにすると、iCUE を含むプラグイン全体の Chrome 受信・操作を停止し、Chrome セッションを直ちに消去します。オフの状態は再起動後も維持します。Native Messaging の登録情報と拡張の送信設定は保持し、オンに戻すと再接続します。拡張側の観測・画像取得も止める場合は、拡張の送信も無効にして保存してください。
 

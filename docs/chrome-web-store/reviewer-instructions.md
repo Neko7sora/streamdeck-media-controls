@@ -13,7 +13,7 @@ Updated: 2026-10-29. This extension is available on the [Chrome Web Store](https
 
 Windows 11 or later (x64); Chrome 111 or later; Stream Deck software 7.1 or later; a Stream Deck device and the Media Controls plugin. Now Playing + dial/seek tests require Stream Deck +. macOS is unsupported. The extension needs the companion to display media and receive device commands.
 
-No extension account, subscription, license key or paid website account is required. Stream Deck hardware is a separate prerequisite. Host registration through the plugin uses Stream Deck's bundled Node.js runtime, requires no separate Node.js installation and does not request administrator access. Manual registration from source instead requires Node.js 24 or later.
+No extension account, subscription, license key or paid website account is required. Stream Deck hardware is a separate prerequisite. Host registration through the plugin uses Stream Deck's bundled Node.js runtime, requires no separate Node.js installation and does not request administrator access. Manual registration from source instead requires Node.js 26 or later.
 
 ## Test steps and expected behavior
 

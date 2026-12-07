@@ -21,7 +21,8 @@ function checkImage(base) {
     if (!existsSync(join(plugin, base + suffix))) throw new Error(`Missing image: ${base + suffix}`);
   }
 }
-if (m.SDKVersion !== 3 || m.Nodejs?.Version !== "24") throw new Error("Unexpected SDK version");
+if (m.SDKVersion !== 3) throw new Error("Unexpected SDK version");
+if (m.Nodejs?.Version !== "26") throw new Error("Unexpected plugin Node.js version");
 checkImage(m.Icon);
 checkImage(m.CategoryIcon);
 for (const a of m.Actions) {

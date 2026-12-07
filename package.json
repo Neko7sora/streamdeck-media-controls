@@ -5,7 +5,10 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
+  },
+  "volta": {
+    "node": "26.14.0"
   },
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
@@ -38,7 +41,7 @@
     "watch": "node scripts/build-plugin.mjs --watch",
     "typecheck": "tsc --noEmit",
     "consistency:check": "node scripts/check-consistency.mjs",
-    "check": "npm run consistency:check && npm run locales:check && npm run chrome:check && npm run chrome:store:check && npm run test:unit && npm run typecheck && npm run build && node scripts/check-package.mjs && npm run marketplace:check",
+    "check": "npm run check:fast && npm run chrome:store:check && npm run build && node scripts/check-package.mjs && npm run marketplace:check",
     "link": "streamdeck link ./dev.n7s.media-controls.sdPlugin",
     "restart": "streamdeck restart dev.n7s.media-controls",
     "validate": "node scripts/validate-plugin.mjs",
@@ -64,7 +67,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "acorn": "^8.19.0",
     "esbuild": "^0.28.2",
     "icuewidget-cli": "0.5.2",

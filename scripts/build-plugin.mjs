@@ -4,6 +4,7 @@ import {resolve,dirname} from "node:path";
 import {createRequire} from "node:module";
 import {buildLocales} from "./build-locales.mjs";
 import {buildNotices} from "./build-notices.mjs";
+import manifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
 await buildLocales();
 buildNotices();
 const require=createRequire(import.meta.url),root=resolve("dev.n7s.media-controls.sdPlugin");
@@ -29,7 +30,7 @@ copy("sharp");
 mkdirSync(resolve(root,"native"),{recursive:true});
 for(const file of ["register-chrome-native-host.ps1","register-chrome-native-host-macos.mjs","chrome-native-host.mjs"]) cpSync(resolve("scripts",file),resolve(root,"native",file));
 // Bundled CommonJS dependencies (including ws) still require Node built-ins.
-const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:"node24",banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],outfile:resolve(root,"bin/plugin.js")};
+const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],outfile:resolve(root,"bin/plugin.js")};
 if(process.argv.includes("--watch")) {const ctx=await context(options);await ctx.watch();}
 else await build(options);
 console.log(`Plugin built; ${copied.size} image runtime packages included.`);

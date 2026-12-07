@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 export function register(extensionId,node=process.execPath,home=homedir()) {
   if(!/^[a-p]{32}$/.test(extensionId)) throw Error('Invalid extension ID');
+  if(Number(process.versions.node.split('.')[0])<26) throw Error('Node.js 26 or newer is required');
   const base=join(home,'Library','Application Support');
   const host=join(base,'StreamDeckMediaControls','native-host');
   mkdirSync(host,{recursive:true,mode:0o700});chmodSync(host,0o700);

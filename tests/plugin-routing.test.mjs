@@ -403,17 +403,24 @@ test("Now Playing operates the session last sent to the display, and never falls
   // A title-clear failure does not undo an image that already reached the key.
   for(const name of ["Mute","PlayPause","NowPlaying"]) {
     const visual=driver.instances.find(x=>x.constructor.name===name),isAudio=name==="Mute";
-    let failTitle=false,images=0;
+    let failTitle=false,images=0,imagesAtFirstTitleFailure;
     const instance={...key,id:`title-failure-${name}`,async setImage(){images++;},
-      async setTitle(){if(failTitle) throw Error("Title disconnected");}};
+      async setTitle(){
+        if(failTitle) {
+          imagesAtFirstTitleFailure??=images;
+          throw Error("Title disconnected");
+        }
+      }};
     const first={audioTarget:"old-app",mediaTarget:"A"},second={audioTarget:"new-app",mediaTarget:"B"};
     const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
     driver.sessions=[routingMedia,{...b,title:"Replacement track"}];
     visual.actions.push(instance);
     await visual.onWillAppear({action:instance,payload:{settings:first}});await settle();
+    const imagesBeforeUpdate=images;
     failTitle=true;
     visual.onDidReceiveSettings({action:instance,payload:{settings:second}});await settle();
-    assert.equal(images,2,`${name}: the replacement image reached the key before the title failed`);
+    // The animation timer can retry after a title failure. Check the first failure's ordering.
+    assert.ok(imagesAtFirstTitleFailure>imagesBeforeUpdate,`${name}: the replacement image reached the key before the title failed`);
     const before=driver.commands.length;
     await visual.onKeyDown({action:instance,payload:{settings:second}});
     assert.equal(driver.commands.length,before+1);

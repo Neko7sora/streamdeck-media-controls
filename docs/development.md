@@ -1,27 +1,29 @@
-# 開発・Codex の作業手順
+# 開発と検証
 
-## 最初の確認
+作業環境のセットアップとプルリクエストの手順は [貢献ガイド](../CONTRIBUTING.md) を参照してください。
 
-Node.js 24 以降と Git を使用します。リポジトリのルートで実行してください。
+## 日常の検証
 
-```sh
-npm ci
-node scripts/doctor.mjs
-node scripts/check-fast.mjs
-```
-
-`doctor` は環境を変更せず、Node・主要依存・Git の不足を終了コード1で報告します。Rust の有無は補足情報です。npm 自体の動作、Windows SDK、C++ リンカー、ブラウザのインストールまでは検証しません。
-
-`check:fast` は整合性・翻訳生成物・Chrome/設定画面/iCUE のJS構文・公式CLIでのiCUEソース検証・TypeScript・全単体テストを順番に確認します。Rust ビルド、パッケージ生成、外部スキーマ取得は行いません。単体テストは一時ファイルやローカル通信を使います。依存が導入済みなら npm の起動に問題がある環境でも `node scripts/check-fast.mjs` で実行できます。
+`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI の `npm run check` も同じ高速チェックを実行してからビルドとパッケージ検査に進みます。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
 `npm test` と `npm run test:unit` は同じ全単体テストです。単一ファイルやテスト名で絞る場合は Node を直接使用します。
-
-`check:fast` の単体テストには120秒のテストタイムアウトがあります。ローカル通信が制限された実行環境では通信テストが失敗する場合があります。失敗をスキップして成功扱いにはせず、エラー内容と実行環境を確認してください。
 
 ```sh
 node --test tests/media-model.test.mjs
 node --test --test-name-pattern="seek" tests/media-seek.test.mjs
 ```
+
+## セットアップと検証のトラブル対応
+
+`npm run doctor` は Node.js・主要依存・Git の不足を終了コード 1 で報告します。Rust の有無も表示します。Windows SDK、C++ リンカー、ブラウザの確認は、該当するビルドやテストを実行して行います。
+
+| 症状 | 確認すること |
+|---|---|
+| Node.js のバージョンが [package.json](../package.json) の Volta 設定と異なる | リポジトリのルートで `volta which node` と `node --version` を実行します。必要に応じて `volta setup` を実行してターミナルを開き直します。 |
+| `doctor` が Git を `MISSING` と表示する | Git をインストールし、ターミナルを開き直して `git --version` で PATH を確認します。 |
+| `doctor` が依存を `MISSING` と表示する、またはモジュールを読み込めない | リポジトリのルートで `npm ci` を実行し、成功してからチェックを再実行します。 |
+| テストで `listen EPERM` が出る | Chrome・iCUE のテストは `127.0.0.1` を使います。ローカル待ち受けを許可する環境で再実行します。環境を変更できない場合は、実行結果をプルリクエストに記録します。 |
+| Playwright が Chromium を見つけられない | ブラウザテストを行う場合は `npm run test:chrome:install` で準備します。 |
 
 ## 変更に応じた追加検査
 
@@ -49,6 +51,6 @@ iCUEのブラウザテストも既存のPlaywright / Chromiumを共用します�
 
 iCUE 5.52.93のインポーターと公式CLI 0.5.2では自己署名証明書の権限タイプ名と項目名が異なります。`npm run icue:check` は `scripts/check-icue.mjs` 経由で一時コピーだけをCLI表記へ変換し、ソースと配布manifestの `self-signed-certificate` / `domain` を維持します。詳細は [互換性の説明](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) を参照してください。
 
-従来の `npm run check` は Rust release ビルドとパッケージ資産の検査を含む完全な検査です。`check:fast` で代替しません。正式配布は [README のビルド手順](../README.md#windows-x64-ビルド) と [総合監査](guideline-audit.md) に従います。実機確認・公開者確認の記録は自動テストとは別に必要です。
+`npm run check` は高速チェック、ストア素材の検査、OS 別ビルド、パッケージ資産の検査を実行します。正式配布は [README のビルド手順](../README.md#windows-x64-ビルド) と [総合監査](guideline-audit.md) に従います。実機確認・公開者確認の記録は自動テストとは別に必要です。
 
 編集先の一覧は [AGENTS.md](../AGENTS.md)、実装の責務は [ソース構成](source-structure.md)、生成物の編集元は [ドキュメント一覧](README.md) を参照してください。

@@ -11,7 +11,7 @@
     "MinimumVersion": "7.1"
   },
   "Nodejs": {
-    "Version": "24"
+    "Version": "26"
   },
   "OS": [
     {

@@ -78,7 +78,8 @@ test("registration replaces old origins with the selected ID using an isolated h
     const installedScript=join(host,"chrome-native-host.mjs");
     await writeFile(installedScript,"outdated native host");
     const installed=join(host,"dev.n7s.media_controls.json");
-    await writeFile(installed,JSON.stringify({allowed_origins:[`chrome-extension://${first}/`,`chrome-extension://${second}/`]}));
+    const originalManifest=JSON.stringify({allowed_origins:[`chrome-extension://${first}/`,`chrome-extension://${second}/`]});
+    await writeFile(installed,originalManifest);
     const harness=join(root,"register-test.ps1");
     await writeFile(harness,String.raw`param([string]$Script,[string]$Node,[string]$Id)
 function Get-FileHash { throw 'Get-FileHash is unavailable in the embedded host' }
@@ -88,12 +89,20 @@ function Get-Item { param([string]$LiteralPath) if ($LiteralPath -like 'HKCU:*')
 function Set-Item { param([string]$Path,[string]$Value) if ($Path -notlike 'HKCU:*') { throw 'Unexpected Set-Item' }; [IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'registry-target.txt'),$Value) }
 & $Script -ExtensionId $Id -NodePath $Node
 `);
-    await run(powershell,["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",harness,"-Script",script,"-Node",process.execPath,"-Id",first],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root}});
+    const registerWith=nodePath=>run(powershell,["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",harness,"-Script",script,"-Node",nodePath,"-Id",first],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root}});
+    const oldNode=join(root,"node24.cmd");
+    await writeFile(oldNode,"@echo off\r\necho 24\r\nexit /b 0\r\n");
+    await assert.rejects(registerWith(oldNode),error=>error.code===1&&error.stderr.includes("Node.js 26 or newer is required"));
+    assert.equal(await readFile(installed,"utf8"),originalManifest);
+    assert.equal(await readFile(installedScript,"utf8"),"outdated native host");
+    await assert.rejects(readFile(join(root,"registry-target.txt")),{code:"ENOENT"});
+
+    await registerWith(process.execPath);
     assert.deepEqual(JSON.parse(await readFile(installed,"utf8")).allowed_origins,[`chrome-extension://${first}/`]);
     assert.equal(await readFile(join(root,"registry-target.txt"),"utf8"),installed);
     assert.equal(await readFile(join(host,"chrome-native-host.mjs"),"utf8"),await readFile(new URL("../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
     // Re-registering an already current host must also work without Get-FileHash.
-    await run(powershell,["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",harness,"-Script",script,"-Node",process.execPath,"-Id",first],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root}});
+    await registerWith(process.execPath);
     assert.equal(await readFile(installedScript,"utf8"),await readFile(new URL("../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
   } finally {await rm(root,{recursive:true,force:true});}
 });
