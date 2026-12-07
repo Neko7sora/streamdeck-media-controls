@@ -28,7 +28,7 @@ export function loadCredentials():{token:string;tls:ServerOptions} {
       $acl.SetAccessRuleProtection($true,$false);
       foreach($identity in @($sid,$system)) {$acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))};
       [IO.Directory]::SetAccessControl($env:SDMC_TOKEN_DIR,$acl);
-      foreach($file in @($env:SDMC_TOKEN_FILE,$env:SDMC_TLS_PFX,$env:SDMC_TLS_CERT,$env:SDMC_ICUE_TOKEN_FILE)) {if([IO.File]::Exists($file)) {
+      foreach($file in @($env:SDMC_TOKEN_FILE,$env:SDMC_TLS_PFX,$env:SDMC_TLS_CERT${typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__?',$env:SDMC_ICUE_TOKEN_FILE':''})) {if([IO.File]::Exists($file)) {
         $fileAcl=New-Object Security.AccessControl.FileSecurity; $fileAcl.SetAccessRuleProtection($true,$false);
         foreach($identity in @($sid,$system)) {$fileAcl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','Allow')))};
         [IO.File]::SetAccessControl($file,$fileAcl);
@@ -47,11 +47,15 @@ export function loadCredentials():{token:string;tls:ServerOptions} {
           } finally {$certificate.Dispose()}
         } finally {$rsa.Dispose()}
       }`;
-    execFileSync(join(process.env.SystemRoot??"C:\\Windows","System32/WindowsPowerShell/v1.0/powershell.exe"),["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,timeout:10000,env:{...process.env,SDMC_TOKEN_DIR:dir,SDMC_TOKEN_FILE:path,SDMC_TLS_PFX:pfx,SDMC_TLS_CERT:cert,SDMC_ICUE_TOKEN_FILE:join(dir,"icue-token.txt")},stdio:"pipe"});
+    const env={...process.env,SDMC_TOKEN_DIR:dir,SDMC_TOKEN_FILE:path,SDMC_TLS_PFX:pfx,SDMC_TLS_CERT:cert,
+      ...((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)?{SDMC_ICUE_TOKEN_FILE:join(dir,"icue-token.txt")}:{})};
+    execFileSync(join(process.env.SystemRoot??"C:\\Windows","System32/WindowsPowerShell/v1.0/powershell.exe"),["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,timeout:10000,env,stdio:"pipe"});
   }
   if(process.platform==="darwin") {
     chmodSync(dir,0o700);
-    for(const file of [path,pfx,cert,join(dir,"icue-token.txt")]) if(existsSync(file)) chmodSync(file,0o600);
+    const protectedFiles=[path,pfx,cert];
+    if(typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__) protectedFiles.push(join(dir,"icue-token.txt"));
+    for(const file of protectedFiles) if(existsSync(file)) chmodSync(file,0o600);
     if(!existsSync(pfx)&&!existsSync(cert)) {
       const temporary=mkdtempSync(join(dir,"tls-"));
       try {

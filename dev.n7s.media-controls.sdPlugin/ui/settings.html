@@ -85,17 +85,19 @@
       <p class="help" id="scroll-help" data-i18n="scrolling.help">Smoothly scrolls long titles, artist names and target names. When disabled, text stays at the beginning and is clipped to fit. Applies immediately to this key / dial only. Enabled by default.</p>
     </fieldset>
     </details>
+    <!-- iCUE settings -->
     <details class="card setup-card" id="icue-settings">
       <summary data-i18n="settings.icue.title">iCUE integration</summary>
       <label class="check-row" id="icue-toggle-row" for="icue-enabled"><input type="checkbox" id="icue-enabled" name="icueBridgeEnabled" aria-describedby="icue-help icue-status" disabled><span data-i18n="settings.icue.enabled">Enable iCUE bridge</span></label>
       <p class="help" id="icue-help" data-i18n="settings.icue.help">Applies to the whole plugin and is saved across restarts. Enabled by default. Turning it off disconnects iCUE widgets; Stream Deck and Chrome controls continue to work.</p>
       <p class="feedback" id="icue-status" role="status" aria-live="polite" aria-atomic="true"></p>
     </details>
+    <!-- End iCUE settings -->
     <details class="card setup-card" id="chrome-setup">
       <summary id="chrome-setup-summary" data-i18n="settings.chromeSetup">Chrome integration settings</summary>
       <p class="section-help" data-i18n="settings.chromeSetup.help">Connect, disconnect or reconfigure browser media integration.</p>
       <label class="check-row" for="chrome-enabled"><input type="checkbox" id="chrome-enabled" name="chromeBridgeEnabled" aria-describedby="chrome-integration-help chrome-integration-status" disabled><span data-i18n="settings.chrome.enabled">Enable Chrome integration</span></label>
-      <p class="help" id="chrome-integration-help" data-i18n="settings.chrome.help">Turning this off disconnects Chrome for the whole plugin, including iCUE, and is saved across restarts. Registration and the extension's sending preference are kept. Turn it back on to reconnect.</p>
+      <p class="help" id="chrome-integration-help" data-i18n="settings.chrome.help">Turning this off disconnects Chrome for the whole plugin. This setting persists across restarts. Registration and the extension's sending preference are kept. Turn it back on to reconnect.</p>
       <p class="feedback" id="chrome-integration-status" role="status" aria-live="polite" aria-atomic="true"></p>
       <p class="help" id="chrome-registration-help" data-i18n="chrome.registration.help">Verify the companion extension’s source. Copy the ID from its “First-time setup” and paste it into “Chrome extension ID” here. Names alone do not identify the intended extension.</p>
       <p class="help"><a id="setup-guide" href="https://github.com/Neko7sora/streamdeck-media-controls#chrome-拡張任意オプトイン" data-i18n="settings.setupGuide">Setup guide &amp; troubleshooting</a></p>

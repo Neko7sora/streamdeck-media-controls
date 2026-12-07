@@ -205,7 +205,7 @@
   "settings.icue.unconfirmed": "Could not confirm the change. Checking the current setting…",
   "chrome.disabled": "Chrome: Integration off",
   "settings.chrome.enabled": "Enable Chrome integration",
-  "settings.chrome.help": "Turning this off disconnects Chrome for the whole plugin, including iCUE, and is saved across restarts. Registration and the extension's sending preference are kept. Turn it back on to reconnect.",
+  "settings.chrome.help": "Turning this off disconnects Chrome for the whole plugin. This setting persists across restarts. Registration and the extension's sending preference are kept. Turn it back on to reconnect.",
   "settings.chrome.reconfigureHelp": "To set up again or change extensions, verify the Chrome extension ID and register again. Registration enables integration.",
   "settings.chrome.loading": "Loading Chrome integration settings.",
   "settings.chrome.disabled": "Integration is off. Enable it to reconnect.",

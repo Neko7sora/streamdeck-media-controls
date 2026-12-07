@@ -191,7 +191,7 @@
   "settings.icue.unconfirmed": "変更結果を確認できませんでした。現在の設定を確認しています…",
   "chrome.disabled": "Chrome: 連携オフ",
   "settings.chrome.enabled": "Chrome 連携を有効にする",
-  "settings.chrome.help": "オフにすると、iCUE を含むプラグイン全体の Chrome 接続を解除し、再起動後も維持します。登録情報と拡張機能の送信設定は残ります。オンに戻すと再接続します。",
+  "settings.chrome.help": "オフにすると、プラグイン全体の Chrome 接続を解除します。この設定は再起動後も維持されます。登録情報と拡張機能の送信設定は残ります。オンに戻すと再接続します。",
   "settings.chrome.reconfigureHelp": "再設定や拡張機能の変更は、「Chrome 拡張機能 ID」を確認・変更して再登録してください。登録すると Chrome 連携が有効になります。",
   "settings.chrome.loading": "Chrome 連携の設定を読み込み中です。",
   "settings.chrome.disabled": "連携はオフです。有効にすると再接続します。",

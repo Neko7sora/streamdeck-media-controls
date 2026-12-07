@@ -115,6 +115,22 @@ npm run restart
 
 ワークフロー全体が成功した実行の **Artifacts** から `media-controls-windows-macos-<コミットSHA>` をダウンロードし、ZIP 内の `dev.n7s.media-controls.streamDeckPlugin` を展開してインストールしてください。同じファイルを Windows と Mac で使用できます。成果物の保存期間は14日です。これは動作確認用の候補であり、正式公開に必要な確認記録や実機テストは [配布前の手順](docs/development.md#配布前) に従って別途実施します。CI では Stream Deck 実機、Windows API のスモークテスト、Chrome の実ブラウザテストは実行しません。
 
+## iCUE 連携を除いたビルド
+
+Windows x64 または macOS で次を実行します。このビルドは iCUE ブリッジ、設定項目、翻訳、トークンの処理を除外します。Stream Deck のアクションと Chrome 連携は利用できます。
+
+```sh
+npm ci
+npm run build:no-icue
+node scripts/check-package.mjs --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin
+```
+
+成果物は `dist/no-icue/dev.n7s.media-controls.sdPlugin` に生成されます。通常版と同じプラグイン UUID を使うため、Stream Deck に導入すると通常版を置き換えます。
+
+```sh
+npm exec -- streamdeck pack dist/no-icue/dev.n7s.media-controls.sdPlugin --output dist/no-icue
+```
+
 ## 設定と操作
 
 各アクションには、その操作で使う対象の設定を表示します。Now Playing 通常キーは表示・再生対象、音量操作は音量対象を選びます。Now Playing + は表示・再生対象と音量対象を別々に選べます。
