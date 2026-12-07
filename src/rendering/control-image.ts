@@ -1,3 +1,4 @@
+import {pipBadge} from "./pip-badge.js";
 import sharp from "sharp";
 import {fileURLToPath} from "node:url";
 import type {MediaCommand} from "../native/windows-media.js";
@@ -6,7 +7,7 @@ const icons=new Map<string,Promise<Buffer>>();
 const bytes=(image:string)=>Buffer.from(image.slice(image.indexOf(",")+1),"base64");
 
 /** Keep the operation prominent, with two dedicated lines for its target. */
-export async function controlImage(command:MediaCommand,target:string,detail:string,appIcon?:string,showControlIcon=true,playing=false):Promise<string> {
+export async function controlImage(command:MediaCommand,target:string,detail:string,appIcon?:string,showControlIcon=true,playing=false,pip=false):Promise<string> {
   const iconKey=command==="play-pause"&&playing?"pause":command;
   let icon=icons.get(iconKey);
   if(showControlIcon&&!icon) {
@@ -20,6 +21,7 @@ export async function controlImage(command:MediaCommand,target:string,detail:str
   const png=await sharp({create:{width:144,height:144,channels:4,background:"#101018"}}).composite([
     ...(showControlIcon&&icon?[{input:await icon,left:36,top:4}]:[]),
     ...(appIcon?[{input:bytes(appIcon),left:108,top:4}]:[]),
+    ...(pip?[{input:pipBadge,left:4,top:52}]:[]),
     {input:bytes(target),left:8,top:80},
     {input:bytes(detail),left:8,top:114}
   ]).png({compressionLevel:1}).toBuffer();

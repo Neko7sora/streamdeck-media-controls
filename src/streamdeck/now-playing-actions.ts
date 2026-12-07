@@ -32,8 +32,9 @@ export class NowPlaying extends ConfiguredAction {
     ]);
     if(!isCurrent()) return;
     const titleImage=s.showTitle===false?undefined:title.image,artistImage=s.showArtist===false?undefined:artist.image,statusImage=s.showStatus===false?undefined:status.image;
-    if(this.changed(a,{image,appIcon,title:titleImage,artist:artistImage,status:statusImage},"image")) {
-      const rendered=await nowPlayingImage(image,titleImage,artistImage,statusImage,appIcon);
+    const pip=m?.source==="chrome"&&m.browser_media?.picture_in_picture===true;
+    if(this.changed(a,{pip,image,appIcon,title:titleImage,artist:artistImage,status:statusImage},"image")) {
+      const rendered=await nowPlayingImage(image,titleImage,artistImage,statusImage,appIcon,pip);
       if(!isCurrent()) return;
       await a.setImage(rendered);
     }
@@ -64,7 +65,7 @@ export class NowPlayingDial extends ConfiguredAction {
     ]);
     const payload={
       trackTitle:title.image,artist:artist.image,
-      status:s.showStatus===false?"":playbackLabel(m?.playback_state),
+      status:s.showStatus===false?"":[m?.source==="chrome"&&m.browser_media?.picture_in_picture?"PiP":"",playbackLabel(m?.playback_state)].filter(Boolean).join(" · "),
       appIcon:s.showAppIcon===false?EMPTY_ICON:(await applicationIcon(m,18))??EMPTY_ICON,
       position:[...(s.showPosition===false?[]:[time(p.position)]),...(s.showDuration===false?[]:[time(p.duration)])].join(" / "),
       indicator:{value:p.percent??0,enabled:s.showProgress!==false&&p.percent!==null},
