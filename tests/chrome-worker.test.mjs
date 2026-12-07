@@ -7,6 +7,13 @@ import sharp from 'sharp';
 const {ChromeWire}=await load('chrome/chrome-wire');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 const flush=()=>new Promise(setImmediate);
+async function waitForWorkerIdle(worker) {
+  const deadline=performance.now()+5000;
+  while(worker.busy() && performance.now()<deadline) {
+    await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  assert.equal(worker.busy(),0,'worker still has pending artwork or frame work');
+}
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const updates=w=>w.requests.filter(x=>!x.url.endsWith('/result')).map(x=>JSON.parse(x.options.body));
 const mediaUpdates=w=>updates(w).filter(body=>body.media!==null);
@@ -491,7 +498,7 @@ test('rejected image downloads stop before trying the next candidate',async()=>{
   },{protocol2});
   await flush();
   const media={title:'Track',artwork_candidates:[{src:'https://cdn.test/rejected.png'},{src:'https://cdn.test/fallback.png'}]};
-  w.send(media);await settle();w.send(media);await settle();
+  w.send(media);await waitForWorkerIdle(w);w.send(media);await waitForWorkerIdle(w);
   assert.equal(abortedBeforeFallback,true,`${protocol2}/${failure}: rejected response must release its network request`);
   if(protocol2) assert.ok(updates(w).some(update=>Object.values(update.images??{}).includes('data:image/png;base64,AQ==')));
   else assert.equal(updates(w).at(-1).media.artwork_data_url,'data:image/png;base64,AQ==');
@@ -559,7 +566,7 @@ for(const protocol2 of [false,true]) {
   w.send({title:'YouTube video',playback_state:'playing',artwork_candidates:[{src:'https://cdn.test/cover.png'}],timeline:{position_sec:10,updated_at:10000}});
   await flush();assert.equal(received.at(-1).artwork_loading,true);
   // No pause, timeupdate, heartbeat or new page sample follows this download.
-  image.resolve(new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}));await settle();
+  image.resolve(new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}));await waitForWorkerIdle(w);
   const latest=received.at(-1);
   assert.equal(latest.artwork_data_url,'data:image/png;base64,AQ==');
   assert.equal(latest.artwork_loading,false);
@@ -572,25 +579,31 @@ for(const protocol2 of [false,true]) {
   const w=worker(true,url=>url.includes('/cover.png')?image.promise:Promise.resolve(new Response(null,{status:404})),{protocol2,now:()=>now});
   await flush();w.send({title:'Old video',artwork_candidates:[{src:'https://cdn.test/cover.png'}]});await flush();
   const before=updates(w).length;now+=15000;
-  image.resolve(new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}));await settle();
+  image.resolve(new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}));await waitForWorkerIdle(w);
   assert.equal(updates(w).length,before);
  });
 
  test(`image completion cannot replay an old track over a processing navigation in protocol ${protocol2?2:1}`,async()=>{
   const image=deferred(),settings=deferred(),wire=new ChromeWire(),received=[];let blockRead=false;
-  const w=worker(true,url=>url.endsWith('/old.png')?image.promise:Promise.resolve(new Response(new Uint8Array([2]),{headers:{'content-type':'image/png'}})),{
+  const w=worker(true,url=>{
+   if(url.endsWith('/old.png')) return image.promise;
+   if(url.endsWith('/new.png')) return new Response(new Uint8Array([2]),{headers:{'content-type':'image/png'}});
+   return new Response(null,{status:404});
+  },{
    protocol2,readSettings(){if(blockRead) {blockRead=false;return settings.promise;}},
    async bridgeResponse(url,body){
     if(!url.endsWith('/result')) received.push({document:body.document_id,media:protocol2?wire.decode(body).media:body.media});
     return {json:async()=>({ok:true,commands:[]})};
    }
   });
-  await flush();w.send({title:'Old',artwork_candidates:[{src:'https://cdn.test/old.png'}]},0,4,'old-document');await settle();
+  await flush();w.send({title:'Old',artwork_candidates:[{src:'https://cdn.test/old.png'}]},0,4,'old-document');await flush();
+  assert.equal(received.at(-1)?.media.artwork_loading,true);
+  const before=received.length;
   blockRead=true;
   w.send({title:'New',artwork_candidates:[{src:'https://cdn.test/new.png'}]},0,4,'new-document');await flush();
+  assert.equal(blockRead,false,'navigation is waiting for its settings read');
   image.resolve(new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}));await flush();
-  const before=received.length;
-  settings.resolve();await settle();
+  settings.resolve();await waitForWorkerIdle(w);
   assert.ok(received.length>before);
   assert.ok(received.slice(before).every(update=>update.document==='new-document'&&update.media.title==='New'));
   assert.equal(received.at(-1).media.artwork_data_url,'data:image/png;base64,Ag==');
@@ -766,16 +779,16 @@ test('v2 transfers image content once, coalesces URL downloads, and delivers com
   });
   await flush();
   const media={title:'Track',artist:'Artist',artwork_candidates:[{src:'https://cdn.test/shared.png'}],timeline:{position_sec:10,updated_at:10000}};
-  w.send(media);await settle();w.send(media,1);await settle();
+  w.send(media);await waitForWorkerIdle(w);w.send(media,1);await waitForWorkerIdle(w);
   assert.equal(w.images.filter(x=>x.url.endsWith('/shared.png')).length,1,'same URL is shared across frames');
   const transfers=updates(w).flatMap(body=>Object.values(body.images??{}));
   assert.equal(transfers.filter(x=>x==='data:image/png;base64,AQ==').length,1,'content-identical images cross Native Messaging/HTTP once');
   assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,AQ==');
-  const before=updates(w).length;w.send(media,1);await settle();assert.equal(updates(w).length,before,'unchanged state is not resent');
+  const before=updates(w).length;w.send(media,1);await waitForWorkerIdle(w);assert.equal(updates(w).length,before,'unchanged state is not resent');
   block=true;w.send({...media,title:'Next'},1);await flush();
   const started=performance.now();ui.event({event:'command',command:{id:'pushed',tab_id:4,frame_id:1,document_id:'doc-1',title:'Next',target_id:'media-1',command:'seek',position:20}});
   await flush();assert.equal(w.commands.at(-1).message.command.id,'pushed');assert.ok(performance.now()-started<250,'command bypasses pending metadata');
-  gate.resolve();await settle();
+  gate.resolve();await waitForWorkerIdle(w);
 });
 
 test('v2 restores full state and image references after plugin restart and lost receiver caches',async()=>{
@@ -785,10 +798,10 @@ test('v2 restores full state and image references after plugin restart and lost 
     const result=wire.decode(body);if(result.media) decoded.push(result.media);
     return {json:async()=>({ok:!result.resync&&!result.missing,epoch,...(result.resync?{resync:true}:{}),...(result.missing?{missing:result.missing}:{}),commands:[]})};
   }});
-  await flush();const media={title:'Track',artwork_candidates:[{src:'https://cdn.test/a.png'}]};w.send(media);await settle();
-  wire.clear();epoch='epoch-2';ui.event({event:'disconnected'});ui.event({event:'ready',epoch});await settle();
+  await flush();const media={title:'Track',artwork_candidates:[{src:'https://cdn.test/a.png'}]};w.send(media);await waitForWorkerIdle(w);
+  wire.clear();epoch='epoch-2';ui.event({event:'disconnected'});ui.event({event:'ready',epoch});await waitForWorkerIdle(w);
   assert.equal(decoded.at(-1).title,'Track');assert.equal(decoded.at(-1).artwork_data_url,'data:image/png;base64,Ag==');
-  wire.clear();w.send({...media,title:'Changed'});await settle();
+  wire.clear();w.send({...media,title:'Changed'});await waitForWorkerIdle(w);
   assert.equal(decoded.at(-1).title,'Changed');assert.equal(decoded.at(-1).artwork_data_url,'data:image/png;base64,Ag==');
   const probes=ui.probes.length;ui.event({event:'heartbeat'});ui.pulse();await flush();assert.equal(ui.probes.length,probes,'stream traffic replaces status probes');
   w.changeSettings({enabled:false});ui.event({event:'command',command:{id:'disabled',tab_id:4,frame_id:0,document_id:'doc-0'}});await flush();assert.equal(w.commands.length,0);
@@ -796,9 +809,9 @@ test('v2 restores full state and image references after plugin restart and lost 
 
 test('v2 empty pages never download images, and simultaneous frames share a single content transfer',async()=>{
   const w=worker(true,async()=>new Response(new Uint8Array([1]),{headers:{'content-type':'image/png'}}),{protocol2:true});await flush();
-  w.send({title:''});await settle();assert.equal(w.images.length,0);
+  w.send({title:''});await waitForWorkerIdle(w);assert.equal(w.images.length,0);
   const media={title:'Track',artwork_candidates:[{src:'https://cdn.test/shared.png'}]};
-  w.send(media,0);w.send(media,1);await settle();await settle();
+  w.send(media,0);w.send(media,1);await waitForWorkerIdle(w);
   const data=updates(w).flatMap(body=>Object.values(body.images??{}));
   assert.equal(data.filter(x=>x==='data:image/png;base64,AQ==').length,1);
 });
@@ -878,14 +891,20 @@ test('idle stream challenges require Chrome acknowledgement and cannot override 
 
 test('track changes revalidate mutable artwork URLs while content identity still deduplicates transfers',async()=>{
   let value=1;const wire=new ChromeWire(),received=[];
-  const w=worker(true,async()=>new Response(new Uint8Array([value]),{headers:{'content-type':'image/png'}}),{protocol2:true,async bridgeResponse(url,body){
+  const artworkUrl='https://cdn.test/current.png';
+  const w=worker(true,url=>url===artworkUrl
+    ?new Response(new Uint8Array([value]),{headers:{'content-type':'image/png'}})
+    :new Response(null,{status:404}),{protocol2:true,async bridgeResponse(url,body){
     if(url.endsWith('/result')) return {json:async()=>({ok:true})};
     const decoded=wire.decode(body);if(decoded.media) received.push(decoded.media);return {json:async()=>({ok:true,commands:[]})};
   }});await flush();
-  const media={title:'First',artwork_candidates:[{src:'https://cdn.test/current.png'}]};
-  w.send(media);await settle();assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,AQ==');
-  value=2;w.send({...media,title:'Second'});await settle();assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,Ag==');
-  w.send({...media,title:'Third'});await settle();
+  const media={title:'First',artwork_candidates:[{src:artworkUrl}]};
+  w.send(media);await waitForWorkerIdle(w);assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,AQ==');
+  value=2;w.send({...media,title:'Second'});await waitForWorkerIdle(w);assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,Ag==');
+  w.send({...media,title:'Third'});await waitForWorkerIdle(w);
+  assert.equal(received.at(-1).title,'Third');
+  assert.equal(received.at(-1).artwork_data_url,'data:image/png;base64,Ag==');
+  assert.equal(w.images.filter(image=>image.url===artworkUrl).length,3);
   const transferred=updates(w).flatMap(body=>Object.values(body.images??{}));
   assert.equal(transferred.filter(data=>data==='data:image/png;base64,Ag==').length,1,'new track with unchanged bytes does not retransmit image content');
 });
