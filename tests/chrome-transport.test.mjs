@@ -6,7 +6,7 @@ import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {load} from './load.mjs';
-import {tls,httpsFetch as fetch} from './tls-fixture.mjs';
+import {tls,fetch,installPin} from './chrome-tls-fixture.mjs';
 const bridge=await load('chrome/chrome-server');
 const hostSource=await readFile(new URL('../scripts/chrome-native-host.mjs',import.meta.url),'utf8');
 
@@ -17,7 +17,7 @@ test('real Native Messaging + pinned HTTPS stream pushes commands, reconnects, a
   const root=await mkdtemp(fileURLToPath(new URL('.generated/transport-',import.meta.url)));
   await mkdir(join(root,'StreamDeckMediaControls'));
   await writeFile(join(root,'StreamDeckMediaControls/chrome-token.txt'),token);
-  await writeFile(join(root,'StreamDeckMediaControls/chrome-server.pem'),tls.cert);
+  await installPin(join(root,'StreamDeckMediaControls'));
   const script=join(root,'host.mjs');await writeFile(script,hostSource.replaceAll('39761',String(port)));
   const child=spawn(process.execPath,[script],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root},stdio:['pipe','pipe','pipe']});
   const messages=[],waiters=[];let buffer=Buffer.alloc(0),id=0,stderr='';

@@ -2,13 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createHmac} from 'node:crypto';
+import {connect} from 'node:tls';
 import {load} from './load.mjs';
 import {tls, httpsFetch as fetch} from './tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 const {startIcueServer} = await load('icue/icue-server');
 const token = 'c'.repeat(64);
-async function setup(t) {
-  const f = icueBackend(), server = startIcueServer(f.backend, {token, tls, port:0});
+async function setup(t, identity = tls) {
+  const f = icueBackend(), server = startIcueServer(f.backend, {token, tls:identity, port:0});
   await once(server, 'listening');
   const url = `https://127.0.0.1:${server.address().port}`;
   t.after(async () => {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));});
@@ -40,6 +41,26 @@ test('iCUE HTTPS requires auth, exact loopback Host and null origin; preflights 
   const receipt = body+'.'+createHmac('sha256',token).update(body).digest('base64url');
   assert.equal((await f.command(receipt,'play-pause')).status,409);
   assert.equal(f.calls.length,0);
+});
+test('iCUE selects a post-quantum certificate when supported and RSA for legacy clients', async t => {
+  const {createBridgeIdentity} = await load('native/bridge-identity');
+  const pq = createBridgeIdentity('iCUE bridge test');
+  const ca = [pq.cert, tls.cert];
+  const {server} = await setup(t, {cert:ca, key:[pq.key, tls.key]});
+  for (const [options, expected] of [
+    [{}, 'ml-dsa-65'],
+    [{minVersion:'TLSv1.3', ecdhCurve:'X25519MLKEM768', sigalgs:'mldsa65'}, 'ml-dsa-65'],
+    [{minVersion:'TLSv1.3', ecdhCurve:'X25519', sigalgs:'rsa_pss_rsae_sha256:rsa_pkcs1_sha256'}, 'rsa'],
+    [{maxVersion:'TLSv1.2', ecdhCurve:'X25519'}, 'rsa'],
+  ]) {
+    const client = connect({...options, host:'127.0.0.1', port:server.address().port, ca});
+    try {
+      await once(client, 'secureConnect');
+      assert.equal(client.getPeerX509Certificate().publicKey.asymmetricKeyType, expected);
+    } finally {
+      client.destroy();
+    }
+  }
 });
 test('iCUE commands retain displayed media identity, reject track/session races and check current capabilities', async t => {
   const f = await setup(t); const state = await f.snapshot();

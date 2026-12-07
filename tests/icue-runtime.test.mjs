@@ -28,11 +28,13 @@ async function setup(t) {
   const mocks = {
     state:`const b=globalThis.__icueRuntime.backend;export const currentMedia=b.media,availableSessions=b.sessions,audioTarget=b.audio,audioTargets=b.audioTargets,subscribeChanges=b.subscribe;`,
     native:`export const nativeCommand=globalThis.__icueRuntime.backend.native;`,
-    chrome:`const d=globalThis.__icueRuntime;export function loadCredentials(){d.credentialLoads++;return {token:'a'.repeat(64),tls:d.tls};}export const chromeConnectionStatus=d.backend.chromeStatus;export async function chromeCommand(...args){d.chromeCalls.push(args);}`
+    chrome:`const d=globalThis.__icueRuntime;export const chromeConnectionStatus=d.backend.chromeStatus;export async function chromeCommand(...args){d.chromeCalls.push(args);}`,
+    credentials:`export function loadIcueTls(){const d=globalThis.__icueRuntime;d.credentialLoads++;return d.tls;}`
   };
   const ports = {name:'runtime-ports', setup(build) {
-    build.onResolve({filter:/\/(media-state|native-client|chrome-server)\.js$/}, args => ({
-      path:args.path.includes('media-state')?'state':args.path.includes('native-client')?'native':'chrome', namespace:'test'}));
+    build.onResolve({filter:/\/(media-state|native-client|chrome-server|icue-credentials)\.js$/}, args => ({
+      path:args.path.includes('media-state')?'state':args.path.includes('native-client')?'native':
+        args.path.includes('icue-credentials')?'credentials':'chrome', namespace:'test'}));
     build.onLoad({filter:/.*/, namespace:'test'}, args => ({contents:mocks[args.path], loader:'js'}));
   }};
   const runtime = await load('icue/icue-runtime', [ports]);

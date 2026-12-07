@@ -2,15 +2,15 @@ import {privateDirectory} from "../platform-paths.js";
 import {randomBytes} from "node:crypto";
 import {readFileSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
-import {loadCredentials, chromeCommand, chromeConnectionStatus} from "../chrome/chrome-server.js";
+import {chromeCommand, chromeConnectionStatus} from "../chrome/chrome-server.js";
 import {currentMedia, availableSessions, audioTarget, audioTargets, subscribeChanges} from "../media/media-state.js";
 import {nativeCommand} from "../native/native-client.js";
 import {startIcueServer} from "./icue-server.js";
+import {loadIcueTls} from "./icue-credentials.js";
 
 /** Share the host's media state and Chrome transport without starting another poller or helper. */
 export function startIcueBridge(options: {port?: number; log?: (message: string) => void} = {}) {
-  // This also restricts the credential directory and existing files to the user and SYSTEM.
-  const credentials = loadCredentials();
+  const tls = loadIcueTls();
   const tokenFile = join(privateDirectory(), "icue-token.txt");
   const readToken = () => {
     const token = readFileSync(tokenFile, "utf8").trim();
@@ -35,6 +35,6 @@ export function startIcueBridge(options: {port?: number; log?: (message: string)
       if (media.tab_id === undefined || media.frame_id === undefined || !media.document_id) return Promise.reject(new Error("Chrome target unavailable"));
       return chromeCommand(media.tab_id, media.frame_id, media.document_id, media.title ?? "", command, position,
         media.browser_media?.target_id, media.client_id);
-    }}, {token, tls: credentials.tls, port: options.port, log: options.log});
+    }}, {token, tls, port: options.port, log: options.log});
   return {server, tokenFile};
 }

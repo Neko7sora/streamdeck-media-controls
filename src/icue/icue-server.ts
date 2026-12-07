@@ -88,7 +88,10 @@ export function startIcueServer(backend: IcueBackend, options: {token: string; t
       ...(position === undefined ? {} : {position})});
     else await backend.chrome(media, op, position);
   }
-  const server = createServer({...options.tls, minVersion: "TLSv1.2"}, (req: IncomingMessage, res: ServerResponse) => {
+  const server = createServer({...options.tls, minVersion: "TLSv1.2",
+    // Prefer hybrid key agreement whenever the widget's QtWebEngine supports it.
+    ecdhCurve: "X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024/X25519:P-256:P-384:P-521:ffdhe2048:ffdhe3072",
+  }, (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/json");
     const reply = (status: number, body: unknown) => {if (!res.writableEnded) res.writeHead(status).end(JSON.stringify(body));};

@@ -32,7 +32,7 @@ If the extension is disconnected, check that Stream Deck is running and sending 
 
 To test an unpacked extension or register the host manually with Node.js 26 or later, see [manual Chrome registration](../development.md#chrome-拡張の手動登録). For site access, disabling sending and deleting local files, see [data and privacy](privacy.md).
 
-### Updating from the HTTP bridge
+### Updating from an older Chrome bridge
 
 1. Turn off sending in the extension and save.
 2. Update and restart the plugin.
@@ -40,4 +40,4 @@ To test an unpacked extension or register the host manually with Node.js 26 or l
 4. Fully quit and reopen Chrome so that it starts the updated host.
 5. Turn on sending, save and reload your media pages.
 
-The updated host verifies the local HTTPS server with a per-user certificate. Re-registration updates the installed host and its allowed extension ID.
+The updated host verifies the local TLS 1.3 server with a per-user ML-DSA-65 certificate. Re-registration updates the installed host and its allowed extension ID.

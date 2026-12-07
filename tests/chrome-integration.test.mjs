@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {load} from './load.mjs';
-import {tls,httpsFetch as fetch} from './tls-fixture.mjs';
+import {tls,fetch} from './chrome-tls-fixture.mjs';
 
 async function setup(t,saved={}) {
   const bridge=await load('chrome/chrome-server'),servers=[];

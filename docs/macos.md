@@ -43,7 +43,7 @@ Chrome 拡張の ID を `chrome://extensions` で確認して、プラグイン�
 node scripts/register-chrome-native-host-macos.mjs '<確認した拡張機能ID>'
 ```
 
-認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。macOS 標準の OpenSSL でローカル証明書を作成します。キーチェーンへの追加・システム全体の信頼設定変更は行いません。アンインストール時は上記登録ファイルと専用ディレクトリを削除できます。
+認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。Chrome と iCUE のブリッジはそれぞれ専用の ML-DSA-65 証明書を Node.js で作成します。iCUE の互換接続では、macOS 標準の OpenSSL で作成した RSA 証明書を使用します。キーチェーンへの追加・システム全体の信頼設定変更は行いません。アンインストール時は上記登録ファイルと専用ディレクトリを削除できます。
 
 ## 検証
 
