@@ -31,6 +31,10 @@ try {
         ...(noIcue?{}:{icueIntegration:{enabled:false,ready:true,state:'disabled'}})});
     },{language,noIcue});
     await page.locator('#chrome-setup-link').click();
+    await page.locator('#setup-guide').click();
+    const help=await page.evaluate(()=>window.sent.at(-1));
+    assert.equal(help.event,'openUrl');
+    assert.equal(help.payload.url,new URL('https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/faq.ja.md#chrome-連携').href);
     assert.equal(await page.locator('#chrome-enabled').isEnabled(),true);
     assert.equal(await page.locator('#chrome-extension-id').inputValue(),'a'.repeat(32));
     await page.locator('#chrome-enabled').focus();await page.keyboard.press('Space');
