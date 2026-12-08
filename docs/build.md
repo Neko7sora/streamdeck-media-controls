@@ -22,7 +22,7 @@ npm run pack:review
 - `test:native` は Rust テストを実行します。ローカル実行ファイルの Shell アイコン読み取りも含みます。
 - `test:smoke` は Windows API の読み取り、存在しない対象への操作拒否、正常終了を確認します。再生や音量は変更しません。
 - `validate` は Elgato CLI で検証します。スキーマを取得できない場合は検証・パッケージ作成が失敗します。
-- `pack:review` で作成した `dev.n7s.media-controls.streamDeckPlugin` を開くと、動作確認用のプラグインを導入できます。
+- `pack:review` で作成した `dist/no-icue/dev.n7s.media-controls.streamDeckPlugin` を開くと、その OS・アーキテクチャ向けの iCUE なし版を導入できます。
 
 `link.exe not found` が出た場合は、C++ ビルドツールの導入と x64 開発用シェルを確認してください。GSMTC が `0x80070005` を返す場合は、通常の対話 Windows ユーザー環境でスモークテストを再実行してください。
 
@@ -38,10 +38,10 @@ npm run pack:review
 
 CI は Windows x64、macOS Apple Silicon（arm64）、macOS Intel（x64）で両方の構成を検査・ビルドします。`scripts/assemble-universal.mjs` は共通ファイルの一致と各環境のヘルパー・sharp・ライセンス一覧を確認し、構成ごとに単一パッケージ用のディレクトリへ統合します。Elgato CLI による検証後にパッケージを作成し、3環境で展開・画像描画を検査します。CI の成果物は動作確認用です。実機操作、Windows API のスモークテスト、Chrome の実ブラウザテストは別途実施します。
 
-統合済みディレクトリを手動で検証する場合は、以下のコマンドの `<パス>` を統合先に置き換えます。統合後に `npm run build` や `npm run pack:review` を実行すると、画像ランタイムがホスト用に作り直されます。
+統合済みの iCUE なしディレクトリを手動で検証する場合は、以下のコマンドの `<パス>` を統合先に置き換えます。
 
 ```text
-node scripts/check-package.mjs --universal --plugin <パス>
+node scripts/check-package.mjs --universal --no-icue --plugin <パス>
 node scripts/validate-plugin.mjs <パス>
 ```
 
@@ -51,9 +51,7 @@ Windows x64 または macOS で実行します。iCUE ブリッジ・設定・�
 
 ```sh
 npm ci
-npm run build:no-icue
-node scripts/check-package.mjs --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin
-npm exec -- streamdeck pack dist/no-icue/dev.n7s.media-controls.sdPlugin --output dist/no-icue
+npm run pack:review
 ```
 
 成果物は `dist/no-icue` に生成されます。同じプラグイン UUID を使うため、Stream Deck に導入すると通常版を置き換えます。
@@ -62,9 +60,10 @@ npm exec -- streamdeck pack dist/no-icue/dev.n7s.media-controls.sdPlugin --outpu
 
 1. [変更に応じた追加検査](development.md#変更に応じた追加検査) と実機の受け入れ確認を実施します。
 2. [ガイドライン総合監査](guideline-audit.md#残る確認と証拠の記録) に沿って、対象の環境・結果・確認者・日付を [release-review.json](release-review.json) に記録します。
-3. 正式パッケージは `npm run pack` で作成します。確認記録が不足して `Release is not ready` や `Review evidence required` が出た場合は、出力に示された項目を確認してください。ローカル導入用には `npm run pack:review` を使えます。
+3. 同じコミットの成功した CI 実行から `media-controls-windows-macos-no-icue-<コミットSHA>` を取得します。ZIP 内の `.streamDeckPlugin` を展開し、`dev.n7s.media-controls.sdPlugin` ディレクトリを `dist/release/` に配置します。
+4. `npm run pack` を実行します。確認記録、現在の manifest、iCUE の除外、3環境分の資産、Elgato CLI 検証を通過すると、`dist/release/dev.n7s.media-controls.streamDeckPlugin` が生成されます。配置したパッケージだけを確認するには `npm run release:package:check` を使います。`Review evidence required` が出た場合は、出力に示された確認を実施して根拠を記録してください。
 
-Chrome 拡張の提出準備は [Chrome Web Store の手順](chrome-web-store.md)、iCUE のパッケージ化・実機確認は [Edge Media Deck](../icue-widget/README.md) を参照してください。これらのパッケージ作成コマンドはローカルに成果物を生成します。
+Marketplace への提出には [英語リリースノート](marketplace/release-notes.en.txt) と [掲載原稿・素材](product-guidelines.md) を使います。Chrome 拡張の提出準備は [Chrome Web Store の手順](chrome-web-store.md)、iCUE のパッケージ化・実機確認は [Edge Media Deck](../icue-widget/README.md) を参照してください。これらのパッケージ作成コマンドはローカルに成果物を生成します。
 
 ### 実機の受け入れ確認
 

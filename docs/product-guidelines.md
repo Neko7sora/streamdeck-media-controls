@@ -12,11 +12,11 @@ Media Controls は **[Elgato Marketplace で無料公開中](https://marketplace
 | 貼り付け用説明 | [description.en.txt](marketplace/description.en.txt) | JSON から生成した、250～1,500文字の英語プレーンテキスト。最初の250文字に機能と対象を記載 |
 | Marketplace app icon | [app-icon.png](../assets/marketplace/app-icon.png) | 288 × 288 の静止 PNG。既存の製品マークから生成 |
 | サムネイル | [thumbnail.png](../assets/marketplace/thumbnail.png) | 1920 × 960 PNG |
-| ギャラリー1 | [gallery-01-now-playing.png](../assets/marketplace/gallery-01-now-playing.png) | 1920 × 960 PNG。再生中／一時停止のキー表示 |
+| ギャラリー1 | [gallery-01-now-playing.png](../assets/marketplace/gallery-01-now-playing.png) | 1920 × 960 PNG。再生中、一時停止、Chrome のピクチャーインピクチャー時のキー表示 |
 | ギャラリー2 | [gallery-02-controls.png](../assets/marketplace/gallery-02-controls.png) | 1920 × 960 PNG。同梱の再生・音量操作アイコン |
 | ギャラリー3 | [gallery-03-customization.png](../assets/marketplace/gallery-03-customization.png) | 1920 × 960 PNG。全情報／アートワークのみ／文字のみ |
 | セットアップ | [setup.md](marketplace/setup.md) | Windows・Stream Deck・Chrome の要件、ストアからの導入とローカル連携登録、操作と制限を英語で説明 |
-| リリースノート原稿 | [release-notes.en.txt](marketplace/release-notes.en.txt) | v1.0.1 の修正内容と更新手順を英語で記載 |
+| リリースノート原稿 | [release-notes.en.txt](marketplace/release-notes.en.txt) | v1.1.0 の対応環境、変更内容、Chrome 連携の更新手順を英語で記載 |
 | データの取り扱い | [privacy.md](marketplace/privacy.md) | ローカル処理、画像取得の外部通信、Chrome の opt-in、設定・トークン・ログ・削除手順を英語で説明 |
 | 生成記録 | [provenance.json](../assets/marketplace/provenance.json) | 原稿・描画ソース・画像の一覧、架空データの由来、AI使用の開示 |
 

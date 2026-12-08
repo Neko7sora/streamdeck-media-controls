@@ -1,12 +1,14 @@
 # Media Controls setup
 
-The Marketplace release runs on Windows 11 or later (x64) with Stream Deck 7.1 or later. Dial actions require Stream Deck +.
+Media Controls 1.1.0 supports Windows 11 or later (x64) and macOS 13 or later (Apple silicon or Intel). Media Controls 1.0.1 supports Windows only. Both versions require Stream Deck 7.1 or later. Dial actions require Stream Deck +.
 
 1. Install Media Controls from the [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc).
 2. Add a Media Controls action to a key or dial in the Stream Deck app.
 3. Start playback in a media app. In the action settings, choose the playback target or use automatic selection. For volume actions, choose the system output or an available app. Play or adjust volume to confirm the action affects the selected target.
 
 Available information and controls depend on the app. If an operation is unavailable, the key or dial shows an alert.
+
+On macOS, start playback in Music or Spotify first. If macOS asks for permission, allow Stream Deck to control the app under System Settings → Privacy & Security → Automation. Volume actions adjust system output. Artwork and app icons for Music and Spotify are unavailable.
 
 | Action | How to use it |
 |---|---|

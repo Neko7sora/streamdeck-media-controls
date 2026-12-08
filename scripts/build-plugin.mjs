@@ -4,6 +4,7 @@ import {resolve,dirname} from "node:path";
 import {createRequire} from "node:module";
 import {buildLocales} from "./build-locales.mjs";
 import {buildNotices} from "./build-notices.mjs";
+import {checkNoIcue} from "./check-no-icue.mjs";
 import manifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
 
 const plugin="dev.n7s.media-controls.sdPlugin";
@@ -54,7 +55,5 @@ for(const file of ["register-chrome-native-host.ps1","register-chrome-native-hos
 const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minifySyntax:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
 if(watch) {const ctx=await context(options);await ctx.watch();}
 else await build(options);
-if(noIcue) for(const file of ["bin/plugin.js","ui/settings.html","ui/settings.js","ui/settings.css","ui/localization.js"]) {
-  if(/icue/i.test(readFileSync(resolve(root,file),"utf8"))) throw new Error(`iCUE content remains in ${file}`);
-}
+if(noIcue) checkNoIcue(root);
 console.log(`Plugin built at ${root}; ${copied.size} image runtime packages included.`);

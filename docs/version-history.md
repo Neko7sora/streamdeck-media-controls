@@ -1,5 +1,16 @@
 # リリース履歴
 
+## 1.1.0（公開準備中）
+
+Windows x64 と macOS（Apple Silicon／Intel）向けの Stream Deck プラグインを、iCUE 連携を省いた構成で配布します。
+
+- macOS 13 以降で Music／Spotify の再生操作、システム出力の音量調整、Chrome 連携に対応。アプリ別音量と Music／Spotify のアートワーク取得は macOS では利用できません。
+- Chrome のピクチャーインピクチャーを「再生中」のキーとダイヤルに表示。ページ画像によるアートワークの補完と、同じ画像の高解像度版への差し替えに対応。
+- Chrome 連携を Stream Deck の設定からオン・オフでき、拡張機能 ID の再登録にも対応。タブを閉じたときの重複通知を抑え、シーク先を再生範囲内に制限。
+- ローカル Chrome ブリッジの HTTPS を、ML-DSA-65 証明書とハイブリッド鍵交換を使う方式に更新。
+
+以前の版で Chrome 連携を使っていた場合は、プラグインを更新して「Chrome 連携を登録」を実行し、Chrome を完全に終了してから起動し直してください。[詳しい更新手順](faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
+
 ## 1.0.1
 
 ストア掲載の更新日は Windows 版が 2026-11-03、Chrome 拡張が 2026-11-02 です。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)・[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)

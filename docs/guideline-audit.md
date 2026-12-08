@@ -53,7 +53,7 @@ npm run validate
 npm run release:status
 ```
 
-`npm run pack` は総合検査と更新対象の確認記録の検査後に正式パッケージを作る。ローカルで確認する候補は `npm run pack:review`、Chrome は `npm run chrome:pack`。Chrome の更新提出用は `npm run chrome:pack -- -Release`。これらのコマンドはストアへのアップロードや公開を行わない。
+`npm run pack` は確認記録と統合済みの iCUE なし版を検査し、正式パッケージを作る。[配布前の確認](build.md#配布前の確認) に沿って CI 成果物を準備する。ローカルで確認する候補は `npm run pack:review`、Chrome は `npm run chrome:pack`。Chrome の更新提出用は `npm run chrome:pack -- -Release`。これらのコマンドはローカルに成果物を生成する。
 
 正式なプラグイン作成では Marketplace の確認記録を要求し、`release:check` は両ストアの確認記録を要求する。依存の最新監査には `dependencies:check`（`npm audit`、ネットワーク接続が必要）を使用する。ローカルの `check` は監査APIへの接続を要求しない。
 

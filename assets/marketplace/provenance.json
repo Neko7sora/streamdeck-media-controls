@@ -6,6 +6,7 @@
     "scripts/build-marketplace.mjs",
     "scripts/marketplace-paths.mjs",
     "src/rendering/now-playing-image.ts",
+    "src/rendering/pip-badge.ts",
     "src/rendering/scrolling-text.ts",
     "src/rendering/display-font.ts",
     "src/rendering/display-guidelines.ts",

@@ -1,6 +1,6 @@
 {
   "name": "streamdeck-media-controls",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "(MIT OR Apache-2.0)",
   "private": true,
   "type": "module",
@@ -46,7 +46,7 @@
     "link": "streamdeck link ./dev.n7s.media-controls.sdPlugin",
     "restart": "streamdeck restart dev.n7s.media-controls",
     "validate": "node scripts/validate-plugin.mjs",
-    "pack": "npm run check && npm run dependencies:check && npm run test:native && npm run validate && npm run marketplace:release:check && streamdeck pack ./dev.n7s.media-controls.sdPlugin --force",
+    "pack": "npm run marketplace:release:check && npm run check:fast && npm run chrome:store:check && npm run dependencies:check && npm run test:native && npm run release:package:check && streamdeck pack dist/release/dev.n7s.media-controls.sdPlugin --output dist/release --force",
     "chrome:check": "node --check chrome-extension/background.js && node --check chrome-extension/page-main.js && node --check chrome-extension/bridge-isolated.js && node --check chrome-extension/options.js && node --check chrome-extension/privacy.js && node --check dev.n7s.media-controls.sdPlugin/ui/settings.js",
     "test:unit": "node --test tests/*.test.mjs",
     "test:native": "cargo test --locked --manifest-path native/media-info/Cargo.toml && cargo test --locked --manifest-path native/media-keys/Cargo.toml",
@@ -58,8 +58,9 @@
     "notices:check": "node scripts/build-notices.mjs --check",
     "release:status": "node scripts/check-release.mjs",
     "marketplace:release:check": "npm run marketplace:check && node scripts/check-release.mjs marketplace",
-    "release:check": "npm run check && npm run dependencies:check && npm run test:native && npm run test:chrome:e2e && npm run validate && npm run release:status",
-    "pack:review": "npm run check && npm run validate && streamdeck pack ./dev.n7s.media-controls.sdPlugin --force",
+    "release:package:check": "node scripts/check-package.mjs --universal --no-icue --plugin dist/release/dev.n7s.media-controls.sdPlugin && node scripts/validate-plugin.mjs dist/release/dev.n7s.media-controls.sdPlugin",
+    "release:check": "npm run release:status && npm run check:fast && npm run chrome:store:check && npm run marketplace:check && npm run dependencies:check && npm run test:native && npm run test:chrome:e2e && npm run release:package:check",
+    "pack:review": "npm run check:fast && npm run chrome:store:check && npm run marketplace:check && npm run build:no-icue && node scripts/check-package.mjs --no-icue --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin && node scripts/validate-plugin.mjs dist/no-icue/dev.n7s.media-controls.sdPlugin && streamdeck pack dist/no-icue/dev.n7s.media-controls.sdPlugin --output dist/no-icue --force",
     "dependencies:check": "npm audit"
   },
   "dependencies": {

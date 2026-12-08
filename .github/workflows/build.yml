@@ -62,7 +62,7 @@ jobs:
       - name: Build and check platform bundle without iCUE
         run: |
           npm run build:no-icue
-          node scripts/check-package.mjs --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin
+          node scripts/check-package.mjs --no-icue --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin
       # Tar preserves file permissions and keeps each build tree isolated.
       - name: Archive platform bundles
         run: |
@@ -113,7 +113,7 @@ jobs:
       - name: Assemble universal plugin
         run: node scripts/assemble-universal.mjs dist/platforms dist/universal/dev.n7s.media-controls.sdPlugin
       - name: Check complete bundle
-        run: node scripts/check-package.mjs --universal --plugin dist/universal/dev.n7s.media-controls.sdPlugin
+        run: node scripts/check-package.mjs --universal ${{ matrix.variant == 'no-icue' && '--no-icue' || '' }} --plugin dist/universal/dev.n7s.media-controls.sdPlugin
       - name: Validate with Elgato CLI
         run: node scripts/validate-plugin.mjs dist/universal/dev.n7s.media-controls.sdPlugin
       # Pack the assembled directory directly; rebuilding would remove other runtimes.
@@ -165,5 +165,9 @@ jobs:
             output="dist/verify/$artifact"
             mkdir -p "$output"
             "$tar_command" -xf "dist/downloads/$artifact-$GITHUB_SHA/dev.n7s.media-controls.streamDeckPlugin" -C "$output"
-            node scripts/check-package.mjs --universal --plugin "$output/dev.n7s.media-controls.sdPlugin"
+            args=(--universal --plugin "$output/dev.n7s.media-controls.sdPlugin")
+            if [[ "$artifact" == *-no-icue ]]; then
+              args+=(--no-icue)
+            fi
+            node scripts/check-package.mjs "${args[@]}"
           done
