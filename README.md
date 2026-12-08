@@ -21,8 +21,7 @@ Requires Windows 11 or later (x64) and Stream Deck 7.1 or later. Dial actions re
 ## Chrome 連携と開発版
 
 - Chrome の再生情報や対応する操作を追加するには、任意の [Chrome 拡張](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) を導入し、ローカル連携を登録します。[Chrome 連携の設定](docs/faq.ja.md#chrome-連携)
-- 1.1.0 では macOS 13 以降への対応を予定しています。GitHub Actions の iCUE なし版で動作を確認できます。[macOS での利用と検証](docs/macos.md)
-- CORSAIR XENEON EDGE 用の iCUE ウィジェットも用意しています。[Edge Media Deck](icue-widget/README.md)
+- 1.1.0 では macOS 13 以降への対応を予定しています。GitHub Actions の確認用インストーラーでお試しいただけます。[macOS での利用と検証](docs/macos.md)
 
 ## ガイドとサポート / Guides and support
 

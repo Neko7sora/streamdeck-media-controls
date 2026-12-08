@@ -2,9 +2,14 @@
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {fileURLToPath} from "node:url";
+import {resolve} from "node:path";
+import {parseArgs} from "node:util";
 import assert from "node:assert/strict";
-const helper=fileURLToPath(new URL("../dev.n7s.media-controls.sdPlugin/native/media-info.exe",import.meta.url));
-const child=spawn(process.platform==="darwin"?process.execPath:helper,process.platform==="darwin"?[fileURLToPath(new URL("../dev.n7s.media-controls.sdPlugin/native/media-info.mjs",import.meta.url))]:["--watch"],{windowsHide:true});
+const {values}=parseArgs({options:{plugin:{type:"string"}}});
+const plugin=values.plugin??fileURLToPath(new URL("../dev.n7s.media-controls.sdPlugin/",import.meta.url));
+const mac=process.platform==="darwin";
+const helper=resolve(plugin,"native",mac?"media-info.mjs":"media-info.exe");
+const child=spawn(mac?process.execPath:helper,mac?[helper]:["--watch"],{windowsHide:true});
 const timer=setTimeout(()=>{child.kill();console.error("Native smoke timed out");process.exitCode=1;},15000);
 let snapshot=false,replied=false;
 child.stderr.on("data",b=>process.stderr.write(b));

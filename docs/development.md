@@ -4,7 +4,7 @@
 
 ## 日常の検証
 
-`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI の `npm run check` も同じ高速チェックを実行してからビルドとパッケージ検査に進みます。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
+`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
 `npm test` と `npm run test:unit` は同じ全単体テストです。単一ファイルやテスト名で絞る場合は Node を直接使用します。
 

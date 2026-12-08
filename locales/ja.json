@@ -197,7 +197,7 @@
   "settings.chrome.disabled": "連携はオフです。有効にすると再接続します。",
   "settings.chrome.starting": "Chrome 接続を準備中です。",
   "settings.chrome.running": "連携はオンです。拡張機能からの接続状況は画面上部で確認できます。",
-  "settings.chrome.error": "Chrome 接続を開始できませんでした。独立ブリッジとの競合を解消し、オフ・オンで再試行してください。",
+  "settings.chrome.error": "Chrome 接続を開始できませんでした。連携をオフにしてからオンに戻してください。解決しない場合はプラグインのログを確認してください。",
   "settings.chrome.saving": "Chrome 連携の設定を保存中です。",
   "settings.chrome.saveFailed": "設定を保存できませんでした。現在の状態を確認して再試行してください。",
   "settings.chrome.unconfirmed": "変更結果を確認できません。設定を再取得しています。"

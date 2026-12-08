@@ -213,7 +213,7 @@ export default {
     "settings.chrome.disabled": "Integration is off. Enable it to reconnect.",
     "settings.chrome.starting": "Preparing the Chrome connection.",
     "settings.chrome.running": "Integration is on. See the connection status at the top of this page.",
-    "settings.chrome.error": "Could not start the Chrome connection. Stop any conflicting standalone bridge, then turn integration off and on to retry.",
+    "settings.chrome.error": "Could not start the Chrome connection. Turn integration off and on to retry. If the problem persists, check the plugin log.",
     "settings.chrome.saving": "Saving Chrome integration settings.",
     "settings.chrome.saveFailed": "Could not save the setting. Check the current state and try again.",
     "settings.chrome.unconfirmed": "Could not confirm the change. Refreshing settings."
@@ -417,7 +417,7 @@ export default {
     "settings.chrome.disabled": "連携はオフです。有効にすると再接続します。",
     "settings.chrome.starting": "Chrome 接続を準備中です。",
     "settings.chrome.running": "連携はオンです。拡張機能からの接続状況は画面上部で確認できます。",
-    "settings.chrome.error": "Chrome 接続を開始できませんでした。独立ブリッジとの競合を解消し、オフ・オンで再試行してください。",
+    "settings.chrome.error": "Chrome 接続を開始できませんでした。連携をオフにしてからオンに戻してください。解決しない場合はプラグインのログを確認してください。",
     "settings.chrome.saving": "Chrome 連携の設定を保存中です。",
     "settings.chrome.saveFailed": "設定を保存できませんでした。現在の状態を確認して再試行してください。",
     "settings.chrome.unconfirmed": "変更結果を確認できません。設定を再取得しています。"

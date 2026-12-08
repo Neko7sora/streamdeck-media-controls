@@ -2,7 +2,7 @@ Control playback and volume from Stream Deck on Windows and macOS. See available
 
 Includes play/pause, previous track, next track, stop, mute, volume keys, Volume Dial and Now Playing. Choose which fields to show and whether text scrolls. English and Japanese interfaces are included.
 
-Requires Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), and Stream Deck 7.1 or later. Dial actions require Stream Deck +. On Windows, controls depend on the selected app. On macOS, native playback control is limited to Music and Spotify, and volume controls adjust system output. This release does not include iCUE integration.
+Requires Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), and Stream Deck 7.1 or later. Dial actions require Stream Deck +. On Windows, controls depend on the selected app. On macOS, native playback control is limited to Music and Spotify, and volume controls adjust system output.
 
 Optional Chrome integration requires Chrome 111 or later, the companion extension from the Chrome Web Store, local bridge registration and enabling sending. Browser control requires an accessible HTML media element. Direct previous/next track control is unavailable. Media information is processed locally without an account. Artwork requests may contact the source website or image host.
 

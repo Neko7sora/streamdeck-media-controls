@@ -29,8 +29,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      ICUEWIDGET_NO_UPDATE_CHECK: '1'
     steps:
       - name: Preserve LF line endings
         run: git config --global core.autocrlf false
@@ -57,36 +55,27 @@ jobs:
       - name: Test native helpers
         if: runner.os == 'Windows'
         run: npm run test:native
-      - name: Test and build platform bundle
-        run: npm run check
-      - name: Build and check platform bundle without iCUE
+      - name: Test source and check store assets
+        run: |
+          npm run check:fast
+          npm run chrome:store:check
+          npm run marketplace:check
+      - name: Build and check platform bundle
         run: |
           npm run build:no-icue
           node scripts/check-package.mjs --no-icue --plugin dist/no-icue/dev.n7s.media-controls.sdPlugin
-      # Tar preserves file permissions and keeps each build tree isolated.
-      - name: Archive platform bundles
-        run: |
-          tar -cf dist/bundle.tar dev.n7s.media-controls.sdPlugin
-          tar -cf dist/no-icue/bundle.tar -C dist/no-icue dev.n7s.media-controls.sdPlugin
+      # Tar preserves file permissions.
+      - name: Archive platform bundle
+        run: tar -cf dist/bundle.tar -C dist/no-icue dev.n7s.media-controls.sdPlugin
       - uses: actions/upload-artifact@v7
         with:
-          name: build-standard-${{ matrix.target }}
+          name: build-platform-${{ matrix.target }}
           path: dist/bundle.tar
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: build-no-icue-${{ matrix.target }}
-          path: dist/no-icue/bundle.tar
           if-no-files-found: error
           retention-days: 1
 
   package:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [standard, no-icue]
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -100,20 +89,18 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
-          pattern: build-${{ matrix.variant }}-*
+          pattern: build-platform-*
           path: dist/downloads
       - name: Extract platform bundles
-        env:
-          VARIANT: ${{ matrix.variant }}
         run: |
           for target in win32-x64 darwin-arm64 darwin-x64; do
             mkdir -p "dist/platforms/$target"
-            tar -xf "dist/downloads/build-$VARIANT-$target/bundle.tar" -C "dist/platforms/$target"
+            tar -xf "dist/downloads/build-platform-$target/bundle.tar" -C "dist/platforms/$target"
           done
       - name: Assemble universal plugin
         run: node scripts/assemble-universal.mjs dist/platforms dist/universal/dev.n7s.media-controls.sdPlugin
       - name: Check complete bundle
-        run: node scripts/check-package.mjs --universal ${{ matrix.variant == 'no-icue' && '--no-icue' || '' }} --plugin dist/universal/dev.n7s.media-controls.sdPlugin
+        run: node scripts/check-package.mjs --universal --no-icue --plugin dist/universal/dev.n7s.media-controls.sdPlugin
       - name: Validate with Elgato CLI
         run: node scripts/validate-plugin.mjs dist/universal/dev.n7s.media-controls.sdPlugin
       # Pack the assembled directory directly; rebuilding would remove other runtimes.
@@ -121,7 +108,7 @@ jobs:
         run: npm exec -- streamdeck pack dist/universal/dev.n7s.media-controls.sdPlugin --output dist --force
       - uses: actions/upload-artifact@v7
         with:
-          name: media-controls-windows-macos${{ matrix.variant == 'no-icue' && '-no-icue' || '' }}-${{ github.sha }}
+          name: media-controls-windows-macos-${{ github.sha }}
           path: dist/dev.n7s.media-controls.streamDeckPlugin
           if-no-files-found: error
           retention-days: 14
@@ -153,21 +140,14 @@ jobs:
         run: cargo fetch --locked --manifest-path native/media-info/Cargo.toml
       - uses: actions/download-artifact@v8
         with:
-          pattern: media-controls-windows-macos*-${{ github.sha }}
+          name: media-controls-windows-macos-${{ github.sha }}
           path: dist/downloads
-      - name: Verify final installers and render with bundled runtimes
+      - name: Verify installer and render with bundled runtime
         run: |
           tar_command=tar
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             tar_command=/c/Windows/System32/tar.exe
           fi
-          for artifact in media-controls-windows-macos media-controls-windows-macos-no-icue; do
-            output="dist/verify/$artifact"
-            mkdir -p "$output"
-            "$tar_command" -xf "dist/downloads/$artifact-$GITHUB_SHA/dev.n7s.media-controls.streamDeckPlugin" -C "$output"
-            args=(--universal --plugin "$output/dev.n7s.media-controls.sdPlugin")
-            if [[ "$artifact" == *-no-icue ]]; then
-              args+=(--no-icue)
-            fi
-            node scripts/check-package.mjs "${args[@]}"
-          done
+          mkdir -p dist/verify
+          "$tar_command" -xf dist/downloads/dev.n7s.media-controls.streamDeckPlugin -C dist/verify
+          node scripts/check-package.mjs --universal --no-icue --plugin dist/verify/dev.n7s.media-controls.sdPlugin

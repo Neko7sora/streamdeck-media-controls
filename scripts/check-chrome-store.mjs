@@ -30,6 +30,9 @@ for(const path of await readdir(root,{recursive:true,withFileTypes:true})) {
   if(!path.isFile()) continue;
   const relative=join(path.parentPath,path.name).slice(root.length+1).replaceAll('\\','/');
   assert.ok(allowed.test(relative),`Unexpected extension package file: ${relative}`);
+  if(!relative.endsWith('.png')) {
+    assert.doesNotMatch(await read(join(root,relative)),/icue|xeneon/i,`Unexpected integration content in ${relative}`);
+  }
 }
 for(const file of ['options.html','privacy.html']) {
   const html=await read(join(root,file));

@@ -44,7 +44,7 @@ async function apply(value: boolean) {
       current.on("error", error => {
         if (server === current) {
           server = undefined;
-          streamDeck.logger.error(`Chrome bridge: ${String(error)}. Stop the standalone bridge if it is running.`);
+          streamDeck.logger.error(`Chrome bridge: ${String(error)}`);
           if (!stopped) publish("error");
         }
         void close(current); resolve();

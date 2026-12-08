@@ -2,7 +2,7 @@
 
 ## 1.1.0（公開準備中）
 
-Windows x64 と macOS（Apple Silicon／Intel）向けの Stream Deck プラグインを、iCUE 連携を省いた構成で配布します。
+Stream Deck 7.1 以降を対象に、Windows x64 と macOS（Apple Silicon／Intel）向けのインストーラーを用意します。
 
 - macOS 13 以降で Music／Spotify の再生操作、システム出力の音量調整、Chrome 連携に対応。アプリ別音量と Music／Spotify のアートワーク取得は macOS では利用できません。
 - Chrome のピクチャーインピクチャーを「再生中」のキーとダイヤルに表示。ページ画像によるアートワークの補完と、同じ画像の高解像度版への差し替えに対応。

@@ -1,6 +1,6 @@
 # macOS での利用と検証
 
-1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降を対象にしています。GitHub Actions の iCUE なし版で動作を確認できます。プラグインは Stream Deck 同梱の Node.js 26 で動作し、ソースからのビルドには Node.js 26 以降を使います。macOS での実機受け入れと公開審査は未完了です。
+1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降を対象にしています。プラグインは Stream Deck 同梱の Node.js 26 で動作し、ソースからのビルドには Node.js 26 以降を使います。macOS での実機受け入れと公開審査は未完了です。
 
 ## 対応範囲
 
@@ -20,14 +20,7 @@
 
 ## ビルドとローカル導入
 
-```sh
-npm ci
-node scripts/doctor.mjs
-npm run check:fast
-npm run build
-node scripts/check-package.mjs
-npm run link
-```
+[ローカル確認用インストーラーの作成手順](build.md#ローカル確認用インストーラー)に沿ってビルドし、生成されたインストーラーを開きます。
 
 Rust / Xcode のコンパイルは不要です。macOS 標準の `/usr/bin/osascript` で JavaScript for Automation を実行します。画像処理の sharp はビルドした Mac のアーキテクチャ向けに同梱されます。Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos.txt` に生成し、既存の Windows 用一覧も保持します。
 
@@ -43,14 +36,15 @@ Chrome 拡張の ID を `chrome://extensions` で確認して、プラグイン�
 node scripts/register-chrome-native-host-macos.mjs '<確認した拡張機能ID>'
 ```
 
-認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。Chrome と iCUE のブリッジはそれぞれ専用の ML-DSA-65 証明書を Node.js で作成します。iCUE の互換接続では、macOS 標準の OpenSSL で作成した RSA 証明書を使用します。キーチェーンへの追加・システム全体の信頼設定変更は行いません。アンインストール時は上記登録ファイルと専用ディレクトリを削除できます。
+認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。Chrome ブリッジはユーザー専用の ML-DSA-65 証明書を使用します。登録解除とファイルの削除は [データとプライバシー](marketplace/privacy.md#stopping-use-and-deleting-local-data) を参照してください。
 
 ## 検証
 
 ```sh
 node --test tests/macos-media.test.mjs tests/macos-registration.test.mjs
-npm run test:smoke
 ```
+
+ビルドしたパッケージのスモーク検査は [ローカル確認用インストーラー](build.md#ローカル確認用インストーラー) の `test:smoke` コマンドを実行します。
 
 自動テストは状態取得、対象変更・アプリ再起動・期限切れの拒否、範囲外シーク、拡張 ID の制限、シェルのパス引用、TLS 証明書とファイル権限を確認します。スモーク検査は読み取りと存在しない対象への操作拒否のみで、再生や音量を変更しません。
 

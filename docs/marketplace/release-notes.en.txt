@@ -6,4 +6,4 @@ Now Playing keys and dials show when Chrome video is in Picture-in-Picture. Chro
 
 You can turn off Chrome integration and register the extension again from Stream Deck. This update also changes authentication for the local Chrome bridge. If you previously set it up, register Chrome integration again and fully reopen Chrome after updating.
 
-This release ships without iCUE integration. It requires Stream Deck 7.1 or later and runs on Windows 11 or later (x64) or macOS 13 or later. Chrome integration remains optional.
+Requires Stream Deck 7.1 or later on Windows 11 or later (x64) or macOS 13 or later. Chrome integration is optional.
