@@ -1,6 +1,6 @@
 # Chrome Web Store の Privacy practices 入力原稿
 
-2026-12-08 に、公開準備中の 1.1.0 の実装と Chrome の公式ガイドを照合した。拡張の公開版と更新候補の違いはリリース履歴を参照。公開者ダッシュボードとの照合は提出時に行う。[Chrome Web Store の掲載ページ](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)・[リリース履歴](../version-history.md)・[Privacy fields](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy)
+2026-12-08 に、Chrome 拡張 1.1.0 の実装と Chrome の公式ガイドを照合した。掲載を更新する際は、この原稿を公開者ダッシュボードと照合する。[Chrome 拡張の配布状況](../version-history.md#chrome-拡張の配布状況)・[Privacy fields](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy)
 
 ## Single purpose description
 

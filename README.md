@@ -2,9 +2,9 @@
 
 <a name="概要--overview"></a>
 
-Stream Deck から Windows のメディア再生と音量を操作する無料プラグインです。Now Playing に曲名・アーティスト・アートワークを表示し、Stream Deck + のダイヤルで音量調整やシークができます。表示は日本語と英語に対応しています。
+Stream Deck から Windows と macOS のメディア再生と音量を操作する無料プラグインです。Now Playing に取得できる曲名・アーティスト・アートワークを表示し、Stream Deck + のダイヤルで音量調整やシークができます。表示は日本語と英語に対応しています。
 
-Control Windows media playback and volume from Stream Deck. See track details on your keys and use Stream Deck + dials for volume or seeking.
+Control media playback and volume from Stream Deck on Windows and macOS. See available track details on your keys and use Stream Deck + dials for volume or seeking.
 
 ## インストール / Installation
 
@@ -12,16 +12,17 @@ Control Windows media playback and volume from Stream Deck. See track details on
 2. Stream Deck アプリで Media Controls のアクションをキーまたはダイヤルに追加します。
 3. メディアを再生します。必要に応じて、アクションの設定で再生対象や音量対象を選びます。
 
-公開版の動作環境は Windows 11 以降（x64）と Stream Deck 7.1 以降です。ダイヤル操作には Stream Deck + が必要です。
+v1.1.0 は Windows 11 以降（x64）と macOS 13 以降（Apple Silicon／Intel）に対応します。Stream Deck 7.1 以降が必要です。ダイヤル操作には Stream Deck + が必要です。macOS での再生操作は Music と Spotify、音量操作はシステム出力に対応します。[macOS での利用と検証](docs/macos.md)
 
-Requires Windows 11 or later (x64) and Stream Deck 7.1 or later. Dial actions require Stream Deck +. [Setup guide in English](docs/marketplace/setup.md)
+Requires Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), and Stream Deck 7.1 or later. Dial actions require Stream Deck +. [Setup guide in English](docs/marketplace/setup.md)
 
 <a name="chrome-拡張任意オプトイン"></a>
 
-## Chrome 連携と開発版
+<a name="chrome-連携と開発版"></a>
 
-- Chrome の再生情報や対応する操作を追加するには、任意の [Chrome 拡張](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) を導入し、ローカル連携を登録します。[Chrome 連携の設定](docs/faq.ja.md#chrome-連携)
-- 1.1.0 では macOS 13 以降への対応を予定しています。GitHub Actions の確認用インストーラーでお試しいただけます。[macOS での利用と検証](docs/macos.md)
+## Chrome 連携
+
+Chrome の再生情報や対応する操作を追加するには、任意の拡張を導入し、ローカル連携を登録します。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) · [Chrome 連携の設定](docs/faq.ja.md#chrome-連携)
 
 ## ガイドとサポート / Guides and support
 

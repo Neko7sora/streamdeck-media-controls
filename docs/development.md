@@ -43,7 +43,7 @@ node --test --test-name-pattern="seek" tests/media-seek.test.mjs
 
 - Node.js と `@types/node` はプラグイン実行環境の26系に合わせています。型検査は TypeScript 7、Chrome 拡張の静的検査は Node.js と Acorn を使用します。依存バージョンは `package-lock.json` で固定します。
 - Chrome と iCUE のブラウザテストは Playwright の Chromium を共用します。初回と Playwright の更新後に `npm run test:chrome:install` を実行します。
-- Rust があれば macOS でも `npm run test:native` で差分 JSON とメディアキーの対応表を検証できます。Windows API のテストと Windows 用ヘルパーのビルドは [Windows x64 ビルド](build.md#windows-x64-ビルド) の環境で実施してください。macOS の権限と検証は [macOS 開発版](macos.md) を参照してください。
+- Rust があれば macOS でも `npm run test:native` で差分 JSON とメディアキーの対応表を検証できます。Windows API のテストと Windows 用ヘルパーのビルドは [Windows x64 ビルド](build.md#windows-x64-ビルド) の環境で実施してください。macOS の権限と検証は [macOS での利用と検証](macos.md) を参照してください。
 - iCUE の高速チェックは JS 構文・公式 CLI によるソース検証・単体テストを含みます。Chromium と iCUE / XENEON EDGE 実機の検査はそれぞれ実施します。インポーターと CLI の権限表記の差は [Edge Media Deck](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) にまとめています。
 
 ## Chrome 拡張の手動登録

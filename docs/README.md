@@ -9,7 +9,7 @@
 | Chrome 連携を登録・再接続する | [Chrome 連携の設定](faq.ja.md#chrome-連携) |
 | 取得できる情報と操作を調べる | [メディア情報と操作の仕様](media-reference.md) |
 | 連携停止・登録解除・データ削除を行う | [データとプライバシー](marketplace/privacy.md) |
-| macOS で開発版を試す | [macOS 開発版](macos.md) |
+| macOS で導入する、対応機能を調べる | [macOS での利用と検証](macos.md) |
 | 公開版の変更を確認する | [リリース履歴](version-history.md) |
 
 ## 開発する

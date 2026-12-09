@@ -1,6 +1,6 @@
 # Media Controls setup
 
-Media Controls 1.1.0 supports Windows 11 or later (x64) and macOS 13 or later (Apple silicon or Intel). Media Controls 1.0.1 supports Windows only. Both versions require Stream Deck 7.1 or later. Dial actions require Stream Deck +.
+Media Controls 1.1.0 supports Windows 11 or later (x64) and macOS 13 or later (Apple silicon or Intel). It requires Stream Deck 7.1 or later. Dial actions require Stream Deck +.
 
 1. Install Media Controls from the [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc).
 2. Add a Media Controls action to a key or dial in the Stream Deck app.
@@ -20,7 +20,7 @@ Visible fields and text scrolling can be set separately for each key and dial.
 
 ## Optional Chrome integration
 
-The companion extension adds browser media information and direct controls for accessible HTML media elements. It requires Chrome 111 or later.
+The companion extension adds browser media information and direct controls for accessible HTML media elements. It requires Chrome 111 or later. On macOS, use extension version 1.1.0 or later.
 
 1. Install the companion extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa). The store extension ID is `iagfcpchjohmpnnlcgppdcadehinhdpa`.
 2. Verify the extension's source. Open **First-time setup** in its popup or options and copy the displayed ID.

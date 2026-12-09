@@ -1,8 +1,8 @@
 # リリース履歴
 
-## 1.1.0（公開準備中）
+## 1.1.0
 
-Stream Deck 7.1 以降を対象に、Windows x64 と macOS（Apple Silicon／Intel）向けのインストーラーを用意します。
+2026-12-09 に Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。Stream Deck 7.1 以降が必要です。ストアでは「Version 1.1」と表示されます。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
 
 - macOS 13 以降で Music／Spotify の再生操作、システム出力の音量調整、Chrome 連携に対応。アプリ別音量と Music／Spotify のアートワーク取得は macOS では利用できません。
 - Chrome のピクチャーインピクチャーを「再生中」のキーとダイヤルに表示。ページ画像によるアートワークの補完と、同じ画像の高解像度版への差し替えに対応。
@@ -10,6 +10,10 @@ Stream Deck 7.1 以降を対象に、Windows x64 と macOS（Apple Silicon／Int
 - ローカル Chrome ブリッジの HTTPS を、ML-DSA-65 証明書とハイブリッド鍵交換を使う方式に更新。
 
 以前の版で Chrome 連携を使っていた場合は、プラグインを更新して「Chrome 連携を登録」を実行し、Chrome を完全に終了してから起動し直してください。[詳しい更新手順](faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
+
+### Chrome 拡張の配布状況
+
+Chrome 拡張 1.1.0 は公開済みです。掲載ページの更新日は 2026-12-09 です。macOS で使うには、Media Controls プラグイン 1.1.0 以降が必要です。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
 
 ## 1.0.1
 

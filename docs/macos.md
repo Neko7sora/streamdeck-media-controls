@@ -1,6 +1,6 @@
 # macOS での利用と検証
 
-1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降を対象にしています。プラグインは Stream Deck 同梱の Node.js 26 で動作し、ソースからのビルドには Node.js 26 以降を使います。macOS での実機受け入れと公開審査は未完了です。
+Media Controls 1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降に対応します。プラグインをインストールし、Stream Deck アプリで Media Controls のアクションをキーまたはダイヤルに追加してください。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
 
 ## 対応範囲
 
@@ -20,15 +20,19 @@
 
 ## ビルドとローカル導入
 
+プラグインは Stream Deck 同梱の Node.js 26 で動作します。ソースからのビルドには Node.js 26 以降を使います。
+
 [ローカル確認用インストーラーの作成手順](build.md#ローカル確認用インストーラー)に沿ってビルドし、生成されたインストーラーを開きます。
 
 Rust / Xcode のコンパイルは不要です。macOS 標準の `/usr/bin/osascript` で JavaScript for Automation を実行します。画像処理の sharp はビルドした Mac のアーキテクチャ向けに同梱されます。Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos.txt` に生成し、既存の Windows 用一覧も保持します。
 
 動作確認用のインストーラーは GitHub Actions からも入手できます。Windows x64・Apple Silicon・Intel の資産を同梱し、Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` に分けて収録します。[GitHub Actions でビルド](build.md#github-actions-でビルド)
 
-### Chrome 連携の登録
+## Chrome 連携の登録
 
-Chrome 拡張の ID を `chrome://extensions` で確認して、プラグイン設定画面の登録ボタンを押します。登録先は `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.n7s.media_controls.json`、許可する拡張は入力した ID ひとつだけです。プラグインまたは Stream Deck の場所を移動した場合は再登録してください。
+macOS で Chrome を連携するには、Chrome Web Store から拡張 1.1.0 以降をインストールし、Stream Deck のアクション設定で登録します。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) · [Chrome 連携の設定](faq.ja.md#chrome-連携)
+
+登録先は `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.n7s.media_controls.json`、許可する拡張は入力した ID ひとつだけです。プラグインまたは Stream Deck の場所を移動した場合は再登録してください。
 
 ソースから手動登録する場合は、Node.js 26 以降を使ってリポジトリのルートで実行します。`<確認した拡張機能ID>` は確認した ID に置き換えてください。
 
