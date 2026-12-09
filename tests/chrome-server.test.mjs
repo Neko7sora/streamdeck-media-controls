@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {load} from "./load.mjs";
-import {tls,httpsFetch as fetch} from './tls-fixture.mjs';
+import {tls,fetch,pinPath} from './chrome-tls-fixture.mjs';
 const bridge=await load("chrome/chrome-server");
 test("loopback bridge authenticates, validates, routes exact-frame commands and acknowledges errors",async t=>{
   const token="a".repeat(64),server=bridge.startChromeServer(()=>{},{token,tls,port:0});
@@ -14,6 +14,9 @@ test("loopback bridge authenticates, validates, routes exact-frame commands and 
   t.after(()=>{server.closeAllConnections();server.close();});
   const address=server.address();assert.equal(address.address,"127.0.0.1");
   const base=`https://127.0.0.1:${address.port}`;
+  await assert.rejects(fetch(base+'/chrome/events',{maxVersion:'TLSv1.2'}),{code:'EPROTO'});
+  await assert.rejects(fetch(base+'/chrome/events',{ecdhCurve:'X25519'}),{code:'EPROTO'});
+  await assert.rejects(fetch(base+'/chrome/events',{sigalgs:'rsa_pss_rsae_sha256'}),{code:'EPROTO'});
   const post=(path,body,auth=token)=>fetch(base+path,{method:"POST",headers:{"content-type":"application/json","authorization":`Bearer ${auth}`},body:typeof body==="string"?body:JSON.stringify(body)});
   assert.equal(bridge.chromeConnectionStatus().state,'disconnected');
   assert.equal((await post('/chrome/status',{},'wrong')).status,401);
@@ -47,10 +50,10 @@ test("Windows pairing token has a restricted DACL and survives bridge restart",{
   for(let i=0;i<2;i++){
     const server=bridge.startChromeServer(()=>{},{port:0});await once(server,"listening");
     const token=(await readFile(path,"utf8")).trim();assert.match(token,/^[a-f0-9]{64}$/);
-    const directory=join(root,'StreamDeckMediaControls'),certificate=await readFile(join(directory,'chrome-server.pem'));
+    const directory=join(root,'StreamDeckMediaControls'),certificate=await readFile(pinPath(directory));
     assert.equal((await fetch(`https://127.0.0.1:${server.address().port}/chrome/status`,{ca:certificate,method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${token}`},body:'{}'})).status,200);
     const script=`$ErrorActionPreference='Stop';$a=[IO.File]::GetAccessControl($env:SDMC_TEST_FILE); $s=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; if(-not $a.AreAccessRulesProtected -and -not $a.Access[0].IsInherited){exit 1}; foreach($r in $a.Access){$id=$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value; if($id -ne $s -and $id -ne 'S-1-5-18'){exit 2}}`;
-    for(const file of [path,join(directory,'chrome-server.pem'),join(directory,'chrome-server.pfx')]) execFileSync(join(process.env.SystemRoot,"System32/WindowsPowerShell/v1.0/powershell.exe"),["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,env:{...process.env,SDMC_TEST_FILE:file}});
+    for(const file of [path,pinPath(directory),join(directory,'chrome-pqc','private-key.pem')]) execFileSync(join(process.env.SystemRoot,"System32/WindowsPowerShell/v1.0/powershell.exe"),["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,env:{...process.env,SDMC_TEST_FILE:file}});
     server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
     if(i===0) {t.token=token;t.certificate=certificate;} else {assert.equal(token,t.token);assert.deepEqual(certificate,t.certificate);}
   }

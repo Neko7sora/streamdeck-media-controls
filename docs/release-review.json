@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "makerOrganization": "Neko7sora",
   "checks": {
     "identity": {"reviewedOn": null, "reviewer": null, "evidence": null},

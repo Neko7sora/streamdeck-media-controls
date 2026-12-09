@@ -34,10 +34,12 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
   const id=`chrome:${chromeFrameKey(tabId,frameId,clientId)}`;
   const previous=chrome.get(id);
   if(previous && sequence<previous.sequence) return true;
-  if(data===null) {chrome.delete(id);publish();return true;}
-  const item=validateMedia(data,"chrome");
-  if(!item) return false;
-  if(!item.title?.trim() && !item.browser_media?.element_type && !item.artist) {chrome.delete(id);publish();return true;}
+  const item=data===null ? null : validateMedia(data,"chrome");
+  if(data!==null && !item) return false;
+  if(!item || (!item.title?.trim() && !item.browser_media?.element_type && !item.artist)) {
+    if(chrome.delete(id)) publish();
+    return true;
+  }
   if(!previous && chrome.size>=256) chrome.delete(chrome.keys().next().value!);
   item.session_id=documentId?`${id}:${documentId}`:id;item.document_id=documentId;item.tab_id=tabId;item.frame_id=frameId;item.observed_at=Date.now();
   if(clientId) item.client_id=clientId;

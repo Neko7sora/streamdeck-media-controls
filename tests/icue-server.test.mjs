@@ -2,13 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createHmac} from 'node:crypto';
+import {connect} from 'node:tls';
 import {load} from './load.mjs';
 import {tls, httpsFetch as fetch} from './tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 const {startIcueServer} = await load('icue/icue-server');
 const token = 'c'.repeat(64);
-async function setup(t) {
-  const f = icueBackend(), server = startIcueServer(f.backend, {token, tls, port:0});
+async function setup(t, identity = tls) {
+  const f = icueBackend(), server = startIcueServer(f.backend, {token, tls:identity, port:0});
   await once(server, 'listening');
   const url = `https://127.0.0.1:${server.address().port}`;
   t.after(async () => {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));});
@@ -40,6 +41,26 @@ test('iCUE HTTPS requires auth, exact loopback Host and null origin; preflights 
   const receipt = body+'.'+createHmac('sha256',token).update(body).digest('base64url');
   assert.equal((await f.command(receipt,'play-pause')).status,409);
   assert.equal(f.calls.length,0);
+});
+test('iCUE selects a post-quantum certificate when supported and RSA for legacy clients', async t => {
+  const {createBridgeIdentity} = await load('native/bridge-identity');
+  const pq = createBridgeIdentity('iCUE bridge test');
+  const ca = [pq.cert, tls.cert];
+  const {server} = await setup(t, {cert:ca, key:[pq.key, tls.key]});
+  for (const [options, expected] of [
+    [{}, 'ml-dsa-65'],
+    [{minVersion:'TLSv1.3', ecdhCurve:'X25519MLKEM768', sigalgs:'mldsa65'}, 'ml-dsa-65'],
+    [{minVersion:'TLSv1.3', ecdhCurve:'X25519', sigalgs:'rsa_pss_rsae_sha256:rsa_pkcs1_sha256'}, 'rsa'],
+    [{maxVersion:'TLSv1.2', ecdhCurve:'X25519'}, 'rsa'],
+  ]) {
+    const client = connect({...options, host:'127.0.0.1', port:server.address().port, ca});
+    try {
+      await once(client, 'secureConnect');
+      assert.equal(client.getPeerX509Certificate().publicKey.asymmetricKeyType, expected);
+    } finally {
+      client.destroy();
+    }
+  }
 });
 test('iCUE commands retain displayed media identity, reject track/session races and check current capabilities', async t => {
   const f = await setup(t); const state = await f.snapshot();
@@ -98,11 +119,15 @@ test('iCUE volume and mute stay on the selected audio session and reject missing
   assert.equal((await f.command(unknown.view,'mute')).status,409);
   assert.equal(f.calls.length,0);
 });
-test('iCUE streams deliver large artwork intact, sanitize URLs, push changes and release subscribers', async t => {
+test('iCUE streams deliver large artwork intact, sanitize URLs, push changes and release subscribers', {timeout:10000}, async t => {
   const f = await setup(t);
   f.windows.artwork_data_url = 'data:image/png;base64,'+'A'.repeat(200000);
   f.windows.favicon_data_url = 'https://untrusted.example/icon.png';
-  const response = await fetch(f.url+'/events',{headers:f.headers}), reader = response.body.getReader();
+  const [[, serverResponse], response] = await Promise.all([
+    once(f.server, 'request', {signal:t.signal}),
+    fetch(f.url+'/events',{headers:f.headers}),
+  ]);
+  const reader = response.body.getReader();
   let pending = ''; const decoder = new TextDecoder();
   const next = async () => {
     while (!pending.includes('\n')) {const value = await reader.read(); pending += decoder.decode(value.value);}
@@ -112,7 +137,7 @@ test('iCUE streams deliver large artwork intact, sanitize URLs, push changes and
   assert.equal(initial.media.artwork_data_url.length,200022); assert.equal(initial.media.favicon_data_url,undefined);
   f.windows.title = 'Updated'; f.emit(); f.emit();
   assert.equal((await next()).media.title,'Updated');
-  await reader.cancel();
-  await new Promise(resolve => setTimeout(resolve,30));
+  const closed = once(serverResponse, 'close', {signal:t.signal});
+  await Promise.all([closed, reader.cancel()]);
   assert.equal(f.listeners.size,0);
 });

@@ -24,18 +24,45 @@ function updateDisplaySummary(){
 const actionLabels={"play-pause":"settings.action.playPause",previous:"settings.action.previous",next:"settings.action.next",stop:"settings.action.stop",mute:"settings.action.mute","volume-up":"settings.action.volumeUp","volume-down":"settings.action.volumeDown","volume-dial":"settings.action.volumeDial","now-playing":"settings.action.nowPlaying","now-playing-dial":"settings.action.nowPlayingDial"};
 const registerChrome=document.getElementById("register-chrome"),chromeStatus=document.getElementById("chrome-registration-status");
 const registrationForm=document.getElementById("chrome-registration-form"),extensionIdInput=document.getElementById("chrome-extension-id");
-const icueEnabled=document.getElementById("icue-enabled"),icueStatus=document.getElementById("icue-status");
-let icueIntegration=null,icueRequestId=null,icueTimeout,icueFeedback="";
-function updateIcueControls(){
-  icueEnabled.checked=icueIntegration?.enabled===true;
-  icueEnabled.disabled=socket?.readyState!==WebSocket.OPEN||!icueIntegration?.ready||icueRequestId!==null||!lastOptionsAt||Date.now()-lastOptionsAt>6000;
-  const keys={loading:"settings.icue.loading",disabled:"settings.icue.disabled",starting:"settings.icue.starting",running:"settings.icue.running",error:"settings.icue.error"};
-  const message=icueRequestId!==null?t("settings.icue.saving"):icueFeedback||t(keys[icueIntegration?.state]??"settings.icue.loading");
-  if(icueStatus.textContent!==message) icueStatus.textContent=message;
-}
-function receiveIcueIntegration(value,feedback=""){
-  if(value&&typeof value.enabled==="boolean"&&typeof value.ready==="boolean"&&["loading","disabled","starting","running","error"].includes(value.state)) {icueIntegration=value;icueFeedback=feedback;}
-  updateIcueControls();
+const bridgeControls=typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__?setupIcueControls():undefined;
+function setupIcueControls(){
+  const checkbox=document.getElementById("icue-enabled"),status=document.getElementById("icue-status");
+  let integration=null,requestId=null,timeout,feedback="";
+  function update(){
+    checkbox.checked=integration?.enabled===true;
+    checkbox.disabled=socket?.readyState!==WebSocket.OPEN||!integration?.ready||requestId!==null||!lastOptionsAt||Date.now()-lastOptionsAt>6000;
+    const keys={loading:"settings.icue.loading",disabled:"settings.icue.disabled",starting:"settings.icue.starting",running:"settings.icue.running",error:"settings.icue.error"};
+    const message=requestId!==null?t("settings.icue.saving"):feedback||t(keys[integration?.state]??"settings.icue.loading");
+    if(status.textContent!==message) status.textContent=message;
+  }
+  function receive(value,message=""){
+    if(value&&typeof value.enabled==="boolean"&&typeof value.ready==="boolean"&&["loading","disabled","starting","running","error"].includes(value.state)) {integration=value;feedback=message;}
+    update();
+  }
+  checkbox.addEventListener("change",()=>{
+    if(checkbox.disabled) {update();return;}
+    const enabled=checkbox.checked;
+    requestId=crypto.randomUUID();feedback="";update();
+    send("sendToPlugin",{request:"setIcueIntegration",requestId,enabled});
+    timeout=setTimeout(()=>{
+      requestId=null;feedback=t("settings.icue.unconfirmed");integration=null;
+      update();requestOptions();
+    },12000);
+  });
+  return {update,
+    handle(payload){
+      if(payload.response==="icueIntegration") {
+        if(requestId!==null&&payload.requestId===requestId) {
+          requestId=null;clearTimeout(timeout);
+          receive(payload.icueIntegration,payload.failed?t("settings.icue.saveFailed"):"");
+        }
+        return true;
+      }
+      return false;
+    },
+    receiveOptions(payload){if(payload.icueIntegration!==undefined) receive(payload.icueIntegration);},
+    reset(){clearTimeout(timeout);requestId=null;integration=null;feedback="";}
+  };
 }
 let registrationRequestId=null,registrationTimeout;
 const chromeEnabled=document.getElementById("chrome-enabled"),chromeIntegrationStatus=document.getElementById("chrome-integration-status");
@@ -79,7 +106,7 @@ function showChromeConnection(connection){
 function setSettingsDisabled(disabled){
   for(const element of [media,audio,global,dialMode,seekStep,scrollText,...displaySettings.map(([element])=>element)]) element.disabled=disabled;
   updateDisplaySummary();
-  updateIcueControls();
+  bridgeControls?.update();
 }
 setSettingsDisabled(true);
 function send(event,payload){if(socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({event,context,action,payload}));}
@@ -180,12 +207,7 @@ window.connectElgatoStreamDeckSocket=(port,uuid,registerEvent,_info,actionInfo)=
         receiveChromeIntegration(msg.payload.chromeIntegration,msg.payload.failed?t("settings.chrome.saveFailed"):"");
         return;
       }
-      if(msg.payload.response==="icueIntegration") {
-        if(icueRequestId===null||msg.payload.requestId!==icueRequestId) return;
-        icueRequestId=null;clearTimeout(icueTimeout);
-        receiveIcueIntegration(msg.payload.icueIntegration,msg.payload.failed?t("settings.icue.saveFailed"):"");
-        return;
-      }
+      if(bridgeControls?.handle(msg.payload)) return;
       if(msg.payload.response==="chromeHostRegistration") {
         if(registrationRequestId===null||msg.payload.requestId!==registrationRequestId) return;
         registrationRequestId=null;clearTimeout(registrationTimeout);updateRegistrationControls();
@@ -206,14 +228,14 @@ window.connectElgatoStreamDeckSocket=(port,uuid,registerEvent,_info,actionInfo)=
       if(msg.payload.audio!==undefined) {audioTargets=msg.payload.audio;audioOptionsLoaded=true;}
       lastOptionsAt=Date.now();if(msg.payload.chromeConnection!==undefined) showChromeConnection(msg.payload.chromeConnection);
       if(msg.payload.chromeIntegration!==undefined) receiveChromeIntegration(msg.payload.chromeIntegration);
-      if(msg.payload.icueIntegration!==undefined) receiveIcueIntegration(msg.payload.icueIntegration);
+      bridgeControls?.receiveOptions(msg.payload);
       show();
       if(msg.payload.optionsRequired===true){pushOptions=false;requestOptions();}
     }
   };
   socket.onclose=()=>{
     clearTimeout(chromeTimeout);chromeRequestId=null;chromeIntegration=null;chromeFeedback="";
-    clearTimeout(icueTimeout);icueRequestId=null;icueIntegration=null;icueFeedback="";
+    bridgeControls?.reset();
     setSettingsDisabled(true);
     clearTimeout(registrationTimeout);
     if(registrationRequestId!==null) chromeStatus.textContent=t("chrome.registration.unconfirmed");
@@ -231,16 +253,6 @@ chromeEnabled.addEventListener("change",()=>{
   chromeTimeout=setTimeout(()=>{
     chromeRequestId=null;chromeFeedback=t("settings.chrome.unconfirmed");chromeIntegration=null;
     updateRegistrationControls();requestOptions();
-  },12000);
-});
-icueEnabled.addEventListener("change",()=>{
-  const enabled=icueEnabled.checked;
-  if(icueEnabled.disabled) {updateIcueControls();return;}
-  icueRequestId=crypto.randomUUID();icueFeedback="";updateIcueControls();
-  send("sendToPlugin",{request:"setIcueIntegration",requestId:icueRequestId,enabled});
-  icueTimeout=setTimeout(()=>{
-    icueRequestId=null;icueFeedback=t("settings.icue.unconfirmed");icueIntegration=null;
-    updateIcueControls();requestOptions();
   },12000);
 });
 function clearRegistrationValidation(){
@@ -303,5 +315,5 @@ setInterval(()=>{
   if(!pushOptions) requestOptions();
   else if(Date.now()-Math.max(lastProbeAt,lastOptionsAt)>=3000) {lastProbeAt=Date.now();send("sendToPlugin",{request:"alive"});}
   if(lastOptionsAt&&Date.now()-lastOptionsAt>6000) showChromeConnection({state:"unavailable"});
-  updateIcueControls();updateRegistrationControls();
+  bridgeControls?.update();updateRegistrationControls();
 },1000);

@@ -5,7 +5,7 @@
 - This is a Windows x64 / macOS Stream Deck plugin: TypeScript runtime, two Rust helpers, and an optional Chrome MV3 extension.
 - Read `git status --short` before editing and preserve unrelated work.
 - Run `node scripts/doctor.mjs` for prerequisites. Install locked JS dependencies with `npm ci` when needed.
-- Use `node scripts/check-fast.mjs` (or `npm run check:fast`) for the default edit/verify loop. It needs Node 24+ and installed dependencies, but no Rust build, installed Stream Deck, or browser download. It stops on the first failure.
+- Use `node scripts/check-fast.mjs` (or `npm run check:fast`) for the default edit/verify loop. It needs Node 26+ and installed dependencies, but no Rust build, installed Stream Deck, or browser download. It stops on the first failure.
 - Read [development workflow](docs/development.md) for targeted tests and additional checks. Do not equate a fast-check pass with release readiness.
 
 ## Where to edit

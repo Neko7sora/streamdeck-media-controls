@@ -32,8 +32,9 @@ abstract class MediaButton extends ConfiguredAction {
     ]);
     if(!isCurrent()) return;
     const playing=this.command==="play-pause"&&m?.playback_state==="playing";
-    if(this.changed(a,{target:name.image,detail:line.image,appIcon,showControlIcon:s.showControlIcon!==false,playing},"image")) {
-      const image=await controlImage(this.command,name.image,line.image,appIcon,s.showControlIcon!==false,playing);
+    const pip=m?.source==="chrome"&&m.browser_media?.picture_in_picture===true;
+    if(this.changed(a,{pip,target:name.image,detail:line.image,appIcon,showControlIcon:s.showControlIcon!==false,playing},"image")) {
+      const image=await controlImage(this.command,name.image,line.image,appIcon,s.showControlIcon!==false,playing,pip);
       if(!isCurrent()) return;
       await a.setImage(image);
     }

@@ -36,7 +36,7 @@ Media Controls は [Elgato Marketplace](https://marketplace.elgato.com/product/m
 | identity | Marketplace の名称の独自性、Maker Console の組織名と manifest の一致 |
 | rightsAndHumanContribution | 元のコード・アイコン・ブランドの権利、配布条件、製品全体のAI開示、人による制作・設計・検証への関与 |
 | nativeRedistribution | sharp Windows runtime に含まれる libvips とその依存のライセンス本文、対応ソースの提供方法、差し替え・再リンク等の配布条件の確認。npm の Apache LICENSE だけで完了としない。生成通知に含まれる上流 README と versions.json を起点にする |
-| deviceAcceptance | README の物理 Stream Deck / Stream Deck + のキー・ダイヤル・表示・アラート・日本語／英語・復旧の受け入れ結果 |
+| deviceAcceptance | 物理 Stream Deck / Stream Deck + のキー・ダイヤル・表示・アラート・日本語／英語・復旧の結果。[実機の受け入れ確認](build.md#実機の受け入れ確認) |
 | chromeAcceptance | 最小対応版と現行 Chrome、2種類以上の実サイト、複数タブ／frame、Native Messaging、送信停止、サイト権限、bfcache、キーボード・スクリーンリーダー・200%ズームの確認。ホストをスタブ化したブラウザテストと区別 |
 | publicLinks | 公開ポリシー・setup・Issues・プラグイン直接配布先がログインなしで到達すること。日英 `privacyPolicyUrl` は確認後に同じ URL を設定。現在は未設定 |
 | listingPreview | 英語の説明、名称・機能・制限・画像の実物との一致と可読性を両ストアのプレビューで確認 |
@@ -53,7 +53,7 @@ npm run validate
 npm run release:status
 ```
 
-`npm run pack` は総合検査と更新対象の確認記録の検査後に正式パッケージを作る。ローカルで確認する候補は `npm run pack:review`、Chrome は `npm run chrome:pack`。Chrome の更新提出用は `npm run chrome:pack -- -Release`。これらのコマンドはストアへのアップロードや公開を行わない。
+`npm run pack` は確認記録と統合済みの iCUE なし版を検査し、正式パッケージを作る。[配布前の確認](build.md#配布前の確認) に沿って CI 成果物を準備する。ローカルで確認する候補は `npm run pack:review`、Chrome は `npm run chrome:pack`。Chrome の更新提出用は `npm run chrome:pack -- -Release`。これらのコマンドはローカルに成果物を生成する。
 
 正式なプラグイン作成では Marketplace の確認記録を要求し、`release:check` は両ストアの確認記録を要求する。依存の最新監査には `dependencies:check`（`npm audit`、ネットワーク接続が必要）を使用する。ローカルの `check` は監査APIへの接続を要求しない。
 

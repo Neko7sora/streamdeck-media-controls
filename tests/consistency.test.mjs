@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {checkMetadata,documentProblems} from '../scripts/check-consistency.mjs';
 
 const metadata=()=>{
-  const pkg={name:'media-controls',version:'1.0.0',license:'(MIT OR Apache-2.0)',engines:{node:'>=24.0.0'},dependencies:{runtime:'^1.0.0'}};
+  const pkg={name:'media-controls',version:'1.0.0',license:'(MIT OR Apache-2.0)',engines:{node:'>=26.0.0'},volta:{node:'26.1.0'},dependencies:{runtime:'^1.0.0'}};
   return [pkg,{name:pkg.name,version:pkg.version,packages:{'':structuredClone(pkg)}},
-    {Version:'1.0.0.0',Author:'Maker',Nodejs:{Version:'24'}},{version:'1.0.0'},{version:'1.0.0',makerOrganization:'Maker'}];
+    {Version:'1.0.0.0',Author:'Maker',Nodejs:{Version:'26'}},{version:'1.0.0'},{version:'1.0.0',makerOrganization:'Maker'}];
 };
 
 test('shared release metadata rejects drift across lockfile, manifests and review record',()=>{
@@ -18,7 +18,10 @@ test('shared release metadata rejects drift across lockfile, manifests and revie
     values=>{values[3].version='0.9.0';},
     values=>{values[4].version='0.9.0';},
     values=>{values[4].makerOrganization='Other';},
-    values=>{values[2].Nodejs.Version='22';}
+    values=>{values[2].Nodejs.Version='24';},
+    values=>{delete values[0].volta;},
+    values=>{values[0].volta.node='26';},
+    values=>{values[0].volta.node='24.1.0';}
   ]) {
     const values=metadata();change(values);
     assert.throws(()=>checkMetadata(...values));

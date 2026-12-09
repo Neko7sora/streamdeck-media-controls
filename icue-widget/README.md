@@ -1,8 +1,12 @@
 # Edge Media Deck — XENEON EDGE iCUE ウィジェット
 
-Stream Deck Media Controls のメディア情報・アート・アプリアイコン表示、再生操作、シーク、プレーヤー選択、マスター／アプリ別音量を、XENEON EDGE のタッチ画面へ移植したウィジェットです。**Windows 11 x64、iCUE 5.52 以降（Widget API 1.9.0）**を使用します。ブリッジはStream Deckプラグイン内で自動起動できます。Stream Deckを使わない場合は、Node.js 24以降で独立ブリッジを起動します。
+XENEON EDGE のタッチ画面に再生中のメディア情報を表示し、再生・シーク・音量を操作する iCUE ウィジェットです。Windows での利用には **Windows 11（x64）と iCUE 5.52 以降（Widget API 1.9.0）** が必要です。
 
-既存のWindows Rustヘルパーとメディア選択・Chrome通信処理を使います。Stream Deckプラグイン内では同じメディア状態とChrome接続を共有し、別のブリッジプロセスは起動しません。Chrome拡張は任意です。個人利用向けの実装で、CORSAIR公式製品ではありません。iCUE / XENEON EDGE実機でのインポートと操作は未検証です。
+ブリッジモードでは、Media Controls プラグインの内蔵ブリッジか、Node.js 24 以降で動く独立ブリッジを使います。内蔵ブリッジは Stream Deck とメディア状態・Chrome 接続を共有します。iCUE 標準モードでは Media Data Provider を使います。Chrome 拡張は任意です。
+
+個人利用向けの非公式ウィジェットです。iCUE / XENEON EDGE 実機でのインポートと操作は未確認です。
+
+[ビルドと導入](#ビルドと導入) · [macOS の独立ブリッジ](#macos-で独立ブリッジを使う) · [設定](#設定) · [検証](#検証)
 
 ## 対応機能
 
@@ -30,7 +34,7 @@ XENEON EDGE の全8枠に対応します。ポンプ／キーボードLCDは対�
 
 ## ビルドと導入
 
-リポジトリのルートで実行します。公式 `icuewidget-cli` 0.5.1 は開発依存としてロックされています。
+リポジトリのルートで実行します。公式 `icuewidget-cli` 0.5.2 は開発依存としてロックされています。
 
 ```powershell
 npm ci
@@ -44,25 +48,30 @@ npm run icue:bridge:pack
 
 ウィジェットのバージョンは独立した1.0.0を維持しています。Stream Deck / Chrome版のリリース番号は変更しません。ブリッジのビルドにはRustとWindows x64向けVisual Studio C++ビルドツールが必要です。ZIPを使う側にはRustは不要ですが、Node.js 24以降が必要です。
 
-1. **Stream Deckを使う場合:** この変更を含むMedia Controlsプラグインをビルド・導入し、プラグインを再起動します（開発時は `npm run build`、リンク済みなら `npm run restart`）。プラグイン起動時にiCUE用ブリッジも自動起動し、終了時に停止します。`run-bridge.cmd`、独立ブリッジZIP、別途のNode.jsインストールは不要です。iCUEのStream Deck Provider、仮想デバイス、専用キーの配置も不要です。
-   **Stream Deckを使わない場合:** ZIPをローカルフォルダーに展開し、`run-bridge.cmd`を開きます。コンソールを開いたまま使用し、停止するにはCtrl+Cを押します。ログイン時の自動起動は登録しません。
-   **独立ブリッジから切り替える場合:** 先にCtrl+Cで独立ブリッジを停止し、その後プラグインを再起動してください。既存の接続トークンとウィジェット設定はそのまま使用できます。
-2. iCUEのXENEON EDGEウィジェット画面で、利用可能なウィジェットの `+` から `.icuewidget` をインポートし、Edge Media Deckを配置します。
-   ファイル選択ダイアログが動かない場合は、`.icuewidget`を直接開いてください。Windowsの関連付けからiCUEのインポート画面を表示できます。
-3. 表示されるローカル接続・自己署名証明書の権限を許可します。
-4. 次のコマンドで**自分のPCで生成された**トークンを読み、iCUEの「接続トークン」に貼り付けます。トークンは秘密情報なので共有しないでください。
+### ブリッジを起動する
 
-```powershell
-Get-Content "$env:LOCALAPPDATA\StreamDeckMediaControls\icue-token.txt"
-```
+- **内蔵ブリッジ**。iCUE 対応の Media Controls プラグインをビルド・導入します。リンク済みなら `npm run restart` で再起動すると、プラグインとともにブリッジが起動します。Stream Deck Provider や専用キーを配置せずに使えます。
+- **独立ブリッジ**。ZIP を展開して `run-bridge.cmd` を開きます。使用中はコンソールを開いておき、停止する場合は Ctrl+C を押します。
 
-5. Windowsのメディアセッションに対応するアプリで再生し、画面の「プレーヤー」「音量の対象」を選びます。選択はウィジェットの `uniqueId` ごとに保存します。トークンはlocalStorageへ保存しません。
+独立ブリッジから内蔵版へ切り替える場合は、独立ブリッジを先に停止してからプラグインを再起動します。既存の接続トークンとウィジェット設定を使用できます。
+
+### ウィジェットを配置する
+
+1. iCUE の XENEON EDGE ウィジェット画面で、利用可能なウィジェットの `+` から `.icuewidget` をインポートし、Edge Media Deck を配置します。ファイル選択が動かない場合は Windows で `.icuewidget` を直接開きます。
+2. ローカル接続と自己署名証明書の権限を許可します。
+3. Windows では PowerShell で次のコマンドを実行し、自分の PC で生成されたトークンを「接続トークン」に貼り付けます。トークンは秘密情報なので共有しないでください。
+
+   ```powershell
+   Get-Content "$env:LOCALAPPDATA\StreamDeckMediaControls\icue-token.txt"
+   ```
+
+4. メディアアプリで再生し、画面の「プレーヤー」と「音量の対象」を選びます。表示と操作が選んだ対象に対応していることを確認します。選択はウィジェットの `uniqueId` ごとに保存されます。
 
 開発中は `npm run icue:bridge` でビルド・起動できます。Nodeやnpmの実行環境に問題がある場合は、同等の `node scripts/pack-icue.mjs`、`node scripts/pack-icue-bridge.mjs`、`node scripts/run-icue-bridge.mjs` を使用してください。
 
 ### macOS で独立ブリッジを使う
 
-Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで `node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
+Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで Node.js 26 以降を使い、`node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
 
 Music・Spotify・Chrome とシステム音量の対応範囲は [macOS ガイド](../docs/macos.md) を参照してください。Mac での XENEON EDGE ウィジェット表示・操作は未検証です。
 
@@ -76,7 +85,7 @@ Stream DeckでMedia Controlsのキーまたはダイヤルを選び、設定画�
 
 ### 任意のChrome連携
 
-既存のChrome拡張を導入し、展開したブリッジのフォルダーで、実際の拡張IDを指定して登録します。登録は明示的に実行したときだけHKCUのNative Messaging設定を変更します。
+既存の Chrome 拡張を導入し、展開したブリッジのフォルダーで、実際の拡張 ID を指定して登録します。手動登録には Node.js 26 以降が必要です。登録は明示的に実行したときだけ HKCU の Native Messaging 設定を変更します。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\register-chrome-native-host.ps1 -ExtensionId 実際の拡張ID
@@ -149,7 +158,7 @@ Chrome連携は696px角を基準に画像候補を選び、350KBの取得上限�
 
 ### iCUE 5.52.93と公式CLIの権限表記の差
 
-実アプリのインポーターは `self-signed-certificate`（ハイフン）と `domain` フィールドを使用します。公式資料とCLI 0.5.1の `self_signed_certificate` / `host` とは表記が異なります。iCUE 5.52.93の実ログで、アンダースコア表記の「無効な権限タイプ」と、`host`指定による「Missing domain field in permission」を確認しました。ソースmanifestと配布パッケージは次の定義を使用し、ファイルを直接開いた実iCUEで権限確認画面まで進むことを確認済みです。権限承認後の最終インポートと実機タッチ操作は別途確認が必要です。
+実アプリのインポーターは `self-signed-certificate`（ハイフン）と `domain` フィールドを使用します。公式資料とCLI 0.5.2の `self_signed_certificate` / `host` とは表記が異なります。iCUE 5.52.93の実ログで、アンダースコア表記の「無効な権限タイプ」と、`host`指定による「Missing domain field in permission」を確認しました。ソースmanifestと配布パッケージは次の定義を使用し、ファイルを直接開いた実iCUEで権限確認画面まで進むことを確認済みです。権限承認後の最終インポートと実機タッチ操作は別途確認が必要です。
 
 ```json
 { "type": "self-signed-certificate", "domain": "127.0.0.1" }

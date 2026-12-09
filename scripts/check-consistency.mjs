@@ -17,6 +17,9 @@ export function checkMetadata(pkg,lock,plugin,chrome,review) {
   assert.equal(review.version,pkg.version,'Review version must match package.json');
   assert.equal(review.makerOrganization,plugin.Author,'Review organization must match the plugin author');
   assert.equal(pkg.engines?.node,`>=${plugin.Nodejs?.Version}.0.0`,'Build and plugin Node.js requirements must match');
+  const pinnedNode=pkg.volta?.node ?? '';
+  assert.match(pinnedNode,/^\d+\.\d+\.\d+$/,'Pin an exact Node.js version for Volta and CI');
+  assert.ok(Number(pinnedNode.split('.')[0])>=Number(plugin.Nodejs.Version),'Volta must meet the minimum Node.js version');
 }
 
 export function documentProblems(file,source,scripts,exists=existsSync) {
@@ -46,7 +49,7 @@ export function checkConsistency() {
   checkMetadata(pkg,json('package-lock.json'),json('dev.n7s.media-controls.sdPlugin/manifest.json'),
     json('chrome-extension/manifest.json'),json('docs/release-review.json'));
   const documents=readdirSync(root).filter(file=>file.endsWith('.md'));
-  for(const directory of ['docs','locales','icue-widget']) {
+  for(const directory of ['.github','docs','locales','icue-widget']) {
     for(const file of readdirSync(join(root,directory),{recursive:true})) {
       if(file.endsWith('.md')) documents.push(join(directory,file));
     }

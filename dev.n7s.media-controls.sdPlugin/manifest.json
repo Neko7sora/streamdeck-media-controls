@@ -5,13 +5,13 @@
   "Category": "Media Controls",
   "Author": "Neko7sora",
   "Description": "Windows, macOS and Chrome metadata, playback timeline, media and volume control.",
-  "Version": "1.0.1.0",
+  "Version": "1.1.0.0",
   "SDKVersion": 3,
   "Software": {
     "MinimumVersion": "7.1"
   },
   "Nodejs": {
-    "Version": "24"
+    "Version": "26"
   },
   "OS": [
     {

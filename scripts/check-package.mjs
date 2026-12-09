@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {createRequire} from "node:module";
@@ -6,22 +7,30 @@ import {checkGuidelines} from "./check-guidelines.mjs";
 import {buildNotices} from "./build-notices.mjs";
 import {parseArgs} from "node:util";
 import {checkUniversalBundle} from "./assemble-universal.mjs";
-const {values}=parseArgs({options:{plugin:{type:'string'},universal:{type:'boolean',default:false}}});
+import {checkNoIcue} from "./check-no-icue.mjs";
+import sourceManifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+const {values}=parseArgs({options:{plugin:{type:'string'},universal:{type:'boolean'},'no-icue':{type:'boolean'}}});
 const plugin = resolve(values.plugin??"dev.n7s.media-controls.sdPlugin");
+const m = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
+if (values['no-icue']) {
+  assert.deepEqual(m, sourceManifest, 'Package manifest must match the current release manifest');
+  checkNoIcue(plugin);
+  console.log('iCUE-free package: OK');
+}
 await checkGuidelines(plugin);
 buildNotices(true,{directory:plugin,universal:values.universal});
 if(values.universal) checkUniversalBundle(plugin);
 for(const file of ["LICENSE","LICENSE-MIT","LICENSE-APACHE"]) {
   if(readFileSync(join(plugin,file),'utf8')!==readFileSync(resolve(file),'utf8')) throw new Error(`Stale project license: ${file}`);
 }
-const m = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
 const actions = new Set();
 function checkImage(base) {
   for (const suffix of [".png", "@2x.png"]) {
     if (!existsSync(join(plugin, base + suffix))) throw new Error(`Missing image: ${base + suffix}`);
   }
 }
-if (m.SDKVersion !== 3 || m.Nodejs?.Version !== "24") throw new Error("Unexpected SDK version");
+if (m.SDKVersion !== 3) throw new Error("Unexpected SDK version");
+if (m.Nodejs?.Version !== "26") throw new Error("Unexpected plugin Node.js version");
 checkImage(m.Icon);
 checkImage(m.CategoryIcon);
 for (const a of m.Actions) {

@@ -7,7 +7,8 @@ import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {tls,untrustedTls} from './tls-fixture.mjs';
+import {tls,untrustedTls,chromeTlsPolicy,installPin,pinPath} from './chrome-tls-fixture.mjs';
+import {tls as rsaTls} from './tls-fixture.mjs';
 import {load} from './load.mjs';
 
 const source=await readFile(new URL('../scripts/chrome-native-host.mjs',import.meta.url),'utf8');
@@ -17,7 +18,7 @@ async function host(t,port,certificate=tls.cert) {
   const root=await mkdtemp(fileURLToPath(new URL('.generated/peer-',import.meta.url)));
   const directory=join(root,'StreamDeckMediaControls');await mkdir(directory);
   await writeFile(join(directory,'chrome-token.txt'),token);
-  if(certificate!==null) await writeFile(join(directory,'chrome-server.pem'),certificate);
+  if(certificate!==null) await installPin(directory,certificate);
   const script=join(root,'host.mjs');await writeFile(script,source.replaceAll('39761',String(port)));
   const child=spawn(process.execPath,[script],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root},stdio:['pipe','pipe','pipe']});
   const messages=[],waiters=[];let bytes=Buffer.alloc(0),id=0;
@@ -50,13 +51,16 @@ async function listen(t,server,port=0) {
   return server.address().port;
 }
 
-for(const kind of ['plaintext','wrong-certificate']) {
+for(const kind of ['plaintext','wrong-certificate','classic-key-exchange','rsa-certificate']) {
   test(`port-squatting ${kind} peer receives no bearer/media and cannot inject events`,async t=>{
     let requests=0,connections=0;const wire=[];
     const handler=(_req,res)=>{requests++;res.end(JSON.stringify({ok:true,protocol:2}));};
-    const server=kind==='plaintext'?httpServer(handler):httpsServer(untrustedTls,handler);
+    const server=kind==='plaintext'?httpServer(handler):httpsServer(
+      kind==='classic-key-exchange'?{...tls,...chromeTlsPolicy,ecdhCurve:'X25519'}:
+      kind==='rsa-certificate'?{...rsaTls,minVersion:'TLSv1.3',ecdhCurve:'X25519MLKEM768'}:
+      {...untrustedTls,...chromeTlsPolicy},handler);
     server.on('connection',socket=>{connections++;socket.on('data',chunk=>wire.push(chunk));});
-    const port=await listen(t,server),client=await host(t,port);
+    const port=await listen(t,server),client=await host(t,port,kind==='rsa-certificate'?rsaTls.cert:tls.cert);
     for(const path of ['/status','','/result']) assert.ok((await client.request(path,{title:privateMedia})).error);
     await client.request('/events');await client.wait(m=>m.event==='disconnected');await client.request('/unsubscribe');
     assert.equal(requests,0,'TLS must reject the peer before HTTP headers or bodies');
@@ -86,7 +90,7 @@ test('reconnect reloads the private pin and rejects replacement listeners',async
   await listen(t,trusted,port);
   assert.ok((await client.request('/status',{title:privateMedia})).error);assert.equal(requests,0);
   // A legitimate identity replacement is read from the same private trust file.
-  await writeFile(join(client.directory,'chrome-server.pem'),untrustedTls.cert);
+  await writeFile(pinPath(client.directory),untrustedTls.cert);
   assert.equal((await client.request('/status')).body.ok,true);assert.equal(requests,1);
 });
 

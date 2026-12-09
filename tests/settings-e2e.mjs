@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {fileURLToPath} from 'node:url';
 
+const noIcue=process.argv.includes('--no-icue');
+const directory=noIcue?'../dist/no-icue/':'../';
+const settingsPage=new URL(`${directory}dev.n7s.media-controls.sdPlugin/ui/settings.html`,import.meta.url);
+
 // Render the real property inspector with a fake Stream Deck socket. Never
 // register a native host or change the user's installed plugin preferences.
 const browser=await chromium.launch({headless:true});
@@ -17,14 +21,20 @@ try {
         send(raw){window.sent.push(JSON.parse(raw));}
       };
     });
-    await page.goto(new URL('../dev.n7s.media-controls.sdPlugin/ui/settings.html',import.meta.url).href);
-    await page.evaluate(language=>{
+    await page.goto(settingsPage.href);
+    assert.equal(await page.locator('#icue-settings').count(),noIcue?0:1);
+    await page.evaluate(({language,noIcue})=>{
       window.connectElgatoStreamDeckSocket(1234,'context','registerPropertyInspector',JSON.stringify({application:{language}}),JSON.stringify({action:'dev.n7s.media-controls.now-playing',payload:{settings:{}}}));
       mockSocket.readyState=1;mockSocket.onopen();
       window.receive=payload=>mockSocket.onmessage({data:JSON.stringify({event:'sendToPropertyInspector',payload})});
-      receive({protocol:2,chromeIntegration:{enabled:true,ready:true,state:'running',extensionId:'a'.repeat(32)},chromeConnection:{state:'connected',sessions:1},icueIntegration:{enabled:false,ready:true,state:'disabled'}});
-    },language);
+      receive({protocol:2,chromeIntegration:{enabled:true,ready:true,state:'running',extensionId:'a'.repeat(32)},chromeConnection:{state:'connected',sessions:1},
+        ...(noIcue?{}:{icueIntegration:{enabled:false,ready:true,state:'disabled'}})});
+    },{language,noIcue});
     await page.locator('#chrome-setup-link').click();
+    await page.locator('#setup-guide').click();
+    const help=await page.evaluate(()=>window.sent.at(-1));
+    assert.equal(help.event,'openUrl');
+    assert.equal(help.payload.url,new URL('https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/faq.ja.md#chrome-連携').href);
     assert.equal(await page.locator('#chrome-enabled').isEnabled(),true);
     assert.equal(await page.locator('#chrome-extension-id').inputValue(),'a'.repeat(32));
     await page.locator('#chrome-enabled').focus();await page.keyboard.press('Space');
@@ -52,5 +62,5 @@ try {
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log('Settings Chromium: Japanese/English, keyboard disconnect, saved ID, re-registration and widths 280/320/420 passed.');
+  console.log(`Settings Chromium (${noIcue?'without iCUE':'full plugin'}): Japanese/English, keyboard disconnect, saved ID, re-registration and widths 280/320/420 passed.`);
 } finally {await browser.close();}

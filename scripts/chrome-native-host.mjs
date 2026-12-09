@@ -12,10 +12,10 @@ function localRequest(path,{method='GET',body,signal}={}) {
   if(!/^[a-f0-9]{64}$/.test(token)) throw new Error('Invalid token');
   // Trust only this user's companion identity. TLS authenticates the receiver
   // before any bearer or media bytes leave the client, including on reconnect.
-  const ca=readFileSync(join(directory,'chrome-server.pem'));
+  const ca=readFileSync(join(directory,'chrome-pqc','certificate.pem'));
   return new Promise((resolve,reject)=>{
     const req=request({hostname:'127.0.0.1',port:39761,path:'/chrome'+path,method,ca,
-      rejectUnauthorized:true,minVersion:'TLSv1.2',agent:false,signal,
+      rejectUnauthorized:true,minVersion:'TLSv1.3',ecdhCurve:'X25519MLKEM768',sigalgs:'mldsa65',agent:false,signal,
       headers:{'content-type':'application/json',authorization:`Bearer ${token}`,'x-sdmc-client':client}},response=>{
       if(response.statusCode<200||response.statusCode>=300) {response.destroy();reject(Error('Bridge rejected request'));return;}
       resolve(response);

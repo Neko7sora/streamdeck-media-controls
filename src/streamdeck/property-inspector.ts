@@ -6,51 +6,52 @@ import {chromeIntegrationStatus,configureChromeIntegration,setChromeIntegrationE
 import {subscribeChanges,availableSessions,audioTargets} from "../media/media-state.js";
 import {displayTitle} from "../media/media-model.js";
 import {InspectorUpdates} from "./inspector-updates.js";
-import {icueIntegrationStatus,setIcueIntegrationEnabled,subscribeIcueIntegration} from "./icue-integration.js";
+import type * as IcueIntegration from "./icue-integration.js";
 
 import {receiveChromeDeepLink,takeChromeDeepLink} from "../chrome/chrome-deep-link.js";
 
 const inspectorUpdates=new InspectorUpdates();
 let inspectorId:string|undefined,inspectorRevision=0,inspectorSending=false,inspectorDirty=false;
-function inspectorPayload() {
+function inspectorPayload(integration?:typeof IcueIntegration) {
   return {
     chromeConnection:chromeConnectionStatus(),
     chromeIntegration:chromeIntegrationStatus(),
-    icueIntegration:icueIntegrationStatus(),
+    ...((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)&&integration?{icueIntegration:integration.icueIntegrationStatus()}:{}),
     sessions:availableSessions().map(s=>({id:s.session_id??"",label:`${s.source}: ${displayTitle(s)} (${s.app_id||s.tab_id||""})`,details:JSON.stringify({...s,artwork_data_url:s.artwork_data_url?"[image available]":null,fallback_artwork_data_url:s.fallback_artwork_data_url?"[Windows fallback available]":null,app_icon_data_url:s.app_icon_data_url?"[app icon available]":null,favicon_data_url:s.favicon_data_url?"[favicon available]":null},null,2)})),
     audio:audioTargets().map(v=>({id:v.id,label:`${v.name||t("metadata.unknownApp")}${v.pid!==undefined?` (PID ${v.pid})`:""}`,volume:v.volume,muted:v.muted}))
   };
 }
-function notifyInspector():void {
+function notifyInspector(integration?:typeof IcueIntegration):void {
   if(!inspectorId||streamDeck.ui.action?.id!==inspectorId) {inspectorId=undefined;inspectorUpdates.reset();return;}
   inspectorDirty=true;if(inspectorSending) return;inspectorSending=true;
   void (async()=>{try {while(inspectorDirty) {
     inspectorDirty=false;const id=inspectorId;
     if(!id||streamDeck.ui.action?.id!==id) break;
-    const changes=inspectorUpdates.changes(inspectorPayload());
+    const changes=inspectorUpdates.changes(inspectorPayload(integration));
     if(Object.keys(changes).length) await streamDeck.ui.sendToPropertyInspector({response:"optionsChanged",protocol:2,...changes});
   }} catch(e){inspectorUpdates.reset();streamDeck.logger.warn(String(e));} finally{inspectorSending=false;}})();
 }
 let inspectorConnection="";
-export function refreshInspectorConnection():void {
+export function refreshInspectorConnection(integration?:typeof IcueIntegration):void {
   if(!inspectorId) return;
   const connection=chromeConnectionStatus(),key=JSON.stringify([connection.state,connection.sessions]);
-  if(key!==inspectorConnection) {inspectorConnection=key;notifyInspector();}
+  if(key!==inspectorConnection) {inspectorConnection=key;notifyInspector(integration);}
 }
 export async function notifySettingsChanged(instance:Instance,settings:Settings):Promise<void> {
   if(inspectorId===instance.id&&streamDeck.ui.action?.id===instance.id) {
     await streamDeck.ui.sendToPropertyInspector({response:"settingsChanged",settings,settingsRevision:inspectorRevision});
   }
 }
-export function startPropertyInspector():void {
+export function startPropertyInspector(integration?:typeof IcueIntegration):void {
   streamDeck.system.onDidReceiveDeepLink(ev=>{
     if(!receiveChromeDeepLink(ev.url)||!streamDeck.ui.action) return;
     const extensionId=takeChromeDeepLink();
     void streamDeck.ui.sendToPropertyInspector({response:"chromeSetup",extensionId}).catch(e=>streamDeck.logger.warn(String(e)));
   });
-  subscribeChanges(notifyInspector);
-  subscribeChromeIntegration(notifyInspector);
-  subscribeIcueIntegration(notifyInspector);
+  const onChange=()=>notifyInspector(integration);
+  subscribeChanges(onChange);
+  subscribeChromeIntegration(onChange);
+  if(typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__) integration?.subscribeIcueIntegration(onChange);
   streamDeck.ui.onSendToPlugin(ev=>{
     const request=ev.payload;
     if(!request||typeof request!=="object"||Array.isArray(request)) return;
@@ -66,15 +67,15 @@ export function startPropertyInspector():void {
       })().catch(error=>streamDeck.logger.warn(String(error)));
       return;
     }
-    if(request.request==="setIcueIntegration") {
+    if((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)&&integration&&request.request==="setIcueIntegration") {
       const requestId=request.requestId;
       if(streamDeck.ui.action?.id!==ev.action.id||typeof request.enabled!=="boolean"||typeof requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(requestId)) return;
       void (async()=>{
         let failed=false;
-        try {await setIcueIntegrationEnabled(request.enabled as boolean);}
+        try {await integration.setIcueIntegrationEnabled(request.enabled as boolean);}
         catch(error) {failed=true;streamDeck.logger.warn(String(error));}
         if(streamDeck.ui.action?.id!==ev.action.id) return;
-        await streamDeck.ui.sendToPropertyInspector({response:"icueIntegration",requestId,failed,icueIntegration:icueIntegrationStatus()});
+        await streamDeck.ui.sendToPropertyInspector({response:"icueIntegration",requestId,failed,icueIntegration:integration.icueIntegrationStatus()});
       })().catch(error=>streamDeck.logger.warn(String(error)));
       return;
     }
@@ -103,7 +104,7 @@ export function startPropertyInspector():void {
     if(typeof settingsRevision!=="number"||!Number.isSafeInteger(settingsRevision)||settingsRevision<0) return;
     void (async()=>{const settings=await ev.action.getSettings();
       if(streamDeck.ui.action?.id!==ev.action.id) return;
-      const payload=inspectorPayload();inspectorId=ev.action.id;inspectorRevision=settingsRevision;inspectorUpdates.reset();inspectorUpdates.changes(payload);
+      const payload=inspectorPayload(integration);inspectorId=ev.action.id;inspectorRevision=settingsRevision;inspectorUpdates.reset();inspectorUpdates.changes(payload);
       await streamDeck.ui.sendToPropertyInspector({protocol:2,settings,settingsRevision,...payload,chromeSetupExtensionId:takeChromeDeepLink()});
     })().catch(e=>streamDeck.logger.warn(String(e)));
   });

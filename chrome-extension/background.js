@@ -205,7 +205,6 @@ function artworkFor(tab,media,icon=false,fallback) {
     const sizes=String(x.sizes??"").slice(0,100).matchAll(/(\d+)x(\d+)/gi);
     return Math.max(0,...Array.from(sizes,s=>Math.min(16384,Number(s[1]))*Math.min(16384,Number(s[2]))));
   };
-  // The shared bridge also feeds XENEON EDGE covers up to 696px wide.
   // Prefer the smallest sufficient image within the existing download limits.
   // Favicons retain their existing ranking and conventional fallback.
   const ranked=[...candidates].sort((a,b)=>{

@@ -17,7 +17,7 @@ if ($DetectOnly) { $ExtensionId | Write-Output; exit 0 }
 
 $nodeExe = (Resolve-Path -LiteralPath $NodePath).Path
 $nodeMajor = & $nodeExe -p 'process.versions.node.split(String.fromCharCode(46))[0]'
-if ($LASTEXITCODE -ne 0 -or [int]$nodeMajor -lt 24) { throw 'Node.js 24 or newer is required' }
+if ($LASTEXITCODE -ne 0 -or [int]$nodeMajor -lt 26) { throw 'Node.js 26 or newer is required' }
 $hostDir = Join-Path $env:LOCALAPPDATA 'StreamDeckMediaControls\native-host'
 if ($nodeExe.Contains('%') -or $hostDir.Contains('%')) { throw 'Paths containing % are unsupported' }
 New-Item -ItemType Directory -Path $hostDir -Force | Out-Null

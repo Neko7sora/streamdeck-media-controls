@@ -1,6 +1,6 @@
-# macOS 開発版
+# macOS での利用と検証
 
-macOS 13 以降、Stream Deck 7.1 以降、Node.js 24 以降を対象にしたソース実装です。Marketplace の公開済み Windows 版とは別で、macOS の実機受け入れ・公開審査は未完了です。
+1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降を対象にしています。プラグインは Stream Deck 同梱の Node.js 26 で動作し、ソースからのビルドには Node.js 26 以降を使います。macOS での実機受け入れと公開審査は未完了です。
 
 ## 対応範囲
 
@@ -8,7 +8,7 @@ macOS 13 以降、Stream Deck 7.1 以降、Node.js 24 以降を対象にした�
 |---|---|
 | Music / Spotify | 起動中アプリの曲名・アーティスト・アルバム・再生状態・位置・長さ |
 | 個別再生操作 | 再生／一時停止、前／次、シーク。停止は Music のみ |
-| Chrome | 任意の拡張によるページ別情報・画像・再生操作。従来の認証済み HTTPS 通信を使用 |
+| Chrome | 任意の拡張によるページ別情報・画像・再生操作。認証済みのローカル HTTPS 通信を使用 |
 | 音量・ミュート | システム出力のみ。アプリ別音量は非対応 |
 | グローバルキーモード | 音量・ミュートのみ。再生操作にはオフにする |
 | Music / Spotify のアートワーク・アプリアイコン | 未取得。欠損として扱う |
@@ -20,29 +20,31 @@ macOS 13 以降、Stream Deck 7.1 以降、Node.js 24 以降を対象にした�
 
 ## ビルドとローカル導入
 
-```sh
-npm ci
-node scripts/doctor.mjs
-npm run check:fast
-npm run build
-node scripts/check-package.mjs
-npm run link
-```
+[ローカル確認用インストーラーの作成手順](build.md#ローカル確認用インストーラー)に沿ってビルドし、生成されたインストーラーを開きます。
 
 Rust / Xcode のコンパイルは不要です。macOS 標準の `/usr/bin/osascript` で JavaScript for Automation を実行します。画像処理の sharp はビルドした Mac のアーキテクチャ向けに同梱されます。Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos.txt` に生成し、既存の Windows 用一覧も保持します。
 
-[GitHub Actions](../README.md#github-actions-でビルド) は Windows x64・Apple Silicon・Intel の各ビルドを1つのインストーラーへ統合します。Mac のライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` として両方を同梱し、同じパッケージから各環境で画像描画を確認します。ローカルの `npm run build` は従来どおり実行環境の資産だけを生成します。`npm run pack` は従来の正式リリース手順です。macOS の正式配布は別途、実機検証と公開前の確認が必要です。
+動作確認用のインストーラーは GitHub Actions からも入手できます。Windows x64・Apple Silicon・Intel の資産を同梱し、Mac の依存ライセンス一覧は `THIRD_PARTY_NOTICES.macos-arm64.txt` と `THIRD_PARTY_NOTICES.macos-x64.txt` に分けて収録します。[GitHub Actions でビルド](build.md#github-actions-でビルド)
+
+### Chrome 連携の登録
 
 Chrome 拡張の ID を `chrome://extensions` で確認して、プラグイン設定画面の登録ボタンを押します。登録先は `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.n7s.media_controls.json`、許可する拡張は入力した ID ひとつだけです。プラグインまたは Stream Deck の場所を移動した場合は再登録してください。
 
-認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。macOS 標準の OpenSSL でローカル証明書を作成します。キーチェーンへの追加・システム全体の信頼設定変更は行いません。アンインストール時は上記登録ファイルと専用ディレクトリを削除できます。
+ソースから手動登録する場合は、Node.js 26 以降を使ってリポジトリのルートで実行します。`<確認した拡張機能ID>` は確認した ID に置き換えてください。
+
+```sh
+node scripts/register-chrome-native-host-macos.mjs '<確認した拡張機能ID>'
+```
+
+認証トークン・ローカル証明書・登録済みホストは `~/Library/Application Support/StreamDeckMediaControls` に保存します。ディレクトリは本人のみアクセス可能とし、秘密ファイルは `0600` に制限します。Chrome ブリッジはユーザー専用の ML-DSA-65 証明書を使用します。登録解除とファイルの削除は [データとプライバシー](marketplace/privacy.md#stopping-use-and-deleting-local-data) を参照してください。
 
 ## 検証
 
 ```sh
 node --test tests/macos-media.test.mjs tests/macos-registration.test.mjs
-npm run test:smoke
 ```
+
+ビルドしたパッケージのスモーク検査は [ローカル確認用インストーラー](build.md#ローカル確認用インストーラー) の `test:smoke` コマンドを実行します。
 
 自動テストは状態取得、対象変更・アプリ再起動・期限切れの拒否、範囲外シーク、拡張 ID の制限、シェルのパス引用、TLS 証明書とファイル権限を確認します。スモーク検査は読み取りと存在しない対象への操作拒否のみで、再生や音量を変更しません。
 

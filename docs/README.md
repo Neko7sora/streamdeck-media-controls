@@ -1,51 +1,74 @@
-# ドキュメント一覧と更新方針
+# ドキュメント一覧
 
-導入・操作・対応環境は [プロジェクト README](../README.md)、検証結果と更新時の確認手順は [ガイドライン総合監査](guideline-audit.md)、リポジトリ内の項目別確認記録は [release-review.json](release-review.json) を参照してください。
+## 利用する
 
-Media Controls は [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)、任意の Chrome 拡張は [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa) で公開中です。掲載資料と検査手順は、公開中の製品の保守・更新に使用します。
-
-## 用途別の参照先
-
-| 用途 | 文書 |
+| やりたいこと | ガイド |
 |---|---|
-| Codex の作業入口・検査の選び方 | [AGENTS.md](../AGENTS.md)、[開発手順](development.md) |
-| プラグイン実装の責務と依存関係 | [ソース構成](source-structure.md) |
-| 現行の機能・導入・ビルド・復旧・実機確認 | [README](../README.md) |
-| 利用者向けの導入・操作・トラブル対応のQ&A | [よくある質問（日本語）](faq.ja.md) |
-| 公開版の機能・制限 | [リリース履歴](version-history.md) |
-| 通信方式・復旧・開発中の測定結果 | [通信設計と最適化の記録](../COMMUNICATION.md) |
-| 翻訳の編集・生成 | [翻訳ガイド](../locales/README.md) |
-| 両ストアの監査結果・更新時の確認 | [ガイドライン総合監査](guideline-audit.md) |
-| Elgato プラグインの実装・画像・レイアウト | [Plugin Guidelines 対応](plugin-guidelines.md) |
-| Marketplace の掲載原稿・素材・更新手順 | [Product Guidelines 対応](product-guidelines.md) |
-| 利用者向けの英語セットアップ | [Media Controls setup](marketplace/setup.md) |
-| プラグインと Chrome 拡張のデータ・停止・削除 | [データとプライバシー](marketplace/privacy.md) |
-| Chrome の検査・画像再生成・ZIP 作成・受け入れ確認 | [Chrome Web Store 対応](chrome-web-store.md) |
-| Chrome の必須ポリシーとの照合 | [Program Policies 対応](chrome-program-policies.md) |
-| Chrome の同梱コード・CSP の検査 | [拡張のセキュリティ要件](chrome-extension-security.md) |
-| Chrome の掲載フィールドと素材 | [掲載ページの管理](chrome-web-store/best-listing.md) |
-| Chrome のデータ分類・権限理由の入力原稿 | [Privacy practices](chrome-web-store/privacy-fields.md) |
-| Chrome の審査担当者向け手順の原稿 | [Reviewer instructions](chrome-web-store/reviewer-instructions.md) |
-| XENEON EDGE 用 iCUE ウィジェットの導入・検証・パッケージ生成 | [Edge Media Deck](../icue-widget/README.md) |
-| iCUE Widget API 1.9.0との対応・互換性の例外 | [iCUE Widget 仕様への対応](icue-widget-guidelines.md) |
-| 初期実装に対する過去の監査結果 | [2026-10-16 の開発記録](../AUDIT.md) |
+| 公開版をインストールする | [プロジェクト README](../README.md)、[Setup guide in English](marketplace/setup.md) |
+| 対象を選ぶ、ダイヤルを使う、表示を調整する | [よくある質問](faq.ja.md) |
+| Chrome 連携を登録・再接続する | [Chrome 連携の設定](faq.ja.md#chrome-連携) |
+| 取得できる情報と操作を調べる | [メディア情報と操作の仕様](media-reference.md) |
+| 連携停止・登録解除・データ削除を行う | [データとプライバシー](marketplace/privacy.md) |
+| macOS で開発版を試す | [macOS 開発版](macos.md) |
+| 公開版の変更を確認する | [リリース履歴](version-history.md) |
 
-## 現行仕様と履歴の読み方
+## 開発する
 
-各監査文書の確認日、検証件数、測定値、当時の依存バージョンは、その時点の記録です。後日のテスト成功や依存更新があっても、過去の結果を書き換えません。特に `AUDIT.md` のトークン手入力・再生位置・未実装の説明は当時の仕様です。現行手順は README を参照してください。
+| やりたいこと | ガイド |
+|---|---|
+| 開発環境を準備し、変更を提案する | [貢献ガイド](../CONTRIBUTING.md) |
+| 編集先と実装の責務を調べる | [ソース構成](source-structure.md)、[AGENTS.md](../AGENTS.md) |
+| 変更に応じたテストを選ぶ | [開発と検証](development.md) |
+| Windows / macOS のパッケージを作る | [ビルドと配布](build.md) |
+| 通信方式・接続保護・復旧を調べる | [通信設計と最適化の記録](../COMMUNICATION.md) |
+| 日本語・英語の表示を編集する | [翻訳ガイド](../locales/README.md) |
 
-各監査文書と `release-review.json` はリポジトリ内の検証記録です。未記録の項目はストアの公開状況を表すものではありません。実機操作、公開リンク、権利、公開者設定の根拠とソース指紋の記録方法は [総合監査](guideline-audit.md#残る確認と証拠の記録) にまとめています。
+## 配布・掲載を更新する
+
+| 対象 | 手順・資料 |
+|---|---|
+| 公開前の確認と記録 | [実機の受け入れ確認](build.md#実機の受け入れ確認)、[ガイドライン総合監査](guideline-audit.md)、[公開確認記録](release-review.json) |
+| Elgato Marketplace | [プラグインの実装・画像・レイアウト](plugin-guidelines.md)、[掲載原稿・素材・更新手順](product-guidelines.md) |
+| Chrome Web Store | [検査・素材生成・ZIP 作成](chrome-web-store.md)、[Program Policies との照合](chrome-program-policies.md)、[同梱コードと CSP の検査](chrome-extension-security.md) |
+| Chrome Web Store の入力資料 | [掲載フィールドと素材](chrome-web-store/best-listing.md)、[データ分類と権限理由](chrome-web-store/privacy-fields.md)、[審査担当者用の操作手順](chrome-web-store/reviewer-instructions.md) |
+| iCUE | [ウィジェットのパッケージ化と検証](../icue-widget/README.md#ビルドと導入)、[API 仕様と互換性](icue-widget-guidelines.md) |
+
+[初期実装の監査記録](../AUDIT.md) と日付付きの測定・監査結果は、各時点の構成・検証結果を記録しています。更新版の受け入れや公開判断には、対象版に対して実施した確認を [公開確認記録](release-review.json) に記入します。記録に空欄がある場合は、該当項目の証拠が未記入です。
+
+## 公式資料
+
+### Stream Deck
+
+- [Elgato Stream Deck SDK — ダイヤルとタッチストリップ](https://docs.elgato.com/streamdeck/sdk/guides/dials/)
+
+### Windows メディアと音量
+
+- [Microsoft Learn — GlobalSystemMediaTransportControlsSession](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession)
+- [Microsoft Learn — Core Audio の出力音量制御](https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-volume-controls)
+- [Microsoft Learn — IAudioSessionControl2](https://learn.microsoft.com/en-us/windows/win32/api/audiopolicy/nn-audiopolicy-iaudiosessioncontrol2)
+
+### Chrome 拡張と Media Session
+
+- [Chrome for Developers — Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+- [Chrome for Developers — Content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts)
+- [Chrome for Developers — Storage API](https://developer.chrome.com/docs/extensions/reference/api/storage)
+- [Chrome for Developers — オリジン間のネットワークリクエスト](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests)
+- [MDN — MediaSession.setPositionState()](https://developer.mozilla.org/en-US/docs/Web/API/MediaSession/setPositionState)
+
+### 画像処理ランタイム
+
+- [sharp — インストールとパッケージング](https://sharp.pixelplumbing.com/install/)
 
 ## 変更時に照合する編集元
 
 | 変更内容 | 編集元・確認先 |
 |---|---|
-| バージョン・必要環境・コマンド | [package.json](../package.json)、[プラグイン manifest](../dev.n7s.media-controls.sdPlugin/manifest.json)、[Chrome manifest](../chrome-extension/manifest.json)。実装・ビルド要件も確認し、README・setup・リリース履歴・両ストアの掲載原稿を揃える |
-| 依存バージョン | [package-lock.json](../package-lock.json) と各 `Cargo.lock`。過去の監査時点の番号と区別する |
-| 翻訳 | [locales/*.json の編集手順](../locales/README.md)。生成済み JS と `_locales` は直接編集しない |
-| Marketplace の説明・素材 | [listing.en.json](marketplace/listing.en.json) と [生成スクリプト](../scripts/build-marketplace.mjs)。`npm run marketplace:build` 後に `npm run marketplace:check` |
-| Chrome の説明・素材 | [listing.en.json](chrome-web-store/listing.en.json)・[listing.ja.json](chrome-web-store/listing.ja.json)。`npm run chrome:listing:build`。スクリーンショットの更新は [再生成手順](chrome-web-store.md#再生成と検査) に従う |
-| 通信・権限・データ用途 | 実装と両 manifest を確認し、README・COMMUNICATION・ポリシー原稿・同梱説明の翻訳元・掲載原稿・Privacy practices を照合する |
-| 更新版の確認記録 | [release-review.json](release-review.json) と [検査スクリプト](../scripts/check-release.mjs)。変更後のソース指紋と確認根拠を揃える |
+| バージョン・必要環境・コマンド | [package.json](../package.json)、[プラグイン manifest](../dev.n7s.media-controls.sdPlugin/manifest.json)、[Chrome manifest](../chrome-extension/manifest.json)。公開版と開発版の違いを確認し、README・セットアップ・リリース履歴・掲載原稿に反映する |
+| 依存関係 | [package-lock.json](../package-lock.json) と各 `Cargo.lock` |
+| 翻訳 | [翻訳カタログ](../locales/README.md)。生成済み JS と `_locales` はカタログから再生成する |
+| Marketplace の説明・素材 | [掲載原稿](marketplace/listing.en.json) と [生成スクリプト](../scripts/build-marketplace.mjs)。`npm run marketplace:build` の後に `npm run marketplace:check` を実行する |
+| Chrome の説明・素材 | [英語原稿](chrome-web-store/listing.en.json)・[日本語原稿](chrome-web-store/listing.ja.json)。`npm run chrome:listing:build` で生成し、画像は [再生成と検査](chrome-web-store.md#再生成と検査) に従う |
+| 通信・権限・データ用途 | 実装と両 manifest を確認し、通信設計・公開ポリシー・同梱説明の翻訳元・掲載原稿・Privacy practices を揃える |
+| 公開前の確認記録 | [release-review.json](release-review.json)、[検査スクリプト](../scripts/check-release.mjs) |
 
-`description.*.txt`、翻訳 JS、画像の生成記録は編集元から再生成します。`npm run consistency:check` は package / lockfile・両 manifest・公開確認記録のバージョンや実行環境、文書の相対リンク先と npm コマンド参照を横断検査します。見出しアンカーや説明の意味が実装と一致していることも変更後に確認してください。
+文書を更新したら `npm run consistency:check` で相対リンク先と npm コマンド参照を確認します。このコマンドはバージョン・実行環境などのメタデータも検査します。見出しへのリンクと手順の内容は別途確認してください。

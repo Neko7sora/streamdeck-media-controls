@@ -38,7 +38,7 @@ test('action settings are revealed after configuration and setup help opens thro
   const pi=inspector({},{language:'en',action:'dev.n7s.media-controls.mute'});
   assert.equal(pi.elements.get('action-settings').hidden,false);
   assert.equal(pi.elements.get('media-settings').hidden,true);
-  const guide=pi.elements.get('setup-guide');guide.href='https://github.com/Neko7sora/streamdeck-media-controls#chrome-拡張任意オプトイン';
+  const guide=pi.elements.get('setup-guide');guide.href='https://example.com/setup#chrome';
   pi.click('setup-guide');
   assert.equal(pi.messages.at(-1).event,'openUrl');
   assert.equal(pi.messages.at(-1).payload.url,guide.href);

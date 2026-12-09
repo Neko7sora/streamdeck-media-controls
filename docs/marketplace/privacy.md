@@ -1,12 +1,12 @@
 # Media Controls: data and privacy
 
-Updated: 2026-11-04. This notice describes data handling by Media Controls, available on the Elgato Marketplace, and its optional companion extension, available on the Chrome Web Store.
+Updated: 2026-12-08. This notice describes data handling by Media Controls, available on the Elgato Marketplace, and its optional companion extension, available on the Chrome Web Store.
 
-Media Controls processes media information on your Windows PC to display it on Stream Deck and control the targets you choose. It has no analytics, advertising, account system or developer-operated media upload service.
+Media Controls processes media information on your computer to display it on Stream Deck and control the targets you choose. It has no analytics, advertising, account system or developer-operated media upload service.
 
 ## Information used
 
-The plugin reads media information exposed by Windows, including media session identifiers, app identifiers and icons, titles, artists, albums, artwork, playback state, timeline and available controls. It reads output and audio-session information, including app names, process identifiers, volume and mute state, to offer audio targets. Available fields depend on the app. These live media snapshots and image caches are held in process memory, with bounded caches; they are not saved as a media history.
+On Windows, the plugin reads available media session identifiers, app identifiers and icons, titles, artists, albums, artwork, playback state, timeline and controls. It reads system output and per-app audio-session information such as app names, process identifiers, volume and mute state. On macOS, version 1.1.0 reads available track metadata and playback state from Music and Spotify using macOS Automation, along with system output volume and mute state. These live media snapshots and image caches are held in process memory, with bounded caches; they are not saved as a media history.
 
 Stream Deck stores the settings you choose for each action, including selected target identifiers, display options and dial behavior, in its profiles. The plugin and its SDK write local diagnostic logs; errors may include local paths and identifiers. Review logs before sharing them. Stream Deck itself is provided by Elgato and has its own data practices.
 
@@ -24,14 +24,14 @@ When sending is enabled, the extension transfers available Media Session and acc
 
 Empty observations clear an earlier media target without sending page titles, page addresses or arbitrary page fields. They do not fetch images.
 
-Communication uses Chrome Native Messaging and certificate-pinned HTTPS with bearer authentication bound to `127.0.0.1:39761`. A random bridge token, per-user TLS certificate/private key and native host files are stored under `%LOCALAPPDATA%\StreamDeckMediaControls`. Registration requires the user to verify and enter the extension ID displayed in the companion extension’s own setup or in `chrome://extensions`, and adds a per-user native host registry entry for that one ID. It does not select extensions by reading Chrome profile settings. The token is not sent to web pages or stored in the extension.
+Communication uses Chrome Native Messaging and certificate-pinned HTTPS with bearer authentication bound to `127.0.0.1:39761`. A random bridge token, per-user TLS certificate/private key and native host files are stored under `%LOCALAPPDATA%\StreamDeckMediaControls` on Windows and `~/Library/Application Support/StreamDeckMediaControls` on macOS. Registration requires the user to verify and enter the extension ID displayed in the companion extension’s own setup or in `chrome://extensions`. It registers that ID in the user's registry on Windows or a per-user native host manifest on macOS. It does not select extensions by reading Chrome profile settings. The token is not sent to web pages or stored in the extension.
 
 Artwork and favicon fetching can contact the original website or an image host over HTTPS. These servers receive ordinary request information, such as your IP address and the requested image URL. Unlike page addresses, image URLs may retain site-provided query parameters. Requests omit credentials, do not follow redirects and send no referrer. This is separate from the local transfer of media information. The plugin does not collect audio/video streams or DRM data.
 
 ## Stopping use and deleting local data
 
 1. Disable sending and save in the Chrome extension settings. Remove the extension through `chrome://extensions` to remove its local settings and bridge identifier. Restart Chrome to unload page scripts from existing tabs.
-2. Stop Stream Deck before deleting bridge files. Remove the registry entry `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\dev.n7s.media_controls` and the directory `%LOCALAPPDATA%\StreamDeckMediaControls` if you no longer use the bridge. The directory contains the token, TLS identity and native host files; the plugin can recreate them if restarted or registered again.
+2. Stop Stream Deck before deleting the bridge registration and files. On Windows, remove `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\dev.n7s.media_controls` and `%LOCALAPPDATA%\StreamDeckMediaControls`. On macOS, remove `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.n7s.media_controls.json` and `~/Library/Application Support/StreamDeckMediaControls`. The plugin can recreate local files if restarted or registered again.
 3. Remove the plugin's actions from Stream Deck profiles and uninstall the plugin through Stream Deck. Local diagnostic logs are in the plugin's `logs` directory. Delete residual plugin files if they remain after uninstalling. Profile backups may retain action settings until you delete those backups.
 4. Exit the plugin and Chrome to clear their in-memory media caches. The developer does not store a remote copy of this local media data.
 

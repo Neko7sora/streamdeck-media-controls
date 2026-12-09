@@ -1,10 +1,7 @@
-import {privateDirectory} from "../platform-paths.js";
 import type {IncomingMessage} from "node:http";
 import {createServer,type Server,type ServerOptions} from "node:https";
-import {randomBytes,timingSafeEqual,X509Certificate} from "node:crypto";
-import {mkdirSync,readFileSync,writeFileSync,chmodSync,existsSync,mkdtempSync,rmSync} from "node:fs";
-import {join} from "node:path";
-import {execFileSync} from "node:child_process";
+import {randomBytes,timingSafeEqual} from "node:crypto";
+import {chromeTlsPolicy,loadChromeCredentials} from "./chrome-credentials.js";
 import {ingestChrome,chromeSessions,clearChromeSessions} from "../media/media-state.js";
 import {ChromeWire} from "./chrome-wire.js";
 import {chromeClientId,chromeFrameKey} from "./chrome-identity.js";
@@ -15,63 +12,6 @@ let bridgeListening=false,lastChromeContact:number|null=null;
 export function chromeConnectionStatus(now=Date.now()) {
   const connected=bridgeListening&&lastChromeContact!==null&&now-lastChromeContact<15000;
   return {state:!bridgeListening?"unavailable":connected?"connected":"disconnected",lastSeen:lastChromeContact,sessions:connected?chromeSessions(now).length:0};
-}
-export function loadCredentials():{token:string;tls:ServerOptions} {
-  const dir=privateDirectory(), path=join(dir,"chrome-token.txt");
-  const pfx=join(dir,"chrome-server.pfx"),cert=join(dir,"chrome-server.pem");
-  mkdirSync(dir,{recursive:true});
-  if(process.platform==="win32") {
-    // mode:0600 does not set a Windows DACL. Restrict both existing and new tokens.
-    const script=`$ErrorActionPreference='Stop'; $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User;
-      $system=New-Object Security.Principal.SecurityIdentifier('S-1-5-18');
-      $acl=New-Object Security.AccessControl.DirectorySecurity;
-      $acl.SetAccessRuleProtection($true,$false);
-      foreach($identity in @($sid,$system)) {$acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))};
-      [IO.Directory]::SetAccessControl($env:SDMC_TOKEN_DIR,$acl);
-      foreach($file in @($env:SDMC_TOKEN_FILE,$env:SDMC_TLS_PFX,$env:SDMC_TLS_CERT,$env:SDMC_ICUE_TOKEN_FILE)) {if([IO.File]::Exists($file)) {
-        $fileAcl=New-Object Security.AccessControl.FileSecurity; $fileAcl.SetAccessRuleProtection($true,$false);
-        foreach($identity in @($sid,$system)) {$fileAcl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($identity,'FullControl','Allow')))};
-        [IO.File]::SetAccessControl($file,$fileAcl);
-      }};
-      if(-not [IO.File]::Exists($env:SDMC_TLS_PFX) -and -not [IO.File]::Exists($env:SDMC_TLS_CERT)) {
-        $rsa=[Security.Cryptography.RSA]::Create(2048);
-        try {
-          $request=[Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=Stream Deck Media Controls',$rsa,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1);
-          $san=[Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new();
-          $san.AddIpAddress([Net.IPAddress]::Parse('127.0.0.1')); $request.CertificateExtensions.Add($san.Build());
-          $certificate=$request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5),[DateTimeOffset]::UtcNow.AddYears(10));
-          try {
-            [IO.File]::WriteAllBytes($env:SDMC_TLS_PFX,$certificate.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pfx));
-            $base64=[Convert]::ToBase64String($certificate.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert),[Base64FormattingOptions]::InsertLineBreaks);
-            [IO.File]::WriteAllText($env:SDMC_TLS_CERT,"-----BEGIN CERTIFICATE-----\n"+$base64+"\n-----END CERTIFICATE-----\n",[Text.Encoding]::ASCII);
-          } finally {$certificate.Dispose()}
-        } finally {$rsa.Dispose()}
-      }`;
-    execFileSync(join(process.env.SystemRoot??"C:\\Windows","System32/WindowsPowerShell/v1.0/powershell.exe"),["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,timeout:10000,env:{...process.env,SDMC_TOKEN_DIR:dir,SDMC_TOKEN_FILE:path,SDMC_TLS_PFX:pfx,SDMC_TLS_CERT:cert,SDMC_ICUE_TOKEN_FILE:join(dir,"icue-token.txt")},stdio:"pipe"});
-  }
-  if(process.platform==="darwin") {
-    chmodSync(dir,0o700);
-    for(const file of [path,pfx,cert,join(dir,"icue-token.txt")]) if(existsSync(file)) chmodSync(file,0o600);
-    if(!existsSync(pfx)&&!existsSync(cert)) {
-      const temporary=mkdtempSync(join(dir,"tls-"));
-      try {
-        const key=join(temporary,"key.pem"),pem=join(temporary,"cert.pem"),config=join(temporary,"openssl.cnf");
-        writeFileSync(config,"[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Stream Deck Media Controls\n[ext]\nsubjectAltName=IP:127.0.0.1\n",{mode:0o600});
-        execFileSync("/usr/bin/openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","3650","-keyout",key,"-out",pem,"-config",config],{timeout:10000,stdio:"pipe"});
-        execFileSync("/usr/bin/openssl",["pkcs12","-export","-keypbe","AES-256-CBC","-certpbe","AES-256-CBC","-macalg","sha256","-inkey",key,"-in",pem,"-out",join(temporary,"identity.pfx"),"-passout","pass:"],{timeout:10000,stdio:"pipe"});
-        writeFileSync(pfx,readFileSync(join(temporary,"identity.pfx")),{flag:"wx",mode:0o600});
-        writeFileSync(cert,readFileSync(pem),{flag:"wx",mode:0o600});
-      } finally {rmSync(temporary,{recursive:true,force:true});}
-    }
-  }
-  // Never regenerate a partial identity or silently fall back to plaintext.
-  const tls={pfx:readFileSync(pfx),passphrase:""};
-  const identity=new X509Certificate(readFileSync(cert));
-  if(!identity.checkIP("127.0.0.1")||Date.parse(identity.validFrom)>Date.now()||Date.parse(identity.validTo)<=Date.now()) throw new Error("Invalid or expired Chrome bridge certificate");
-  try {const found=readFileSync(path,"utf8").trim();if(/^[0-9a-f]{64}$/.test(found)) return {token:found,tls};} catch(e) {if((e as NodeJS.ErrnoException).code!=="ENOENT") throw e;}
-  const token=randomBytes(32).toString("hex");
-  writeFileSync(path,token+"\n",{flag:"wx",mode:0o600});
-  return {token,tls};
 }
 function authorized(req:IncomingMessage,token:string):boolean {
   const v=req.headers.authorization;
@@ -111,12 +51,12 @@ export function chromeCommand(tab_id:number,frame_id:number,document_id:string,t
   });
 }
 export function startChromeServer(log:(s:string)=>void,options:{token?:string;port?:number;tls?:ServerOptions}={}):Server {
-  const credentials=options.token===undefined&&options.tls===undefined?loadCredentials():options;
+  const credentials=options.token===undefined&&options.tls===undefined?loadChromeCredentials():options;
   if(!credentials.token||!credentials.tls) throw new Error("Chrome bridge requires token and TLS credentials");
   const {token,tls}=credentials;
   bridgeListening=false;lastChromeContact=null;
   epoch=randomBytes(16).toString("hex");wire.clear();owners.clear();sequences.clear();
-  const server=createServer({...tls,minVersion:"TLSv1.2"},(req,res)=>{
+  const server=createServer({...tls,...chromeTlsPolicy},(req,res)=>{
     res.setHeader("Cache-Control","no-store");res.setHeader("Content-Type","application/json");
     const reply=(status:number,value:unknown)=>{if(!res.writableEnded) res.writeHead(status).end(JSON.stringify(value));};
     const eventRequest=req.method==="GET"&&req.url==="/chrome/events";

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {assembleUniversal,bundleTargets,checkUniversalBundle} from '../scripts/assemble-universal.mjs';
+import sourceManifest from '../dev.n7s.media-controls.sdPlugin/manifest.json' with {type:'json'};
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'sdmc-universal-'));
@@ -98,4 +99,23 @@ test('runtime versions and their license inventories must match the locked depen
   lock.packages['node_modules/@img/sharp-darwin-x64'].version='1.2.3';
   write(join(input,'darwin-x64/dev.n7s.media-controls.sdPlugin/THIRD_PARTY_NOTICES.macos.txt'),'incomplete licenses');
   assert.throws(()=>assembleUniversal(input,output,lock),/Missing license inventory/);
+});
+
+test('the release package check rejects old manifests and iCUE files or code',t=>{
+  const {output,write}=fixture(t);
+  const manifest=join(output,'manifest.json');
+  const check=()=>execFileSync(process.execPath,[
+    'scripts/check-package.mjs','--universal','--no-icue','--plugin',output
+  ],{windowsHide:true,stdio:'pipe'});
+  const expectRejection=message=>assert.throws(check,error=>error.status===1&&message.test(error.stderr.toString()));
+
+  write(manifest,JSON.stringify({...sourceManifest,Version:'0.0.0.0'}));
+  expectRejection(/Package manifest must match the current release manifest/);
+  write(manifest,JSON.stringify(sourceManifest));
+  const widget=join(output,'native','icue-bridge.mjs');
+  write(widget,'bridge module');
+  expectRejection(/iCUE asset remains in/);
+  rmSync(widget);
+  write(join(output,'bin/plugin.js'),'startIcueIntegration()');
+  expectRejection(/iCUE content remains in bin\/plugin\.js/);
 });
