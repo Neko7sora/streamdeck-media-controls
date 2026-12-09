@@ -24,7 +24,8 @@ Stream Deck プラグインの入口は [plugin.ts](../src/plugin.ts) です。�
 | [action-settings.ts](../src/streamdeck/action-settings.ts) | 共通設定型、アクション型、UUID |
 | [configured-action.ts](../src/streamdeck/configured-action.ts) | 表示・非表示のライフサイクル、設定保持、描画間隔、差分送信、表示中セッションの保持 |
 | [control-actions.ts](../src/streamdeck/control-actions.ts) | 再生操作ボタンと音量ダイヤル |
-| [now-playing-actions.ts](../src/streamdeck/now-playing-actions.ts) | Now Playing のキー・ダイヤル表示、シーク、セッション切替 |
+| [now-playing-actions.ts](../src/streamdeck/now-playing-actions.ts) | Now Playing + ダイヤルの表示、シーク、セッション切替 |
+| [seek-actions.ts](../src/streamdeck/seek-actions.ts) | 再生時間を表示するキーと指定秒数でシークするキー |
 | [media-commands.ts](../src/streamdeck/media-commands.ts) | 操作失敗の通知、音量制御、Windows / Chrome へのセッション指定操作 |
 | [property-inspector.ts](../src/streamdeck/property-inspector.ts) | 設定画面とのハンドシェイク、差分通知、Chrome ホスト登録要求 |
 | [icue-runtime.ts](../src/icue/icue-runtime.ts)、[icue-server.ts](../src/icue/icue-server.ts) | 内蔵／独立iCUEブリッジ共通のトークン、認証付きHTTPS、表示対象の照合。ホストのメディア状態とWindows／Chrome通信を共有し、ポーリングやヘルパーは追加起動しない |

@@ -15,7 +15,7 @@
 | Action registration and lifecycle | `src/plugin.ts`, `src/streamdeck/configured-action.ts` |
 | Buttons, dials, now-playing | `src/streamdeck/control-actions.ts`, `src/streamdeck/now-playing-actions.ts` |
 | Session selection, state, commands | `src/media/media-model.ts`, `src/media/media-state.ts`, `src/streamdeck/media-commands.ts` |
-| Rendering | `src/rendering/control-image.ts`, `src/rendering/now-playing-image.ts`, `src/rendering/scrolling-text.ts` |
+| Rendering | `src/rendering/control-image.ts`, `src/rendering/playback-time-image.ts`, `src/rendering/scrolling-text.ts` |
 | Settings UI | `dev.n7s.media-controls.sdPlugin/ui/settings.{html,css,js}`, `src/streamdeck/property-inspector.ts` |
 | Windows transport / wire | `src/native/native-client.ts`, `src/native/native-wire.ts`, `native/media-info/src/` |
 | Windows media keys | `native/media-keys/src/main.rs` |

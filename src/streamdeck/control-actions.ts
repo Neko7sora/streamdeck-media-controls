@@ -6,7 +6,8 @@ import {guarded,volume,transport} from "./media-commands.js";
 import {currentMedia,audioTarget} from "../media/media-state.js";
 import {displayTitle} from "../media/media-model.js";
 import {sendMediaKey,type MediaCommand} from "../native/windows-media.js";
-import {applicationIcon} from "../rendering/artwork.js";
+import {applicationIcon,sessionArtwork} from "../rendering/artwork.js";
+import {trackIdentity} from "../media/media-seek.js";
 import {controlImage} from "../rendering/control-image.js";
 import {mediaTargetName,audioTargetName} from "../rendering/control-display.js";
 
@@ -24,17 +25,28 @@ abstract class MediaButton extends ConfiguredAction {
       s.showStatus===false?"":v?.volume==null?t("no.target"):v.muted?t("muted"):""
     ].filter(Boolean).join(" · "):s.showTitle===false?"":s.globalKeys?t("target.selected.by.os"):
       m?displayTitle(m):s.mediaTarget&&s.mediaTarget!=="auto"?t("disconnected"):t("no.media");
-    const identity=isVolume?selected:s.globalKeys?"global":m?.session_id??"unavailable";
-    const [name,line,appIcon]=await Promise.all([
-      this.scrolling.frame(a.id,"target",target,{width:128,height:28,fontSize:22,scale:2,scroll:s.scrollText},identity),
-      this.scrolling.frame(a.id,"detail",detail,{width:128,height:22,fontSize:18,scale:2,scroll:s.scrollText},identity),
+    const playback=this.command==="play-pause"?m:null;
+    const artistName=s.showArtist===false?"":playback?.artist?.trim()??"";
+    const [artwork,appIcon]=await Promise.all([
+      !playback||s.showArtwork===false?undefined:sessionArtwork(playback),
       s.showAppIcon===false?undefined:applicationIcon(m,28)
+    ]);
+    if(!isCurrent()) return;
+    const compact=Boolean(artistName||artwork);
+    const identity=isVolume?selected:s.globalKeys?"global":m?.session_id??"unavailable";
+    const track=playback?trackIdentity(playback):identity;
+    const [name,line,artist]=await Promise.all([
+      this.scrolling.frame(a.id,"target",target,{width:128,height:compact?18:28,fontSize:compact?16:22,scale:2,scroll:s.scrollText},identity),
+      this.scrolling.frame(a.id,"detail",detail,{width:128,height:compact?24:22,fontSize:compact?22:18,scale:2,scroll:s.scrollText},track),
+      playback?this.scrolling.frame(a.id,"artist",artistName,{width:128,height:22,fontSize:18,scale:2,scroll:s.scrollText},track):undefined
     ]);
     if(!isCurrent()) return;
     const playing=this.command==="play-pause"&&m?.playback_state==="playing";
     const pip=m?.source==="chrome"&&m.browser_media?.picture_in_picture===true;
-    if(this.changed(a,{pip,target:name.image,detail:line.image,appIcon,showControlIcon:s.showControlIcon!==false,playing},"image")) {
-      const image=await controlImage(this.command,name.image,line.image,appIcon,s.showControlIcon!==false,playing,pip);
+    const targetImage=target?name.image:undefined,detailImage=detail?line.image:undefined;
+    const details=compact?{artwork,artist:artistName?artist?.image:undefined}:undefined;
+    if(this.changed(a,{pip,target:targetImage,detail:detailImage,appIcon,showControlIcon:s.showControlIcon!==false,playing,details},"image")) {
+      const image=await controlImage(this.command,targetImage,detailImage,appIcon,s.showControlIcon!==false,playing,pip,details);
       if(!isCurrent()) return;
       await a.setImage(image);
     }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import {readFileSync} from "node:fs";
 import {load} from "./load.mjs";
-test("Now Playing operates the session last sent to the display, and never falls back after removal",async()=>{
+test("Playback actions operate the session last sent to the display and reject removed sessions",async()=>{
   const a={source:"windows",session_id:"A",title:"Track",controls:{toggle:true}},b={...a,session_id:"B"};
   const driver={instances:[],commands:[],mediaKeys:[],audioRequests:[],inspectorReplies:[],current:a,sessions:[a,b]};globalThis.__mediaTest=driver;
   const mocks={
@@ -13,7 +13,7 @@ test("Now Playing operates the session last sent to the display, and never falls
     chrome:`import {EventEmitter} from 'node:events';export const PORT=39761;export function chromeConnectionStatus(){return {state:"connected",lastSeen:123,sessions:0};}export function startChromeServer(){const d=globalThis.__mediaTest;const s=new EventEmitter();s.close=callback=>{s.listening=false;d.chromeCloses=(d.chromeCloses??0)+1;callback?.();};s.closeAllConnections=()=>{};queueMicrotask(()=>{s.listening=true;s.emit('listening');});return s;}export async function chromeCommand(...args){const d=globalThis.__mediaTest;if(!d.chromeCommands) throw Error("Unexpected Chrome command");d.chromeCommands.push(args);await d.chromeCommand?.(...args);}`,
     icue:`import {EventEmitter} from 'node:events';export function startIcueBridge(){const d=globalThis.__mediaTest;d.icueStarts=(d.icueStarts??0)+1;d.icueServer=new EventEmitter();d.icueServer.close=callback=>{d.icueServer.listening=false;d.icueCloses=(d.icueCloses??0)+1;callback?.();};d.icueServer.closeAllConnections=()=>{d.icueConnectionsClosed=true;};queueMicrotask(()=>{d.icueServer.listening=true;d.icueServer.emit('listening');});return {server:d.icueServer,tokenFile:'test-token-path'};}`,
     registration:`export function registerChromeHost(){const d=globalThis.__mediaTest;d.registrations=(d.registrations??0)+1;return d.registration??Promise.resolve({status:"registered",message:"Registered"});}export function stopChromeRegistration(){}`,
-    art:`export async function artworkLoadingImage(){return undefined;} export async function artwork(){await globalThis.__mediaTest.artwork?.();return undefined;} export async function applicationIcon(m){return m?.favicon_data_url??m?.app_icon_data_url;}`,
+    art:`export async function sessionArtwork(m){await globalThis.__mediaTest.artwork?.();return m?.artwork_data_url;} export async function applicationIcon(m){return m?.favicon_data_url??m?.app_icon_data_url;}`,
     keys:`export async function sendMediaKey(command,count=1){globalThis.__mediaTest.mediaKeys.push({command,count});}`
   };
   const plugin={name:"test-ports",setup(build){
@@ -115,7 +115,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   driver.inspectorAction=currentInspector;
   driver.onSendToPlugin({action:currentInspector,payload:{request:"registerChromeHost",requestId:"invalid"}});
   assert.equal(driver.registrations,2);
-  const action=driver.instances.find(x=>x.constructor.name==="NowPlaying");
+  const action=driver.instances.find(x=>x.constructor.name==="PlayPause");
   let alerts=0;
   const key={id:"key",isKey:()=>true,isDial:()=>false,async setImage(){},async setTitle(){},async showAlert(){alerts++;}};
   action.actions.push(key);await action.onWillAppear({action:key,payload:{settings:{}}});
@@ -130,7 +130,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   action.onWillDisappear({action:key});
   action.actions.splice(action.actions.indexOf(key),1);
   // Basic transport buttons must operate their displayed target, too.
-  const basic=driver.instances.find(x=>x.constructor.name==="PlayPause");
+  const basic=action;
   driver.sessions=[a,b];driver.current=a;
   let basicImage;
   const basicKey={...key,id:"basic",async setImage(image){basicImage=image;}};
@@ -142,6 +142,39 @@ test("Now Playing operates the session last sent to the display, and never falls
   assert.notEqual(basicImage,pausedImage,'playback changes must update the operation icon');
   driver.current=a;await basic.render(basicKey,{});
   assert.equal(basicImage,pausedImage);
+  const manifest=JSON.parse(readFileSync(new URL('../dev.n7s.media-controls.sdPlugin/manifest.json',import.meta.url)));
+  assert.equal(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.now-playing'),false);
+  for(const name of ['play-pause','playback-time','seek-forward','seek-backward']) {
+    assert.deepEqual(manifest.Actions.find(item=>item.UUID===`dev.n7s.media-controls.${name}`).Controllers,['Keypad']);
+  }
+  assert.deepEqual(manifest.Actions.find(item=>item.Name==='Now Playing +').Controllers,['Encoder']);
+  const cover=await sharp({create:{width:144,height:144,channels:4,background:'magenta'}}).png().toBuffer();
+  const timed={...a,artist:'Artist',artwork_data_url:`data:image/png;base64,${cover.toString('base64')}`,
+    playback_state:'paused',controls:{toggle:true,seek:true},
+    timeline:{start_sec:0,end_sec:120,position_sec:30,min_seek_sec:0,max_seek_sec:120}};
+  const pixel=async(image,x,y)=>[...await sharp(Buffer.from(image.split(',')[1],'base64'))
+    .extract({left:x,top:y,width:1,height:1}).removeAlpha().raw().toBuffer()];
+  driver.current=timed;
+  await basic.render(basicKey,{});
+  assert.deepEqual(await pixel(basicImage,72,8),[255,0,255],"Play / Pause shows artwork");
+  const playPauseArtwork=basicImage;
+  await basic.render(basicKey,{showControlIcon:false,showTarget:false,showTitle:false,showArtist:false,showAppIcon:false});
+  assert.deepEqual(await pixel(basicImage,72,124),[255,0,255],"hiding all Play / Pause text removes the artwork shade");
+  const playbackTime=driver.instances.find(x=>x.constructor.name==='PlaybackTime');
+  let timeImage;
+  const timeKey={...key,id:'playback-time',async setImage(image){timeImage=image;}};
+  await playbackTime.render(timeKey,{});
+  assert.deepEqual(await pixel(timeImage,20,132),[114,217,228],"Playback Time shows elapsed progress");
+  assert.deepEqual(await pixel(timeImage,110,132),[75,82,100],"Playback Time shows remaining progress");
+  driver.current={...timed,timeline:{...timed.timeline,position_sec:90}};
+  await basic.render(basicKey,{});
+  assert.equal(basicImage,playPauseArtwork,"time updates redraw only the dedicated key");
+  await playbackTime.render(timeKey,{});
+  assert.deepEqual(await pixel(timeImage,90,132),[114,217,228],"the progress bar follows the displayed track");
+  await playbackTime.render(timeKey,{showProgress:false});
+  assert.deepEqual(await pixel(timeImage,10,132),[16,16,24]);
+  await basic.render(basicKey,{showArtwork:false});
+  assert.deepEqual(await pixel(basicImage,72,8),[16,16,24]);
   driver.current=b;
   await basic.onKeyDown({action:basicKey,payload:{settings:{}}});
   assert.equal(driver.commands.at(-1).session_id,"A");
@@ -151,6 +184,35 @@ test("Now Playing operates the session last sent to the display, and never falls
   assert.equal(driver.commands.length,beforeBasicRemoval);
   await basic.render(basicKey,{mediaTarget:"A"});
   assert.equal(basic.displayedSessions.get(basicKey.id),"unavailable");
+
+  const forward=driver.instances.find(x=>x.constructor.name==='SeekForward');
+  const backward=driver.instances.find(x=>x.constructor.name==='SeekBackward');
+  const forwardKey={...key,id:'forward'},backwardKey={...key,id:'backward'};
+  driver.sessions=[timed,b];driver.current=timed;
+  await forward.render(forwardKey,{});
+  await backward.render(backwardKey,{seekStep:10});
+  driver.current=b;
+  const settings={mediaTarget:'B',seekStep:60,globalKeys:true};
+  const press=(visual,action)=>visual.onKeyDown({action,payload:{settings}});
+  const beforeSeekKeys=driver.commands.length;
+  let finishForward;
+  driver.command=()=>new Promise(resolve=>{finishForward=resolve;});
+  const movingForward=press(forward,forwardKey);
+  const movingBackward=press(backward,backwardKey);
+  assert.deepEqual(driver.commands.slice(beforeSeekKeys),[{command:'seek',session_id:'A',position:35}]);
+  delete driver.command;finishForward();
+  await Promise.all([movingForward,movingBackward]);
+  assert.deepEqual(driver.commands.slice(beforeSeekKeys+1),[{command:'seek',session_id:'A',position:25}],"opposite keys share accumulated seeks and use the displayed step and session");
+  driver.sessions=[{...timed,timeline:{...timed.timeline,position_sec:2}},b];
+  await press(backward,backwardKey);
+  assert.deepEqual(driver.commands.at(-1),{command:'seek',session_id:'A',position:0});
+  driver.sessions=[b];
+  const beforeSeekRemoval=driver.commands.length,beforeSeekAlert=alerts;
+  await press(forward,forwardKey);
+  assert.equal(driver.commands.length,beforeSeekRemoval);
+  assert.equal(alerts,beforeSeekAlert+1);
+  forward.onWillDisappear({action:forwardKey});backward.onWillDisappear({action:backwardKey});
+
   const mute=driver.instances.find(x=>x.constructor.name==="Mute");
   const muteKey={...basicKey,id:"mute"};
   await mute.render(muteKey,{audioTarget:"per-app"});
@@ -270,7 +332,8 @@ test("Now Playing operates the session last sent to the display, and never falls
       await visual.render(instance,{...configured,showAppIcon:false});
       assert.ok(await plain(image,{left:108,top:4,width:28,height:28}),`${name}: application badge`);
     }
-    const hidden={...configured,showControlIcon:false,showTarget:false,showTitle:false,showAppIcon:false,showVolume:false,showStatus:false};
+    const hidden={...configured,showControlIcon:false,showTarget:false,showTitle:false,showAppIcon:false,showVolume:false,showStatus:false,
+      showPosition:false,showDuration:false,showProgress:false,showArtist:false,showArtwork:false};
     await visual.render(instance,hidden);
     assert.ok(await plain(image),`${name}: hiding every element leaves a plain background`);
     assert.equal(visual.scrolling.active,false,`${name}: hidden lines stop scrolling`);
@@ -285,7 +348,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   delete driver.audio;
   // A failed or pending display update must not redirect a press to another session.
   driver.sessions=[a,{...b,title:"New track"}];
-  for(const name of ["PlayPause","NowPlaying","NowPlayingDial"]) {
+  for(const name of ["PlayPause","NowPlayingDial"]) {
     const visual=driver.instances.find(x=>x.constructor.name===name);
     const dial=name==="NowPlayingDial";
     let fail=false, pending=null;
@@ -401,7 +464,7 @@ test("Now Playing operates the session last sent to the display, and never falls
     await expectUnavailable("after disappearance");
   }
   // A title-clear failure does not undo an image that already reached the key.
-  for(const name of ["Mute","PlayPause","NowPlaying"]) {
+  for(const name of ["Mute","PlayPause"]) {
     const visual=driver.instances.find(x=>x.constructor.name===name),isAudio=name==="Mute";
     let failTitle=false,images=0,imagesAtFirstTitleFailure;
     const instance={...key,id:`title-failure-${name}`,async setImage(){images++;},
@@ -430,7 +493,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   }
   // Settings can change while a frame is already being sent. A successful send
   // still defines the visible target, unless that action appearance has ended.
-  for(const name of ["PlayPause","NowPlaying","Mute","VolumeDial","NowPlayingDial"]) {
+  for(const name of ["PlayPause","Mute","VolumeDial","NowPlayingDial"]) {
     const visual=driver.instances.find(x=>x.constructor.name===name),dial=name.endsWith("Dial");
     const first={mediaTarget:"A",audioTarget:"old-app",dialMode:"volume",globalKeys:false};
     const second={...first,mediaTarget:"B",audioTarget:"new-app"};
@@ -643,7 +706,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   driver.current=long;
   await seeking.render(scrollDial,{});assert.match(feedback.at(-1).appIcon,/^data:image\/png;base64,/);
   assert.deepEqual(Object.keys(updates.at(-1)),['appIcon'],'clearing the badge must not resend unrelated fields');
-  const hiddenSettings=Object.fromEntries(['Title','Artist','Artwork','AppIcon','Status','Position','Duration','Progress','DialInfo'].map(field=>[`show${field}`,false]));
+  const hiddenSettings=Object.fromEntries(['ControlIcon','Target','Title','Artist','Artwork','AppIcon','Status','Position','Duration','Progress','DialInfo'].map(field=>[`show${field}`,false]));
   driver.current={...long,playback_state:'paused',timeline:{position_sec:30,end_sec:120}};
   driver.sessions=[driver.current];
   const raw=async image=>sharp(Buffer.from(image.split(',')[1],'base64')).ensureAlpha().raw().toBuffer();
@@ -673,7 +736,7 @@ test("Now Playing operates the session last sent to the display, and never falls
   assert.notEqual(images.at(-1),blankKey,'restoring key settings must redraw its text');
   assert.equal(action.scrolling.active,true);assert.equal(seeking.scrolling.active,true);
   // Image work may finish after a page/profile switch removes an action.
-  for(const name of ['NowPlaying','NowPlayingDial']) {
+  for(const name of ['PlayPause','NowPlayingDial']) {
     const visual=driver.instances.find(x=>x.constructor.name===name);
     const originalActions=visual.actions;
     const isDial=name==='NowPlayingDial';

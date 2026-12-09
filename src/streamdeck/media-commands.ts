@@ -3,6 +3,7 @@ import type {Instance,Settings} from "./action-settings.js";
 import {currentMedia} from "../media/media-state.js";
 import {nativeCommand} from "../native/native-client.js";
 import {chromeCommand} from "../chrome/chrome-server.js";
+import {seekPosition,trackIdentity} from "../media/media-seek.js";
 
 export async function guarded(instance:Instance,fn:()=>Promise<void>):Promise<void> {
   try {await fn();} catch(e) {streamDeck.logger.warn(String(e));await instance.showAlert();}
@@ -18,4 +19,10 @@ export async function transport(settings:Settings,command:string,position?:numbe
   if((media.source==="windows"||media.source==="macos")&&media.session_id) await nativeCommand({command,session_id:media.session_id,...(position!==undefined?{position}:{})});
   else if(media.source==="chrome"&&media.tab_id!==undefined&&media.frame_id!==undefined&&media.document_id) await chromeCommand(media.tab_id,media.frame_id,media.document_id,media.title??"",command,position,media.browser_media?.target_id,media.client_id);
   else throw new Error("Session cannot be targeted");
+}
+
+export async function seek(settings:Settings,track:string,position:number):Promise<void> {
+  const media=currentMedia(settings.mediaTarget);
+  if(!media||trackIdentity(media)!==track) throw new Error("Media changed while seeking");
+  await transport(settings,"seek",seekPosition(media,position));
 }

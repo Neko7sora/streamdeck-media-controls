@@ -11,7 +11,7 @@ const root=fileURLToPath(new URL("../",import.meta.url));
 const mediaSources=[
   "assets/plugin-icon.svg", "dev.n7s.media-controls.sdPlugin/manifest.json",
   "docs/marketplace/listing.en.json", "scripts/build-marketplace.mjs", "scripts/marketplace-paths.mjs",
-  "src/rendering/now-playing-image.ts", "src/rendering/pip-badge.ts", "src/rendering/scrolling-text.ts", "src/rendering/display-font.ts",
+  "src/rendering/control-image.ts", "src/rendering/pip-badge.ts", "src/rendering/scrolling-text.ts", "src/rendering/display-font.ts",
   "src/rendering/display-guidelines.ts", "src/plugin.ts",
   "src/streamdeck/configured-action.ts", "src/streamdeck/control-actions.ts", "src/streamdeck/now-playing-actions.ts", "src/streamdeck/action-settings.ts",
   ...["play-pause","previous","next","stop","mute","volume-down","volume-up"].map(name=>`dev.n7s.media-controls.sdPlugin/imgs/actions/${name}@2x.png`)
@@ -29,26 +29,31 @@ export async function buildMarketplace() {
   const outputPaths=marketplaceOutputPaths(root,images);
   // An in-memory bundle resolves the renderer's .js TypeScript imports without
   // starting Stream Deck, the native helper or the browser bridge.
-  const bundled=await build({stdin:{contents:'export {nowPlayingImage} from "./src/rendering/now-playing-image.ts"; export {ScrollingText} from "./src/rendering/scrolling-text.ts";',resolveDir:root},bundle:true,platform:"node",format:"cjs",packages:"external",write:false,logLevel:"silent"});
+  const bundled=await build({
+    stdin:{contents:'export {controlImage} from "./src/rendering/control-image.ts"; export {ScrollingText} from "./src/rendering/scrolling-text.ts";',resolveDir:root},
+    define:{"import.meta.url":JSON.stringify(new URL("../dev.n7s.media-controls.sdPlugin/bin/plugin.js",import.meta.url).href)},
+    bundle:true,platform:"node",format:"cjs",packages:"external",write:false,logLevel:"silent"
+  });
   const {createRequire}=await import("node:module");
   const module={exports:{}};
   new Function("module","exports","require",bundled.outputFiles[0].text)(module,module.exports,createRequire(new URL("../package.json",import.meta.url)));
-  const {nowPlayingImage,ScrollingText}=module.exports;
+  const {controlImage,ScrollingText}=module.exports;
   const scrolling=new ScrollingText();
   const line=async(field,value,width,height,fontSize,scale=2,align="left")=>(await scrolling.frame("sample",field,value,{width,height,fontSize,scale,scroll:false,align},"sample",0)).image;
-  const title=await line("title","Daylight",128,30,24);
-  const artist=await line("artist","Sample",128,28,22);
-  const playing=await line("playing","▶",24,24,18,1,"center");
-  const paused=await line("paused","Ⅱ",24,24,18,1,"center");
+  const title=await line("title","Daylight",128,24,22);
+  const artist=await line("artist","Sample",128,22,18);
+  const target=await line("target","Music",128,18,16);
+  const chrome=await line("target","Chrome",128,18,16);
   const cover=await sharp(svg(144,144,`<rect width="144" height="144" fill="#145d70"/><circle cx="106" cy="37" r="27" fill="#f3c987"/><path d="M0 95 53 42 144 133V144H0Z" fill="#72b9b0"/><path d="M0 131 67 73 144 110V144H0Z" fill="#253d64"/>`)).png().toBuffer();
   const data=bytes=>`data:image/png;base64,${bytes.toString("base64")}`;
   const decode=url=>Buffer.from(url.split(",")[1],"base64");
+  const artwork=data(cover);
   const previews={
-    playing:decode(await nowPlayingImage(data(cover),title,artist,playing)),
-    paused:decode(await nowPlayingImage(data(cover),title,artist,paused)),
-    pip:decode(await nowPlayingImage(data(cover),title,artist,playing,undefined,true)),
-    artwork:decode(await nowPlayingImage(data(cover))),
-    text:decode(await nowPlayingImage(undefined,title,artist))
+    playing:decode(await controlImage("play-pause",target,title,undefined,true,true,false,{artwork,artist})),
+    paused:decode(await controlImage("play-pause",target,title,undefined,true,false,false,{artwork,artist})),
+    pip:decode(await controlImage("play-pause",chrome,title,undefined,true,true,true,{artwork,artist})),
+    artwork:decode(await controlImage("play-pause",undefined,undefined,undefined,false,false,false,{artwork})),
+    text:decode(await controlImage("play-pause",target,title,undefined,false,false,false,{artist}))
   };
   async function write(index,buffer) {
     writeFileSync(outputPaths[index],buffer);
@@ -86,7 +91,7 @@ export async function buildMarketplace() {
     const caption=text(960,896,"Rendered previews with sample media",28,"#b3c4d8",400,"middle");
     await write(index,await sharp(frame(title,subtitle,cards+caption)).composite(keys).png().toBuffer());
   }
-  await writeKeyGallery(2,"Now Playing on a key","The optional Chrome integration shows a PiP badge for Picture-in-Picture video.",
+  await writeKeyGallery(2,"Play / Pause","The optional Chrome integration shows a PiP badge for Picture-in-Picture video.",
     [["playing","Playing"],["paused","Paused"],["pip","Chrome Picture-in-Picture"]]);
 
   const controls=[["previous","Previous Track"],["play-pause","Play / Pause"],["next","Next Track"],["stop","Stop"],["volume-down","Volume Down"],["mute","Toggle Mute"],["volume-up","Volume Up"]];
@@ -98,10 +103,10 @@ export async function buildMarketplace() {
   }
   await write(3,await sharp(frame("Playback and volume","Choose playback and volume targets separately.",cards)).composite(overlays).png().toBuffer());
 
-  await writeKeyGallery(4,"Customize Now Playing","Choose which details to show and whether text scrolls.",
+  await writeKeyGallery(4,"Customize Play / Pause","Choose which details to show and whether text scrolls.",
     [["playing","Full details"],["artwork","Artwork only"],["text","Text only"]]);
   writeFileSync(resolve(root,"docs/marketplace/description.en.txt"),listing.description+"\n");
-  writeFileSync(resolve(out,"provenance.json"),JSON.stringify({sources:mediaSources,outputs:images,sample:{title:"Daylight",artist:"Sample",artwork:"Original geometric SVG in scripts/build-marketplace.mjs"},method:"Plugin nowPlayingImage + ScrollingText; original bundled control icons. Enlarged key previews, no physical device representation.",aiDisclosure:listing.aiDisclosure},null,2)+"\n");
+  writeFileSync(resolve(out,"provenance.json"),JSON.stringify({sources:mediaSources,outputs:images,sample:{title:"Daylight",artist:"Sample",artwork:"Original geometric SVG in scripts/build-marketplace.mjs"},method:"Plugin controlImage + ScrollingText; original bundled control icons. Enlarged key previews, no physical device representation.",aiDisclosure:listing.aiDisclosure},null,2)+"\n");
   console.log(`Marketplace media: 288 × 288 icon, thumbnail and ${listing.gallery.length} gallery images (1920 × 960)`);
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) await buildMarketplace();

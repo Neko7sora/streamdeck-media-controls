@@ -24,12 +24,22 @@ try {
     await page.goto(settingsPage.href);
     assert.equal(await page.locator('#icue-settings').count(),noIcue?0:1);
     await page.evaluate(({language,noIcue})=>{
-      window.connectElgatoStreamDeckSocket(1234,'context','registerPropertyInspector',JSON.stringify({application:{language}}),JSON.stringify({action:'dev.n7s.media-controls.now-playing',payload:{settings:{}}}));
-      mockSocket.readyState=1;mockSocket.onopen();
+      window.connectInspector=name=>{
+        window.connectElgatoStreamDeckSocket(1234,'context','registerPropertyInspector',JSON.stringify({application:{language}}),JSON.stringify({action:`dev.n7s.media-controls.${name}`,payload:{settings:{},controller:'Keypad'}}));
+        mockSocket.readyState=1;mockSocket.onopen();
+      };
+      window.connectInspector('playback-time');
       window.receive=payload=>mockSocket.onmessage({data:JSON.stringify({event:'sendToPropertyInspector',payload})});
       receive({protocol:2,chromeIntegration:{enabled:true,ready:true,state:'running',extensionId:'a'.repeat(32)},chromeConnection:{state:'connected',sessions:1},
         ...(noIcue?{}:{icueIntegration:{enabled:false,ready:true,state:'disabled'}})});
     },{language,noIcue});
+    await page.locator('#appearance-settings summary').click();
+    assert.equal(await page.locator('#show-progress').isVisible(),true);
+    assert.equal(await page.locator('#show-dial-info').isVisible(),false);
+    assert.equal(await page.locator('#dial-settings').isVisible(),false);
+    await page.locator('#show-progress').focus();await page.keyboard.press('Space');
+    assert.equal(await page.locator('#show-progress').isChecked(),false);
+    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showProgress),false);
     await page.locator('#chrome-setup-link').click();
     await page.locator('#setup-guide').click();
     const help=await page.evaluate(()=>window.sent.at(-1));
@@ -59,6 +69,11 @@ try {
       await page.setViewportSize({width:360,height:1100});
       await page.locator('#chrome-setup').screenshot({path:fileURLToPath(new URL('.generated/chrome-settings.png',import.meta.url))});
     }
+    await page.evaluate(()=>window.connectInspector('seek-forward'));
+    assert.equal(await page.locator('#seek-step').inputValue(),'5');
+    assert.equal(await page.locator('#dial-mode').isVisible(),false);
+    await page.locator('#seek-step').selectOption('10');
+    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.seekStep),10);
     assert.deepEqual(errors,[]);
     await page.close();
   }

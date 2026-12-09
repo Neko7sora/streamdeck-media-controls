@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {load} from './load.mjs';
 const {ScrollingText,SCROLL_HOLD_MS:HOLD,SCROLL_PIXELS_PER_SECOND:SPEED,ANIMATION_INTERVAL_MS:INTERVAL}=await load('rendering/scrolling-text');
-const {nowPlayingImage}=await load('rendering/now-playing-image');
+const {controlImage}=await load('rendering/control-image');
 const style={width:60,height:22,fontSize:14};
 const text='春夏秋冬東西南北朝昼夕夜';
 const pixels=image=>sharp(Buffer.from(image.split(',')[1],'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
@@ -87,15 +87,16 @@ test('markup, Japanese, combining characters and emoji render as a bounded PNG',
  scrolling.clear('dial');assert.equal(scrolling.active,false);
 });
 
-test('key text scrolls over stable album artwork and remains inside its image',async()=>{
- const scrolling=new ScrollingText(),keyStyle={width:128,height:30,fontSize:24,scale:2};
+test('Play / Pause text scrolls over stable album artwork and remains inside its image',async()=>{
+ const scrolling=new ScrollingText(),keyStyle={width:128,height:24,fontSize:22,scale:2};
  const title=await scrolling.frame('key','title',text,keyStyle,'A',0);
- const artist=await scrolling.frame('key','artist','Artist',{width:128,height:28,fontSize:22},'A',0);
- const status=await scrolling.frame('key','status','▶',{width:24,height:24,fontSize:18},'A',0);
+ const artist=await scrolling.frame('key','artist','Artist',{width:128,height:22,fontSize:18},'A',0);
+ const target=await scrolling.frame('key','target','Music',{width:128,height:18,fontSize:16},'A',0);
  const artwork='data:image/png;base64,'+(await sharp({create:{width:144,height:144,channels:4,background:'#7f40b0'}}).png().toBuffer()).toString('base64');
- const first=await pixels(await nowPlayingImage(artwork,title.image,artist.image,status.image));
+ const render=async title=>pixels(await controlImage('play-pause',target.image,title,undefined,false,false,false,{artwork,artist:artist.image}));
+ const first=await render(title.image);
  const nextTitle=await scrolling.frame('key','title',text,keyStyle,'A',HOLD+INTERVAL);
- const next=await pixels(await nowPlayingImage(artwork,nextTitle.image,artist.image,status.image));
+ const next=await render(nextTitle.image);
  assert.equal(first.info.width,144);assert.equal(first.info.height,144);
  assert.deepEqual(first.data.subarray(0,144*72*4),next.data.subarray(0,144*72*4));
  assert.notDeepEqual(first.data,next.data);
@@ -116,37 +117,32 @@ test('adding emoji does not resize the surrounding text',async()=>{
 
 test('application badge changes and clears without changing album pixels elsewhere',async()=>{
  const image=async (width,height,color)=>'data:image/png;base64,'+(await sharp({create:{width,height,channels:4,background:color}}).png().toBuffer()).toString('base64');
- const art=await image(144,144,'green'),empty=await image(1,1,'transparent');
- const render=async icon=>pixels(await nowPlayingImage(art,empty,empty,empty,icon));
- const first=await render(await image(32,32,'red')),next=await render(await image(32,32,'blue')),cleared=await render(undefined);
+ const art=await image(144,144,'green');
+ const render=async icon=>pixels(await controlImage('play-pause',undefined,undefined,icon,false,false,false,{artwork:art}));
+ const first=await render(await image(28,28,'red')),next=await render(await image(28,28,'blue')),cleared=await render(undefined);
  const at=(frame,x,y)=>[...frame.data.subarray((y*144+x)*4,(y*144+x)*4+4)];
  assert.deepEqual(at(first,120,16),[255,0,0,255]);assert.deepEqual(at(next,120,16),[0,0,255,255]);
  assert.deepEqual(at(cleared,120,16),[0,128,0,255]);
  assert.deepEqual(at(first,72,40),at(next,72,40));
 });
 
-test('hiding key overlays removes their text and shade independently, including cached backgrounds',async()=>{
+test('Play / Pause can hide title, artist and application icon independently',async()=>{
  const image=async (width,height,color)=>'data:image/png;base64,'+(await sharp({create:{width,height,channels:4,background:color}}).png().toBuffer()).toString('base64');
- const art=await image(144,144,'#7f40b0'),text=await image(1,1,'white'),icon=await image(32,32,'red');
- const render=async (title,artist,status,appIcon)=>pixels(await nowPlayingImage(art,title,artist,status,appIcon));
+ const art=await image(144,144,'#7f40b0'),text=await image(1,1,'white'),icon=await image(28,28,'red');
+ const render=async (title,artist,appIcon)=>pixels(await controlImage('play-pause',undefined,title,appIcon,false,false,false,{artwork:art,artist}));
  const at=(frame,x,y)=>[...frame.data.subarray((y*144+x)*4,(y*144+x)*4+4)];
- const all=await render(text,text,text,icon);
+ const all=await render(text,text,icon);
  const none=await render();
- assert.ok(none.data.every((value,index)=>value===[127,64,176,255][index%4]),'artwork-only view must have no text shading or badges');
- const noTitle=await render(undefined,text,text,icon);
- assert.deepEqual(at(noTitle,8,78),at(none,8,78));
- assert.deepEqual(at(noTitle,8,110),at(all,8,110));
- assert.notDeepEqual(at(noTitle,72,120),at(none,72,120),'artist shade remains');
- const noArtist=await render(text,undefined,text,icon);
- assert.deepEqual(at(noArtist,8,110),at(none,8,110));
- assert.deepEqual(at(noArtist,8,78),at(all,8,78));
- const noStatus=await render(text,text,undefined,icon);
- assert.deepEqual(at(noStatus,6,6),at(none,6,6));
- assert.deepEqual(at(noStatus,120,16),[255,0,0,255],'app icon stays independent of status');
- const noIcon=await render(text,text,text);
+ assert.deepEqual(none.data,(await pixels(art)).data,'artwork-only keys preserve the original pixels');
+ const noTitle=await render(undefined,text,icon);
+ assert.deepEqual(at(noTitle,8,79),at(all,9,79));
+ assert.deepEqual(at(noTitle,8,108),at(all,8,108));
+ const noArtist=await render(text,undefined,icon);
+ assert.deepEqual(at(noArtist,8,108),at(all,9,108));
+ assert.deepEqual(at(noArtist,8,79),at(all,8,79));
+ const noIcon=await render(text,text);
  assert.deepEqual(at(noIcon,120,16),at(none,120,16));
- assert.deepEqual((await render(text,text,text,icon)).data,all.data,'restoring overlays must also restore their cached shade');
- const blank=await pixels(await nowPlayingImage());
+ const blank=await pixels(await controlImage('play-pause',undefined,undefined,undefined,false));
  assert.ok(blank.data.every((value,index)=>value===[16,16,24,255][index%4]));
 });
 

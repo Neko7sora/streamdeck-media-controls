@@ -46,7 +46,7 @@ test('action settings are revealed after configuration and setup help opens thro
 });
 
 test('appearance count follows supported fields even while its disclosure is closed',()=>{
-  for(const [action,count] of [['now-playing',5],['now-playing-dial',9],['play-pause',4],['mute',4],['volume-dial',5]]) {
+  for(const [action,count] of [['now-playing-dial',9],['play-pause',6],['playback-time',3],['seek-forward',2],['seek-backward',2],['mute',4],['volume-dial',5]]) {
     const pi=inspector({},{action:`dev.n7s.media-controls.${action}`,language:'en'});
     const appearance=pi.elements.get('appearance-settings');appearance.open=false;
     assert.equal(pi.elements.get('display-summary').textContent,`${count} / ${count} visible`);
@@ -64,22 +64,23 @@ test('show all restores only applicable display settings in one save and preserv
   const saved={...hidden,mediaTarget:'A',audioTarget:'app',scrollText:false,extra:'preserved'};
   const pi=inspector(saved,{action:'dev.n7s.media-controls.play-pause',language:'en'});
   const initial=pi.messages.at(-1).payload;
-  assert.equal(pi.elements.get('display-summary').textContent,'0 / 4 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'0 / 6 visible');
   const before=pi.messages.filter(message=>message.event==='setSettings').length;
   pi.click('show-all');
-  const expected={...saved,showControlIcon:true,showTarget:true,showTitle:true,showAppIcon:true};
+  const expected={...saved,showControlIcon:true,showTarget:true,showTitle:true,showAppIcon:true,
+    showArtist:true,showArtwork:true};
   assert.deepEqual(pi.messages.at(-1).payload,expected);
   assert.equal(pi.messages.filter(message=>message.event==='setSettings').length,before+1);
   assert.equal(pi.elements.get('show-all').disabled,true);
   pi.receive('sendToPropertyInspector',{settingsRevision:initial.settingsRevision,settings:saved});
-  assert.equal(pi.elements.get('display-summary').textContent,'4 / 4 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'6 / 6 visible');
   pi.receive('didReceiveSettings',{settings:{...saved,globalKeys:true}});
   assert.equal(pi.elements.get('display-summary').textContent,'0 / 3 visible');
   pi.click('show-all');
   assert.equal(pi.messages.at(-1).payload.showAppIcon,false);
   assert.equal(pi.elements.get('display-summary').textContent,'3 / 3 visible');
   pi.change('global',false);
-  assert.equal(pi.elements.get('display-summary').textContent,'3 / 4 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'3 / 6 visible');
   pi.close();const messages=pi.messages.length;
   assert.equal(pi.elements.get('show-all').disabled,true);
   pi.click('show-all');assert.equal(pi.messages.length,messages);
@@ -128,7 +129,7 @@ test("settings are editable only while connected so unsaved changes are never sh
 });
 
 test('scrolling defaults on for every action and saved toggles survive stale replies and reconnects',()=>{
-  for(const action of ['now-playing','now-playing-dial','play-pause','previous','next','stop','mute','volume-up','volume-down','volume-dial']) {
+  for(const action of ['now-playing-dial','play-pause','previous','next','stop','mute','volume-up','volume-down','volume-dial']) {
     const options={action:`dev.n7s.media-controls.${action}`},saved={mediaTarget:'A',showTitle:false,extra:'preserved'};
     const pi=inspector(saved,options),initial=pi.messages.at(-1).payload;
     assert.equal(pi.elements.get('scroll-text').checked,true);
@@ -152,14 +153,15 @@ test('scrolling defaults on for every action and saved toggles survive stale rep
 });
 
 test('display settings default to visible and show only items supported by each action',()=>{
-  for(const action of ["now-playing","now-playing-dial","play-pause","previous","next","stop","mute","volume-up","volume-down","volume-dial"]) {
+  for(const action of ["now-playing-dial","play-pause","previous","next","stop","mute","volume-up","volume-down","volume-dial"]) {
     const pi=inspector({},{action:`dev.n7s.media-controls.${action}`});
-    const nowPlaying=action.startsWith('now-playing'),volume=['mute','volume-up','volume-down','volume-dial'].includes(action),volumeDial=action==='volume-dial';
+    const nowPlaying=action==='now-playing-dial',volume=['mute','volume-up','volume-down','volume-dial'].includes(action),volumeDial=action==='volume-dial';
     assert.equal(pi.elements.get("display-settings").hidden,false);
+    const playbackDetails=nowPlaying||action==='play-pause';
     assert.equal(pi.elements.get("dial-display-settings").hidden,action!=='now-playing-dial');
     for(const [id,visible] of [
       ['control-icon-setting',!nowPlaying&&!volumeDial],['scope-setting',volumeDial],['target-setting',!nowPlaying],
-      ['title-setting',nowPlaying||!volume],['artist-setting',nowPlaying],['artwork-setting',nowPlaying],
+      ['title-setting',nowPlaying||!volume],['artist-setting',playbackDetails],['artwork-setting',playbackDetails],
       ['app-icon-setting',nowPlaying||!volume],['volume-setting',volume],['status-setting',nowPlaying||volume],['volume-bar-setting',volumeDial]
     ]) assert.equal(pi.elements.get(id).hidden,!visible,`${action}: ${id}`);
     for(const id of Object.keys(displayFields)) assert.equal(pi.elements.get(id).checked,true);
@@ -208,9 +210,9 @@ test('target controls match the operation and global mode without discarding sav
   }
 });
 
-test('Now Playing exposes volume targets only for the dial and preserves hidden settings',()=>{
+test('Play / Pause preserves the hidden volume target and Now Playing + exposes it',()=>{
   const saved={mediaTarget:'A',audioTarget:'app'};
-  const key=inspector(saved,{action:'dev.n7s.media-controls.now-playing'});
+  const key=inspector(saved,{action:'dev.n7s.media-controls.play-pause'});
   const dial=inspector(saved,{action:'dev.n7s.media-controls.now-playing-dial'});
   assert.equal(key.elements.get('media-settings').hidden,false);
   assert.equal(key.elements.get('audio-settings').hidden,true);
@@ -218,6 +220,32 @@ test('Now Playing exposes volume targets only for the dial and preserves hidden 
   assert.notEqual(key.elements.get('target-note').textContent,dial.elements.get('target-note').textContent);
   key.change('scroll-text',false);
   assert.deepEqual(key.messages.at(-1).payload,{...saved,scrollText:false});
+});
+
+test('Playback Time restores only timeline fields and ignores a saved legacy mode',()=>{
+  const saved={showDialInfo:false,showPosition:false,globalKeys:true};
+  const pi=inspector(saved,{action:'dev.n7s.media-controls.playback-time',language:'en'});
+  assert.equal(pi.elements.get('dial-display-settings').hidden,false);
+  assert.equal(pi.elements.get('media-settings').hidden,false);
+  for(const id of ['dial-info-setting','dial-settings','audio-settings','now-playing-help','progress-display-note','global-settings','scrolling-settings']) {
+    assert.equal(pi.elements.get(id).hidden,true,id);
+  }
+  assert.equal(pi.elements.get('display-summary').textContent,'2 / 3 visible');
+  pi.click('show-all');
+  assert.deepEqual(pi.messages.at(-1).payload,{...saved,showPosition:true,showDuration:true,showProgress:true});
+});
+
+test('Seek keys expose a per-press step even when old settings specify dial volume mode',()=>{
+  for(const name of ['seek-forward','seek-backward']) {
+    const saved={dialMode:'volume',globalKeys:true,mediaTarget:'A'};
+    const pi=inspector(saved,{action:`dev.n7s.media-controls.${name}`,language:'en'});
+    for(const id of ['dial-settings','seek-settings','media-settings']) assert.equal(pi.elements.get(id).hidden,false,id);
+    for(const id of ['dial-mode-settings','global-settings','dial-display-settings']) assert.equal(pi.elements.get(id).hidden,true,id);
+    assert.equal(pi.elements.get('seek-step-label').textContent,'Seconds per key press');
+    assert.equal(pi.elements.get('seek-step').value,'5');
+    pi.change('seek-step','30');
+    assert.deepEqual(pi.messages.at(-1).payload,{...saved,seekStep:30});
+  }
 });
 
 test('display toggles persist independently, survive stale options, and restore saved values on reconnect',()=>{

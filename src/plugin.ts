@@ -5,7 +5,8 @@ import {stopChromeRegistration} from "./chrome/chrome-registration.js";
 import {startMediaPolling,subscribe} from "./media/media-state.js";
 import {ANIMATION_INTERVAL_MS} from "./rendering/scrolling-text.js";
 import {PlayPause,Previous,Next,Stop,Mute,VolumeUp,VolumeDown,VolumeDial} from "./streamdeck/control-actions.js";
-import {NowPlaying,NowPlayingDial} from "./streamdeck/now-playing-actions.js";
+import {NowPlayingDial} from "./streamdeck/now-playing-actions.js";
+import {PlaybackTime,SeekBackward,SeekForward} from "./streamdeck/seek-actions.js";
 import {startPropertyInspector,refreshInspectorConnection} from "./streamdeck/property-inspector.js";
 import {startStreamDeckKeepalive} from "./streamdeck/streamdeck-keepalive.js";
 
@@ -15,7 +16,8 @@ const integration=typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__
 setLanguage(streamDeck.info.application.language);
 const visualActions=[
   new PlayPause(),new Previous(),new Next(),new Stop(),new Mute(),
-  new VolumeUp(),new VolumeDown(),new VolumeDial(),new NowPlaying(),new NowPlayingDial()
+  new VolumeUp(),new VolumeDown(),new VolumeDial(),new NowPlayingDial(),
+  new PlaybackTime(),new SeekBackward(),new SeekForward()
 ];
 for(const instance of visualActions) streamDeck.actions.registerAction(instance);
 startPropertyInspector(integration);

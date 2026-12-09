@@ -30,14 +30,14 @@ type PendingSeek = {
   track: string; sample: string; target: number; destination: number; touched: number; sent?: number; running?: Promise<void>;
 };
 
-/** Order touch and rotary seeks together; send only one seek per action at a time. */
-export class DialSeeking {
+/** Serialize seeks within each control or group of controls sharing a target. */
+export class MediaSeeking {
   private readonly pending = new Map<string, PendingSeek>();
   private readonly running = new Map<string, Promise<void>>();
 
   clear(id: string): void {this.pending.delete(id);}
 
-  rotate(id: string, media: MediaItem | null, delta: number,
+  seekBy(id: string, media: MediaItem | null, delta: number,
     send: (position: number) => Promise<void>, now = Date.now()): Promise<void> {
     return this.move(id, media, delta, true, send, now);
   }

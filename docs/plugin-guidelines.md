@@ -11,7 +11,7 @@ Media Controls は **[Elgato Marketplace で公開中](https://marketplace.elgat
 | Author | `Neko7sora`。更新時も manifest と Marketplace の組織名を揃える |
 | Plugin icon | 256 × 256 / 512 × 512 PNG。元の再生マークを SVG 原稿から再生成 |
 | Action list icons | カテゴリ 28 / 56、アクション 20 / 40 px。白 `#FFFFFF`、背景透過の PNG を画素検査 |
-| Key icons | 72 / 144 px の PNG を検査。動的なキー画像は 144 px。Now Playing は状態表示を更新し、基本の Play / Pause も再生中は一時停止アイコンへ更新 |
+| Key icons | 72 / 144 px の PNG を検査。動的なキー画像は 144 px。Play / Pause は再生中に一時停止アイコンへ更新 |
 | Actions grouping（推奨） | 10 アクション。対象選択・表示・ダイヤル動作を設定可能。既存プロファイルを継続利用できるようアクション統合・削除は行っていない |
 | Layouts | すべての要素が 200 × 100 px 内に収まることとキーの重複を検査。Now Playing + のタップシーク領域は `[0,65,200,35]`。時刻と進捗バーを含む下部全幅で、上部は再生／一時停止。長押しは全域でセッション切替。Volume Dial は全域でミュート |
 | Update rate（推奨） | スクロール周期は 100ms。状態通知・設定変更・アニメーションを同じ制限に通し、各キー／ダイヤルの描画完了から次の描画開始まで最低 100ms 確保。変更のない画像／フィードバックは送信しない。操作コマンド自体は待機しない |

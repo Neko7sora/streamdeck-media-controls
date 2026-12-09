@@ -24,7 +24,7 @@
     <section class="card targets" aria-labelledby="targets-heading">
       <h2 id="targets-heading" data-i18n="settings.targets">Control targets</h2>
       <div class="field" id="media-settings">
-        <label for="media" data-i18n="display.and.playback.target">Display and playback target</label>
+        <label for="media" id="media-label" data-i18n="display.and.playback.target">Display and playback target</label>
         <select id="media" aria-describedby="target-note target-warning" disabled><option value="auto" data-i18n="settings.target.automatic">Automatic (prefer playing)</option></select>
       </div>
       <div class="field" id="audio-settings">
@@ -41,12 +41,12 @@
     </section>
     <section class="card" id="dial-settings" aria-labelledby="dial-heading" hidden>
       <h2 id="dial-heading" data-i18n="settings.dial">Dial controls</h2>
-      <div class="field">
+      <div class="field" id="dial-mode-settings">
         <label for="dial-mode" data-i18n="now.playing.dial.rotation">Now Playing + dial rotation</label>
         <select id="dial-mode" aria-describedby="now-playing-help" disabled><option value="seek" data-i18n="seek.backward.forward">Seek backward / forward</option><option value="volume" data-i18n="volume">Volume</option></select>
       </div>
       <div class="field" id="seek-settings">
-        <label for="seek-step" data-i18n="seconds.per.dial.tick">Seconds per dial tick</label>
+        <label for="seek-step" id="seek-step-label" data-i18n="seconds.per.dial.tick">Seconds per dial tick</label>
         <select id="seek-step" aria-describedby="now-playing-help" disabled><option value="1" data-i18n="1.s">1 s</option><option value="5" data-i18n="5.s">5 s</option><option value="10" data-i18n="10.s">10 s</option><option value="30" data-i18n="30.s">30 s</option><option value="60" data-i18n="60.s">60 s</option></select>
       </div>
       <p class="help" id="now-playing-help"></p>
@@ -69,17 +69,17 @@
         <label class="check-row" id="status-setting"><input type="checkbox" id="show-status" checked disabled><span id="status-label"><span data-i18n="playback.status">Playback status</span></span></label>
         <label class="check-row" id="volume-bar-setting" hidden><input type="checkbox" id="show-volume-bar" checked disabled><span data-i18n="volume.bar">Volume bar</span></label>
         <div id="dial-display-settings" hidden>
-          <p class="group-label" data-i18n="settings.display.timeline">Timeline &amp; dial</p>
+          <p class="group-label" data-i18n="settings.display.timeline">Timeline</p>
           <label class="check-row"><input type="checkbox" id="show-position" checked disabled><span data-i18n="playback.position.elapsed.time">Playback position (elapsed time)</span></label>
           <label class="check-row"><input type="checkbox" id="show-duration" checked disabled><span data-i18n="duration">Duration</span></label>
           <label class="check-row"><input type="checkbox" id="show-progress" checked disabled><span data-i18n="progress.bar">Progress bar</span></label>
-          <label class="check-row"><input type="checkbox" id="show-dial-info" checked disabled><span data-i18n="dial.information.seek.step.volume">Dial information (seek step / volume)</span></label>
+          <label class="check-row" id="dial-info-setting" hidden><input type="checkbox" id="show-dial-info" checked disabled><span data-i18n="dial.information.seek.step.volume">Dial information (seek step / volume)</span></label>
         </div>
       </div>
       <p class="help" id="control-display-note" hidden data-i18n="display.hidden.help">Hiding items does not change the selected target or key / dial controls.</p>
       <p class="notice" id="progress-display-note" hidden data-i18n="display.progress.hiddenHelp">When the progress bar is hidden, tapping the bottom of the screen also toggles playback. Dial rotation still follows the selected mode (seek or volume).</p>
     </fieldset>
-    <fieldset class="scrolling-card">
+    <fieldset class="scrolling-card" id="scrolling-settings">
       <legend data-i18n="text.scrolling">Text scrolling</legend>
       <label class="check-row"><input type="checkbox" id="scroll-text" aria-describedby="scroll-help" checked disabled><span data-i18n="enable.text.scrolling">Enable text scrolling</span></label>
       <p class="help" id="scroll-help" data-i18n="scrolling.help">Smoothly scrolls long titles, artist names and target names. When disabled, text stays at the beginning and is clipped to fit. Applies immediately to this key / dial only. Enabled by default.</p>

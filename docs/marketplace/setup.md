@@ -12,7 +12,9 @@ On macOS, start playback in Music or Spotify first. If macOS asks for permission
 
 | Action | How to use it |
 |---|---|
-| Now Playing | See artwork, track title, artist and playback state. Press to play or pause the displayed target. |
+| Play / Pause | Press to play or pause the displayed target. The key can show artwork and track details. |
+| Playback Time | See elapsed time, duration and progress for the selected session. |
+| Seek Forward / Seek Backward | Move by the configured number of seconds per press when the selected session supports seeking. The default is five seconds. |
 | Now Playing + | Rotate to seek (five seconds per tick by default), or select volume mode in settings. Press to play or pause, tap the progress area to seek when supported, or hold the touch strip to cycle through targets. |
 | Volume Dial | Rotate to adjust the selected volume. Press or tap to toggle mute. |
 

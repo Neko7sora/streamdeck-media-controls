@@ -37,10 +37,37 @@
           "ShowTitle": false
         }
       ],
-      "Tooltip": "Toggle playback",
+      "Tooltip": "Toggle playback and see artwork and track details",
       "Controllers": [
         "Keypad"
       ],
+      "PropertyInspectorPath": "ui/settings.html"
+    },
+    {
+      "Name": "Playback Time",
+      "UUID": "dev.n7s.media-controls.playback-time",
+      "Icon": "imgs/actions/playback-time-icon",
+      "States": [{ "Image": "imgs/actions/playback-time", "ShowTitle": false }],
+      "Tooltip": "Show the selected session's elapsed time, duration and progress",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/settings.html"
+    },
+    {
+      "Name": "Seek Backward",
+      "UUID": "dev.n7s.media-controls.seek-backward",
+      "Icon": "imgs/actions/seek-backward-icon",
+      "States": [{ "Image": "imgs/actions/seek-backward", "ShowTitle": false }],
+      "Tooltip": "Move backward by the configured number of seconds",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "ui/settings.html"
+    },
+    {
+      "Name": "Seek Forward",
+      "UUID": "dev.n7s.media-controls.seek-forward",
+      "Icon": "imgs/actions/seek-forward-icon",
+      "States": [{ "Image": "imgs/actions/seek-forward", "ShowTitle": false }],
+      "Tooltip": "Move forward by the configured number of seconds",
+      "Controllers": ["Keypad"],
       "PropertyInspectorPath": "ui/settings.html"
     },
     {
@@ -160,22 +187,6 @@
           "Push": "Toggle mute"
         }
       },
-      "PropertyInspectorPath": "ui/settings.html"
-    },
-    {
-      "Name": "Now Playing (Artwork)",
-      "UUID": "dev.n7s.media-controls.now-playing",
-      "Icon": "imgs/actions/play-pause-icon",
-      "States": [
-        {
-          "Image": "imgs/actions/play-pause",
-          "ShowTitle": false
-        }
-      ],
-      "Tooltip": "Shows artwork and title; press to toggle playback",
-      "Controllers": [
-        "Keypad"
-      ],
       "PropertyInspectorPath": "ui/settings.html"
     },
     {

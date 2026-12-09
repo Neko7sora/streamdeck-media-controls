@@ -7,3 +7,7 @@ export type Settings={mediaTarget?:string;audioTarget?:string;globalKeys?:boolea
 export type Instance=KeyAction<Settings>|DialAction<Settings>;
 
 export const UUID="dev.n7s.media-controls";
+
+export function seekStep({seekStep}:Settings):number {
+  return typeof seekStep==="number"&&Number.isFinite(seekStep)&&seekStep>=1&&seekStep<=60?seekStep:5;
+}

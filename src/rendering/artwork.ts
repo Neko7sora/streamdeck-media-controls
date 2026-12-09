@@ -1,12 +1,18 @@
 import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { safeImage, type MediaItem } from "../media/media-model.js";
+import { t } from "../localization.js";
 
 sharp.cache({memory:8, files:0, items:16});
 sharp.concurrency(1);
 /** A broken favicon must not hide a working application icon. */
 export async function applicationIcon(media: MediaItem | null, size = 32): Promise<string | undefined> {
   return (await artwork(media?.favicon_data_url,size)) ?? (await artwork(media?.app_icon_data_url,size));
+}
+
+export async function sessionArtwork(media:MediaItem|null,size=144):Promise<string|undefined> {
+  return (await artwork(media?.artwork_data_url,size)) ?? (await artwork(media?.fallback_artwork_data_url,size))
+    ?? (media?.artwork_loading?await artworkLoadingImage(t("artwork.loading"),size):undefined);
 }
 const loadingImages = new Map<string, Promise<string>>();
 /** Keys reserve room for metadata; small dial images use the full artwork area. */

@@ -2,7 +2,7 @@
 
 <a name="概要--overview"></a>
 
-Stream Deck から Windows と macOS のメディア再生と音量を操作する無料プラグインです。Now Playing に取得できる曲名・アーティスト・アートワークを表示し、Stream Deck + のダイヤルで音量調整やシークができます。表示は日本語と英語に対応しています。
+Stream Deck から Windows と macOS のメディア再生と音量を操作する無料プラグインです。Play / Pause キーに取得できる曲名・アーティスト・アートワークを表示し、Stream Deck + のダイヤルで音量調整やシークができます。表示は日本語と英語に対応しています。
 
 Control media playback and volume from Stream Deck on Windows and macOS. See available track details on your keys and use Stream Deck + dials for volume or seeking.
 

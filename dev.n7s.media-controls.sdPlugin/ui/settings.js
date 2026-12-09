@@ -12,7 +12,7 @@ const displaySettings=[
   ["show-control-icon","showControlIcon"],["show-target","showTarget"],["show-scope","showScope"],
   ["show-volume","showVolume"],["show-volume-bar","showVolumeBar"]
 ].map(([id,key])=>[document.getElementById(id),key]);
-const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-display-settings"};
+const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-info-setting"};
 const showAll=document.getElementById("show-all");
 function applicableDisplaySettings(){return displaySettings.filter(([,key])=>!document.getElementById(displayRows[key]).hidden);}
 function updateDisplaySummary(){
@@ -21,7 +21,7 @@ function updateDisplaySummary(){
   document.getElementById("display-summary").textContent=t("settings.display.count",{visible,total:applicable.length});
   showAll.disabled=socket?.readyState!==WebSocket.OPEN||visible===applicable.length;
 }
-const actionLabels={"play-pause":"settings.action.playPause",previous:"settings.action.previous",next:"settings.action.next",stop:"settings.action.stop",mute:"settings.action.mute","volume-up":"settings.action.volumeUp","volume-down":"settings.action.volumeDown","volume-dial":"settings.action.volumeDial","now-playing":"settings.action.nowPlaying","now-playing-dial":"settings.action.nowPlayingDial"};
+const actionLabels={"play-pause":"settings.action.playPause","playback-time":"settings.action.playbackTime","seek-forward":"settings.action.seekForward","seek-backward":"settings.action.seekBackward",previous:"settings.action.previous",next:"settings.action.next",stop:"settings.action.stop",mute:"settings.action.mute","volume-up":"settings.action.volumeUp","volume-down":"settings.action.volumeDown","volume-dial":"settings.action.volumeDial","now-playing-dial":"settings.action.nowPlayingDial"};
 const registerChrome=document.getElementById("register-chrome"),chromeStatus=document.getElementById("chrome-registration-status");
 const registrationForm=document.getElementById("chrome-registration-form"),extensionIdInput=document.getElementById("chrome-extension-id");
 const bridgeControls=typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__?setupIcueControls():undefined;
@@ -128,7 +128,8 @@ function populateOptions(select,options,current){
   if(select.value!==current) select.value=current;
 }
 function show(){
-  document.getElementById("action-heading").textContent=t(actionLabels[action?.split(".").at(-1)]??"settings.subtitle");
+  const name=action?.split(".").at(-1);
+  document.getElementById("action-heading").textContent=t(actionLabels[name]??"settings.subtitle");
   populate(media,sessions,settings.mediaTarget??"auto","auto",t("settings.target.automatic"));
   populate(audio,audioTargets,settings.audioTarget??"master","master",t("settings.target.system"));
   global.checked=settings.globalKeys===true;
@@ -138,18 +139,27 @@ function show(){
   const steps=[1,5,10,30,60];
   if(!steps.includes(step)) steps.push(step);
   populateOptions(seekStep,steps.sort((a,b)=>a-b).map(value=>({id:String(value),label:t("time.seconds",{seconds:value})})),String(step));
-  document.getElementById("dial-settings").hidden=action!=="dev.n7s.media-controls.now-playing-dial";
-  const isDial=action==="dev.n7s.media-controls.now-playing-dial";
-  const isNowPlaying=isDial||action==="dev.n7s.media-controls.now-playing";
-  const isVolume=["mute","volume-up","volume-down","volume-dial"].some(name=>action===`dev.n7s.media-controls.${name}`);
-  const isVolumeDial=action==="dev.n7s.media-controls.volume-dial";
-  const globalMode=!isNowPlaying&&settings.globalKeys===true;
+  const isDial=name==="now-playing-dial";
+  const isTimeline=name==="playback-time";
+  const isSeek=name==="seek-forward"||name==="seek-backward";
+  const isVolume=["mute","volume-up","volume-down","volume-dial"].includes(name);
+  const isVolumeDial=name==="volume-dial";
+  const hasGlobalKeys=!isDial&&!isTimeline&&!isSeek;
+  const globalMode=hasGlobalKeys&&settings.globalKeys===true;
+  const showPlaybackDetails=name==="play-pause"&&!globalMode;
+  document.getElementById("dial-settings").hidden=!isDial&&!isSeek;
+  document.getElementById("dial-mode-settings").hidden=!isDial;
+  document.getElementById("dial-heading").textContent=t(isSeek?"settings.seek":"settings.dial");
+  document.getElementById("seek-step-label").textContent=t(isSeek?"seconds.per.key.press":"seconds.per.dial.tick");
   document.getElementById("media-settings").hidden=globalMode||isVolume;
   document.getElementById("audio-settings").hidden=globalMode||(!isVolume&&!isDial);
+  document.getElementById("media-label").textContent=t(isTimeline?"settings.timeline.target":"display.and.playback.target");
   document.getElementById("target-note").textContent=globalMode?
     isVolume?t("target.globalVolume.help"):t("target.globalPlayback.help"):
     isVolume?t("target.volume.help"):
-    isDial?t("target.independent.help"):t("target.playback.help");
+    isDial?t("target.independent.help"):
+    isTimeline?t("settings.timeline.targetHelp"):
+    isSeek?t("settings.seek.targetHelp"):t("target.playback.help");
   const mediaMissing=mediaOptionsLoaded&&media.value!=="auto"&&!sessions.some(item=>item.id===media.value);
   const audioMissing=audioOptionsLoaded&&audio.value!=="master"&&!audioTargets.some(item=>item.id===audio.value);
   media.dataset.state=mediaMissing?"missing":"available";
@@ -160,24 +170,27 @@ function show(){
   const warning=targetMissing?t("settings.target.missing"):"";
   if(targetWarning.textContent!==warning) targetWarning.textContent=warning;
   document.getElementById("now-playing-help").hidden=!isDial;
-  document.getElementById("now-playing-help").textContent=(dialMode.value==="volume"?t("settings.dial.volumeHelp"):t("settings.dial.seekHelp",{seconds:step}))
-    +(settings.showProgress!==false?" "+t("settings.dial.tapHelp"):"");
-  document.getElementById("global-settings").hidden=isNowPlaying;
+  document.getElementById("now-playing-help").textContent=isDial?
+    (dialMode.value==="volume"?t("settings.dial.volumeHelp"):t("settings.dial.seekHelp",{seconds:step}))
+    +(settings.showProgress!==false?" "+t("settings.dial.tapHelp"):""):"";
+  document.getElementById("global-settings").hidden=!hasGlobalKeys;
   document.getElementById("display-settings").hidden=false;
   for(const [id,visible] of [
-    ["control-icon-setting",!isNowPlaying&&!isVolumeDial],["scope-setting",isVolumeDial],
-    ["target-setting",!isNowPlaying],["title-setting",isNowPlaying||!isVolume],
-    ["artist-setting",isNowPlaying],["artwork-setting",isNowPlaying],
-    ["app-icon-setting",isNowPlaying||(!isVolume&&!globalMode)],
-    ["volume-setting",isVolume],["status-setting",isNowPlaying||isVolume],
-    ["volume-bar-setting",isVolumeDial],["control-display-note",!isNowPlaying]
+    ["control-icon-setting",!isDial&&!isVolumeDial&&!isTimeline],["scope-setting",isVolumeDial],
+    ["target-setting",!isDial&&!isTimeline],["title-setting",!isSeek&&!isTimeline&&!isVolume],
+    ["artist-setting",isDial||showPlaybackDetails],["artwork-setting",isDial||showPlaybackDetails],
+    ["app-icon-setting",!isSeek&&!isTimeline&&!isVolume&&!globalMode],
+    ["volume-setting",isVolume],["status-setting",isDial||isVolume],
+    ["volume-bar-setting",isVolumeDial],["control-display-note",!isDial&&!isTimeline]
   ]) document.getElementById(id).hidden=!visible;
   document.getElementById("title-label").textContent=globalMode?t("target.description"):t("track.title");
-  document.getElementById("status-label").textContent=isNowPlaying?t("playback.status"):isVolumeDial?t("mute.status.control.hint"):t("mute.status");
-  document.getElementById("dial-display-settings").hidden=!isDial;
+  document.getElementById("status-label").textContent=isDial?t("playback.status"):isVolumeDial?t("mute.status.control.hint"):t("mute.status");
+  document.getElementById("dial-display-settings").hidden=!isDial&&!isTimeline;
+  document.getElementById("dial-info-setting").hidden=!isDial;
+  document.getElementById("scrolling-settings").hidden=isTimeline;
   for(const [element,key] of displaySettings) element.checked=settings[key]!==false;
   document.getElementById("progress-display-note").hidden=!isDial||settings.showProgress!==false;
-  document.getElementById("seek-settings").hidden=dialMode.value!=="seek";
+  document.getElementById("seek-settings").hidden=!isSeek&&dialMode.value!=="seek";
   details.textContent=sessions.find(s=>s.id===media.value)?.details??t("metadata.selection.help");
   updateDisplaySummary();
   document.getElementById("action-settings").hidden=false;

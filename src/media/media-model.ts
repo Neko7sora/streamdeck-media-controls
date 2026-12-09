@@ -195,6 +195,13 @@ export function progress(media: MediaItem | null, now = Date.now()): { position:
   const duration = typeof t?.end_sec === "number" && t.end_sec > start ? t.end_sec - start : null;
   return {position, duration, percent: position !== null && duration !== null ? Math.min(100, position / duration * 100) : null};
 }
+
+export function formatPlaybackTime(seconds:number|null):string {
+  if(seconds===null) return "--:--";
+  const whole=Math.floor(Math.max(0,seconds));
+  return `${Math.floor(whole/60)}:${String(whole%60).padStart(2,"0")}`;
+}
+
 export function safeImage(data: unknown): string | undefined {
   if (typeof data !== "string" || data.length > 1_500_000) return undefined;
   if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(data)) return undefined;
