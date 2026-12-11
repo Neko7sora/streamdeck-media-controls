@@ -38,7 +38,7 @@ abstract class MediaButton extends ConfiguredAction {
     const [name,line,artist]=await Promise.all([
       this.scrolling.frame(a.id,"target",target,{width:128,height:compact?18:28,fontSize:compact?16:22,scale:2,scroll:s.scrollText},identity),
       this.scrolling.frame(a.id,"detail",detail,{width:128,height:compact?24:22,fontSize:compact?22:18,scale:2,scroll:s.scrollText},track),
-      playback?this.scrolling.frame(a.id,"artist",artistName,{width:128,height:22,fontSize:18,scale:2,scroll:s.scrollText},track):undefined
+      playback?this.scrolling.frame(a.id,"artist",artistName,{width:128,height:22,fontSize:18,scale:2,scroll:s.scrollText},track):(this.scrolling.clearField(a.id,"artist"),undefined)
     ]);
     if(!isCurrent()) return;
     const playing=this.command==="play-pause"&&m?.playback_state==="playing";

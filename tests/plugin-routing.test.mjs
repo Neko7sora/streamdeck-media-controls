@@ -820,5 +820,55 @@ test("Playback actions operate the session last sent to the display and reject r
   while(volume.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
   assert.equal(rendered.length,beforeDisappear,'a hidden action must not render after waiting');
   volume.render=originalRender;volume.actions=originalActions;
+
+  // Losing a media session clears any scrolling artist animation, empty session IDs
+  // become "unavailable", alive includes icueIntegration, and pending options block pushes.
+  for(const id of [...basic.scrolling.instances.keys()]) basic.scrolling.clear(id);
+  const artistMedia={...a,artist:'Very long scrolling artist name that exceeds button width'};
+  driver.sessions=[artistMedia];driver.current=artistMedia;
+  const playKey={...key,id:'play-artist-leak'};
+  await basic.render(playKey,{showTitle:false});
+  assert.equal(basic.scrolling.active,true);
+  driver.sessions=[];driver.current=null;
+  await basic.render(playKey,{showTitle:false});
+  assert.equal(basic.scrolling.active,false,'losing the session stops artist scrolling');
+  assert.equal(basic.displayedSessions.get(playKey.id),'unavailable');
+  driver.sessions=[{...a,session_id:''}];driver.current=driver.sessions[0];
+  await basic.render(playKey,{showTitle:false});
+  assert.equal(basic.displayedSessions.get(playKey.id),'unavailable','empty session_id must not be stored as selected');
+  basic.onWillDisappear({action:playKey});
+
+  driver.inspectorAction=currentInspector;
+  driver.inspectorReplies.length=0;
+  driver.onSendToPlugin({action:currentInspector,payload:{request:'options',settingsRevision:9}});await nextTurn();
+  driver.onSendToPlugin({action:currentInspector,payload:{request:'alive'}});await nextTurn();
+  assert.equal(driver.inspectorReplies.at(-1).icueIntegration.state,'running');
+  assert.equal(driver.inspectorReplies.at(-1).optionsRequired,undefined,'the inspector is already subscribed');
+
+  let releasePendingOptions,failPendingOptions;
+  const pendingInspector={id:currentInspector.id,getSettings:()=>new Promise((resolve,reject)=>{
+    releasePendingOptions=resolve;failPendingOptions=reject;
+  })};
+  driver.inspectorAction=pendingInspector;
+  driver.inspectorReplies.length=0;
+  driver.onSendToPlugin({action:pendingInspector,payload:{request:'options',settingsRevision:10}});
+  driver.sessions=[b];
+  driver.onStateChanged();await nextTurn();
+  assert.equal(driver.inspectorReplies.length,0,'optionsChanged must wait while options getSettings is in flight');
+  releasePendingOptions({mediaTarget:'A'});await nextTurn();
+  assert.equal(driver.inspectorReplies.length,1);
+  assert.equal(driver.inspectorReplies[0].settingsRevision,10);
+  assert.deepEqual(driver.inspectorReplies[0].sessions.map(item=>item.id),['B']);
+
+  driver.inspectorReplies.length=0;
+  driver.onSendToPlugin({action:pendingInspector,payload:{request:'options',settingsRevision:11}});
+  driver.sessions=[a,b];
+  driver.onStateChanged();await nextTurn();
+  assert.equal(driver.inspectorReplies.length,0);
+  failPendingOptions(new Error('settings read failed'));await nextTurn();
+  assert.equal(driver.inspectorReplies.length,1);
+  assert.equal(driver.inspectorReplies[0].response,'optionsChanged');
+  assert.deepEqual(driver.inspectorReplies[0].sessions.map(item=>item.id),['A','B']);
+
   delete globalThis.__mediaTest;
 });

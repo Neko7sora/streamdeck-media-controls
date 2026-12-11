@@ -11,20 +11,23 @@ import type * as IcueIntegration from "./icue-integration.js";
 import {receiveChromeDeepLink,takeChromeDeepLink} from "../chrome/chrome-deep-link.js";
 
 const inspectorUpdates=new InspectorUpdates();
-let inspectorId:string|undefined,inspectorRevision=0,inspectorSending=false,inspectorDirty=false;
+let inspectorId:string|undefined,inspectorRevision=0,inspectorSending=false,inspectorDirty=false,optionsPending=false,optionsGeneration=0;
+function icueIntegrationStatusPayload(integration?:typeof IcueIntegration) {
+  return (typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)&&integration?{icueIntegration:integration.icueIntegrationStatus()}:{};
+}
 function inspectorPayload(integration?:typeof IcueIntegration) {
   return {
     chromeConnection:chromeConnectionStatus(),
     chromeIntegration:chromeIntegrationStatus(),
-    ...((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)&&integration?{icueIntegration:integration.icueIntegrationStatus()}:{}),
+    ...icueIntegrationStatusPayload(integration),
     sessions:availableSessions().map(s=>({id:s.session_id??"",label:`${s.source}: ${displayTitle(s)} (${s.app_id||s.tab_id||""})`,details:JSON.stringify({...s,artwork_data_url:s.artwork_data_url?"[image available]":null,fallback_artwork_data_url:s.fallback_artwork_data_url?"[Windows fallback available]":null,app_icon_data_url:s.app_icon_data_url?"[app icon available]":null,favicon_data_url:s.favicon_data_url?"[favicon available]":null},null,2)})),
     audio:audioTargets().map(v=>({id:v.id,label:`${v.name||t("metadata.unknownApp")}${v.pid!==undefined?` (PID ${v.pid})`:""}`,volume:v.volume,muted:v.muted}))
   };
 }
 function notifyInspector(integration?:typeof IcueIntegration):void {
-  if(!inspectorId||streamDeck.ui.action?.id!==inspectorId) {inspectorId=undefined;inspectorUpdates.reset();return;}
-  inspectorDirty=true;if(inspectorSending) return;inspectorSending=true;
-  void (async()=>{try {while(inspectorDirty) {
+  if(!inspectorId||streamDeck.ui.action?.id!==inspectorId) {inspectorId=undefined;inspectorDirty=false;inspectorUpdates.reset();return;}
+  inspectorDirty=true;if(optionsPending||inspectorSending) return;inspectorSending=true;
+  void (async()=>{try {while(inspectorDirty&&!optionsPending) {
     inspectorDirty=false;const id=inspectorId;
     if(!id||streamDeck.ui.action?.id!==id) break;
     const changes=inspectorUpdates.changes(inspectorPayload(integration));
@@ -85,7 +88,7 @@ export function startPropertyInspector(integration?:typeof IcueIntegration):void
       // An open inspector can outlive this plugin process and retain push mode.
       // Restore its full handshake before relying on collection change notices.
       void streamDeck.ui.sendToPropertyInspector({response:"alive",protocol:2,chromeConnection:chromeConnectionStatus(),chromeIntegration:chromeIntegrationStatus(),
-        ...(inspectorId!==ev.action.id?{optionsRequired:true}:{})}).catch(e=>streamDeck.logger.warn(String(e)));return;
+        ...icueIntegrationStatusPayload(integration),...(inspectorId!==ev.action.id?{optionsRequired:true}:{})}).catch(e=>streamDeck.logger.warn(String(e)));return;
     }
     if(request.request==="registerChromeHost") {
       const requestId=request.requestId;
@@ -99,13 +102,29 @@ export function startPropertyInspector(integration?:typeof IcueIntegration):void
       }).catch(e=>streamDeck.logger.warn(String(e)));
       return;
     }
-    if(request.request!=="options") return;
+    if(request.request!=="options"||streamDeck.ui.action?.id!==ev.action.id) return;
     const settingsRevision=request.settingsRevision;
     if(typeof settingsRevision!=="number"||!Number.isSafeInteger(settingsRevision)||settingsRevision<0) return;
-    void (async()=>{const settings=await ev.action.getSettings();
-      if(streamDeck.ui.action?.id!==ev.action.id) return;
-      const payload=inspectorPayload(integration);inspectorId=ev.action.id;inspectorRevision=settingsRevision;inspectorUpdates.reset();inspectorUpdates.changes(payload);
-      await streamDeck.ui.sendToPropertyInspector({protocol:2,settings,settingsRevision,...payload,chromeSetupExtensionId:takeChromeDeepLink()});
+    const generation=++optionsGeneration;optionsPending=true;
+    void (async()=>{
+      try {
+        const settings=await ev.action.getSettings();
+        if(generation!==optionsGeneration||streamDeck.ui.action?.id!==ev.action.id) return;
+        // This snapshot covers changes received while reading settings.
+        inspectorDirty=false;
+        const payload=inspectorPayload(integration);inspectorId=ev.action.id;inspectorRevision=settingsRevision;inspectorUpdates.reset();inspectorUpdates.changes(payload);
+        try {
+          await streamDeck.ui.sendToPropertyInspector({protocol:2,settings,settingsRevision,...payload,chromeSetupExtensionId:takeChromeDeepLink()});
+        } catch(error) {
+          if(generation===optionsGeneration) {inspectorId=undefined;inspectorUpdates.reset();}
+          throw error;
+        }
+      } finally {
+        if(generation===optionsGeneration) {
+          optionsPending=false;
+          if(inspectorDirty) notifyInspector(integration);
+        }
+      }
     })().catch(e=>streamDeck.logger.warn(String(e)));
   });
 }

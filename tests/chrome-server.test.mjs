@@ -115,4 +115,16 @@ test('profile namespaces isolate polling, acknowledgements and reconnected comma
   await post('/chrome',{...update(a,6),media:null},newHost);
   await post('/chrome',update(a,5),oldHost);
   assert.equal(bridge.chromeConnectionStatus().sessions,initial,'delayed data cannot revive cleared media');
+  const badClient=await fetch(base+'/chrome/events',{headers:{authorization:`Bearer ${token}`,'x-sdmc-client':'-'.repeat(36)}});
+  assert.equal(badClient.status,400);
+  await post('/chrome',{...update(a,10),document_id:'doc-seq-old'},oldHost);
+  await post('/chrome',{...update(a,13),document_id:'doc-seq-new'},newHost);
+  assert.equal(bridge.chromeConnectionStatus().sessions,initial+1);
+  await post('/chrome',{...update(a,11),document_id:'doc-seq-old'},oldHost);
+  const navigatedDelta=await (await post('/chrome',{...update(a,14),document_id:'doc-seq-new',base:13,media:{title:'New page'}},newHost)).json();
+  assert.equal(navigatedDelta.ok,true,'a delayed update must leave the current document delta base intact');
+  await post('/chrome',{...update(a,12),document_id:'doc-seq-old',media:null},oldHost);
+  assert.equal(bridge.chromeConnectionStatus().sessions,initial+1,'a delayed clear must leave the current document visible');
+  await post('/chrome',{...update(a,15),document_id:'doc-seq-new',media:null},newHost);
+  assert.equal(bridge.chromeConnectionStatus().sessions,initial);
 });

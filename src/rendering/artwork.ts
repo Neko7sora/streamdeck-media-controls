@@ -23,7 +23,11 @@ export function artworkLoadingImage(label: string, size = 144): Promise<string> 
     const escaped = label.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]!));
     const dial = size <= 72;
     const cy = dial ? 52 : 25, radius = dial ? 28 : 13;
-    image = sharp(Buffer.from(`<svg width="${size}" height="${size}" viewBox="0 0 144 144"><rect width="144" height="144" fill="#101018"/><circle cx="72" cy="${cy}" r="${radius}" fill="none" stroke="#384355" stroke-width="4"/><path d="M72 ${cy-radius} A${radius} ${radius} 0 0 1 ${72+radius} ${cy}" fill="none" stroke="#75cfff" stroke-width="4" stroke-linecap="round"/><text x="72" y="${dial ? 124 : 62}" text-anchor="middle" font-family="sans-serif" font-size="${dial ? 32 : 20}" fill="#e7f5ff">${escaped}</text></svg>`)).png().toBuffer().then(bytes => `data:image/png;base64,${bytes.toString("base64")}`);
+    const pending = sharp(Buffer.from(`<svg width="${size}" height="${size}" viewBox="0 0 144 144"><rect width="144" height="144" fill="#101018"/><circle cx="72" cy="${cy}" r="${radius}" fill="none" stroke="#384355" stroke-width="4"/><path d="M72 ${cy-radius} A${radius} ${radius} 0 0 1 ${72+radius} ${cy}" fill="none" stroke="#75cfff" stroke-width="4" stroke-linecap="round"/><text x="72" y="${dial ? 124 : 62}" text-anchor="middle" font-family="sans-serif" font-size="${dial ? 32 : 20}" fill="#e7f5ff">${escaped}</text></svg>`)).png().toBuffer().then(bytes => `data:image/png;base64,${bytes.toString("base64")}`);
+    image = pending.catch(error => {
+      if (loadingImages.get(key) === image) loadingImages.delete(key);
+      throw error;
+    });
     loadingImages.set(key,image);
   }
   return image;
@@ -33,7 +37,12 @@ const cache = new Map<string, Promise<string | undefined>>();
 export async function artwork(data: unknown, size = 144): Promise<string | undefined> {
   const safe = safeImage(data); if (!safe) return undefined;
   const key = `${size}:${createHash("sha256").update(safe).digest("hex")}`;
-  const cached = cache.get(key); if (cached) return cached;
+  const cached = cache.get(key);
+  if (cached) {
+    cache.delete(key);
+    cache.set(key, cached);
+    return cached;
+  }
   const result = (async () => {
     try {
       const input = Buffer.from(safe.slice(safe.indexOf(",")+1),"base64");

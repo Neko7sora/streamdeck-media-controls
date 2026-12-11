@@ -22,6 +22,15 @@ export class ScrollingText {
     this.instances.delete(id);
   }
 
+  clearField(id:string,field:string):void {
+    const lines=this.instances.get(id);
+    const line=lines?.get(field);
+    if(!line) return;
+    this.moving.delete(line);
+    lines!.delete(field);
+    if(!lines!.size) this.instances.delete(id);
+  }
+
   async frame(id:string,field:string,value:string,style:TextStyle,identity="",now?:number):Promise<TextFrame> {
     const text=value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu,"").replace(/\s+/gu," ").trim();
     const key=JSON.stringify([text,{...style,scroll:style.scroll!==false},identity]);
@@ -40,7 +49,17 @@ export class ScrollingText {
       })();
       line={key,strip};lines.set(field,line);
     }
-    const strip=await line.strip;
+    let strip:Strip;
+    try {
+      strip=await line.strip;
+    } catch(error) {
+      if(this.instances.get(id)===lines&&lines.get(field)===line) {
+        this.moving.delete(line);
+        lines.delete(field);
+        if(!lines.size) this.instances.delete(id);
+      }
+      throw error;
+    }
     const tick=now??performance.now();
     line.started??=tick;
     const distance=Math.max(0,strip.width-style.width);

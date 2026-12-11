@@ -208,11 +208,14 @@ window.connectElgatoStreamDeckSocket=(port,uuid,registerEvent,_info,actionInfo)=
   socket=new WebSocket(`ws://127.0.0.1:${port}`);
   socket.onopen=()=>{pushOptions=false;lastProbeAt=0;socket.send(JSON.stringify({event:registerEvent,uuid}));setSettingsDisabled(false);updateRegistrationControls();lastOptionsAt=Date.now();document.getElementById("status").textContent="";requestOptions();};
   socket.onmessage=event=>{
-    const msg=JSON.parse(event.data);
+    let msg;
+    try {msg=JSON.parse(event.data);} catch {return;}
+    if(!msg||typeof msg!=="object") return;
     if(msg.event==="didReceiveSettings"){settingsRevision++;settings=msg.payload.settings??{};show();if(pushOptions) send("sendToPlugin",{request:"watch",settingsRevision});}
     if(msg.event==="sendToPropertyInspector"){
-      const setupId=msg.payload.response==="chromeSetup"?msg.payload.extensionId:msg.payload.chromeSetupExtensionId;
-      if(typeof setupId==="string"&&/^[a-p]{32}$/.test(setupId)&&registrationRequestId===null) {
+      const isLiveSetup=msg.payload.response==="chromeSetup";
+      const setupId=isLiveSetup?msg.payload.extensionId:!msg.payload.response?msg.payload.chromeSetupExtensionId:undefined;
+      if(typeof setupId==="string"&&/^[a-p]{32}$/.test(setupId)&&registrationRequestId===null&&(isLiveSetup||!extensionIdEdited)) {
         extensionIdInput.value=setupId;extensionIdEdited=true;clearRegistrationValidation();
         document.getElementById("chrome-setup").open=true;extensionIdInput.focus();
       }

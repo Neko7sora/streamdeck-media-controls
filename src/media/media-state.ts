@@ -8,11 +8,29 @@ let autoSession:string|undefined;
 const chrome=new Map<string,{item:MediaItem;lastSeen:number;sequence:number}>();
 const listeners=new Set<()=>void>();
 const changeListeners=new Set<()=>void>();
+let notifyingChanges=false,changesPending=false;
 export const CHROME_TTL=15000;
+function notify(set:Set<()=>void>):void {
+  for(const fn of set) {
+    try {fn();} catch { /* Isolate subscriber failures from polling and other listeners. */ }
+  }
+}
+function notifyChanges():void {
+  if(notifyingChanges) {changesPending=true;return;}
+  notifyingChanges=true;
+  try {
+    do {
+      changesPending=false;
+      notify(changeListeners);
+    } while(changesPending);
+  } finally {
+    notifyingChanges=false;
+  }
+}
 export function chromeSessions(now=Date.now()):MediaItem[] {
   const count=chrome.size;
   for(const [id,v] of chrome) if(now-v.lastSeen>=CHROME_TTL) chrome.delete(id);
-  if(chrome.size!==count) for(const fn of changeListeners) fn();
+  if(chrome.size!==count) notifyChanges();
   return [...chrome.values()].map(v=>v.item);
 }
 export function currentMedia(selected="auto"):MediaItem|null {
@@ -27,13 +45,13 @@ export function audioTarget(id="master"):AudioTarget|null {
 export function audioTargets():AudioTarget[] {return [...(windows.audio?.master ? [windows.audio.master] : []),...(windows.audio?.sessions ?? [])];}
 export function subscribe(fn:()=>void):()=>void {listeners.add(fn);return ()=>{listeners.delete(fn);};}
 export function subscribeChanges(fn:()=>void):()=>void {changeListeners.add(fn);return ()=>{changeListeners.delete(fn);};}
-export function publish(changed=true):void {for(const fn of listeners) fn();if(changed) for(const fn of changeListeners) fn();}
+export function publish(changed=true):void {notify(listeners);if(changed) notifyChanges();}
 export function clearChromeSessions():void {if(chrome.size) {chrome.clear();publish();}}
 export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0,documentId="",clientId=""):boolean {
   if(!Number.isSafeInteger(tabId)||tabId<0||!Number.isSafeInteger(frameId)||frameId<0) return false;
   const id=`chrome:${chromeFrameKey(tabId,frameId,clientId)}`;
   const previous=chrome.get(id);
-  if(previous && sequence<previous.sequence) return true;
+  if(previous && (sequence<previous.sequence || (sequence===previous.sequence && documentId!==previous.item.document_id))) return true;
   const item=data===null ? null : validateMedia(data,"chrome");
   if(data!==null && !item) return false;
   if(!item || (!item.title?.trim() && !item.browser_media?.element_type && !item.artist)) {
@@ -48,5 +66,6 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
 export function startMediaPolling(onError:(s:string)=>void):()=>void {
   const stop=startNative(s=>{windows=s;publish();},onError);
   const interval=setInterval(()=>{chromeSessions();publish(false);},250);
+  interval.unref();
   return ()=>{clearInterval(interval);stop();};
 }

@@ -742,3 +742,20 @@ test('Chrome saved ID refresh never overwrites an edited or deep-linked ID and r
   pi.receive('sendToPropertyInspector',{chromeIntegration:{enabled:true,ready:true,state:'running',extensionId:next}});
   assert.equal(field.value,id);
 });
+
+test('chromeSetupExtensionId is ignored on non-options messages and after manual edits without stealing focus',()=>{
+  const id='a'.repeat(32),typed='b'.repeat(32);
+  const pi=inspector({},{language:'en'});
+  const field=pi.elements.get('chrome-extension-id');
+  pi.receive('sendToPropertyInspector',{response:'optionsChanged',chromeSetupExtensionId:id});
+  assert.equal(field.value,'');
+  assert.notEqual(field.focused,true);
+  assert.notEqual(pi.elements.get('chrome-setup').open,true);
+  field.value=typed;field.listeners.input();
+  pi.receive('sendToPropertyInspector',{chromeSetupExtensionId:id});
+  assert.equal(field.value,typed,'options recovery must not overwrite an edited ID');
+  assert.notEqual(field.focused,true);
+  pi.receive('sendToPropertyInspector',{response:'chromeSetup',extensionId:id});
+  assert.equal(field.value,id,'explicit deep link still fills and focuses');
+  assert.equal(field.focused,true);
+});

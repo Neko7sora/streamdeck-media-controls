@@ -4,7 +4,7 @@ import {randomBytes,timingSafeEqual} from "node:crypto";
 import {chromeTlsPolicy,loadChromeCredentials} from "./chrome-credentials.js";
 import {ingestChrome,chromeSessions,clearChromeSessions} from "../media/media-state.js";
 import {ChromeWire} from "./chrome-wire.js";
-import {chromeClientId,chromeFrameKey} from "./chrome-identity.js";
+import {chromeClientId,chromeFrameKey,isChromeClientId} from "./chrome-identity.js";
 import type {ServerResponse} from "node:http";
 
 export const PORT=39761;
@@ -23,14 +23,18 @@ type Command={id:string;tab_id:number;frame_id:number;document_id:string;client_
 const pending=new Map<string,{command:Command;sent:boolean;resolve:()=>void;reject:(e:Error)=>void;timer:NodeJS.Timeout}>();
 const streams=new Map<string,{response:ServerResponse;lastWrite:number}>();
 const owners=new Map<string,string>();
-const sequences=new Map<string,number>();
+const sequences=new Map<string,{sequence:number;documentId:string}>();
 const wire=new ChromeWire();
 let epoch="";
 function push(client:string,value:unknown):boolean {
   const stream=streams.get(client);if(!stream) return false;
-  if(stream.response.destroyed) {streams.delete(client);return false;}
+  if(stream.response.destroyed||stream.response.writableEnded) {streams.delete(client);return false;}
   // write(false) still accepts the event. Never redeliver an accepted toggle.
-  if(!stream.response.write(JSON.stringify(value)+"\n")) {stream.response.destroy();streams.delete(client);}
+  try {
+    if(!stream.response.write(JSON.stringify(value)+"\n")) {stream.response.destroy();streams.delete(client);}
+  } catch {
+    stream.response.destroy();streams.delete(client);return false;
+  }
   stream.lastWrite=Date.now();return true;
 }
 function dispatch():void {
@@ -64,12 +68,13 @@ export function startChromeServer(log:(s:string)=>void,options:{token?:string;po
     if(!authorized(req,token)) {reply(401,{error:"unauthorized"});return;}
     if(eventRequest) {
       const client=req.headers["x-sdmc-client"];
-      if(typeof client!=="string"||!/^[a-f0-9-]{36}$/.test(client)||(!streams.has(client)&&streams.size>=8)) {reply(400,{error:"invalid_client"});return;}
+      if(!isChromeClientId(client)||(!streams.has(client)&&streams.size>=8)) {reply(400,{error:"invalid_client"});return;}
       streams.get(client)?.response.destroy();
       res.setHeader("Content-Type","application/x-ndjson");res.setHeader("X-Accel-Buffering","no");res.writeHead(200);res.flushHeaders();res.setTimeout(0);
       const stream={response:res,lastWrite:0};streams.set(client,stream);
       push(client,{event:"ready",epoch});dispatch();
-      res.on("close",()=>{if(streams.get(client)===stream) streams.delete(client);});return;
+      const cleanup=()=>{if(streams.get(client)===stream) streams.delete(client);};
+      res.on("close",cleanup);res.on("error",cleanup);return;
     }
     if(req.headers["content-type"]?.split(";")[0]?.trim()!=="application/json") {reply(415,{error:"content_type"});return;}
     let size=0,oversized=false;const parts:Buffer[]=[];
@@ -98,16 +103,20 @@ export function startChromeServer(log:(s:string)=>void,options:{token?:string;po
         const tab=v.tab_id,frame=v.frame_id;
         if(!Number.isSafeInteger(tab)||Number(tab)<0||!Number.isSafeInteger(frame)||Number(frame)<0||!Number.isSafeInteger(v.sequence)||Number(v.sequence)<0||typeof v.document_id!=="string"||v.document_id.length>100||!v.document_id) throw new Error("Invalid media update");
         const frameKey=chromeFrameKey(Number(tab),Number(frame),clientId),sequence=Number(v.sequence);
-        // A delayed request from the previous host must not reclaim the stream
-        // owner, rewind a delta base, or revive media that was already cleared.
-        if(sequence<(sequences.get(frameKey)??-1)) {lastChromeContact=Date.now();reply(200,{ok:true,commands:[]});return;}
+        const documentId=v.document_id,prefix=`${frameKey}:`,ownerKey=`${prefix}${documentId}`;
+        const previous=sequences.get(frameKey);
+        // The worker increments sequence across navigation. Check frame order
+        // before decoding a document delta or changing its command owner.
+        if(previous&&(sequence<previous.sequence||(sequence===previous.sequence&&documentId!==previous.documentId))) {
+          lastChromeContact=Date.now();reply(200,{ok:true,commands:[]});return;
+        }
         const decoded=v.protocol===2?wire.decode(v):{media:v.media};
         if("resync" in decoded||"missing" in decoded) {reply(200,{ok:false,...decoded,epoch});return;}
-        if(!ingestChrome(Number(tab),Number(frame),decoded.media,Number(v.sequence),v.document_id,clientId)) throw new Error("Invalid media update");
-        sequences.delete(frameKey);sequences.set(frameKey,sequence);
+        if(!ingestChrome(Number(tab),Number(frame),decoded.media,sequence,documentId,clientId)) throw new Error("Invalid media update");
+        sequences.delete(frameKey);sequences.set(frameKey,{sequence,documentId});
         if(sequences.size>256) sequences.delete(sequences.keys().next().value!);
-        const client=req.headers["x-sdmc-client"],prefix=`${frameKey}:`,ownerKey=`${prefix}${v.document_id}`;
-        if(typeof client==="string"&&/^[a-f0-9-]{36}$/.test(client)) {
+        const client=req.headers["x-sdmc-client"];
+        if(isChromeClientId(client)) {
           for(const key of owners.keys()) if(key.startsWith(prefix)&&key!==ownerKey) owners.delete(key);
           owners.set(ownerKey,client);if(owners.size>256) owners.delete(owners.keys().next().value!);
           const stream=streams.get(client);if(stream) stream.lastWrite=Date.now();

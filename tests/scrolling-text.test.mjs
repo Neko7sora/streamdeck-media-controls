@@ -146,3 +146,36 @@ test('Play / Pause can hide title, artist and application icon independently',as
  assert.ok(blank.data.every((value,index)=>value===[16,16,24,255][index%4]));
 });
 
+test('clearField stops only the cleared field animation and preserves other active fields',async()=>{
+ const scrolling=new ScrollingText();
+ await scrolling.frame('key','title',text,style,'A',0);
+ await scrolling.frame('key','artist',text,style,'A',0);
+ assert.equal(scrolling.active,true);
+ scrolling.clearField('key','artist');
+ assert.equal(scrolling.active,true,'other scrolling fields continue animating');
+ scrolling.clearField('key','title');
+ assert.equal(scrolling.active,false,'clearing the last field stops animation');
+ scrolling.clearField('missing','artist');
+});
+
+test('a failed strip from a prior appearance leaves current scrolling intact',async t=>{
+ const originalToBuffer=sharp.prototype.toBuffer;
+ let failOldStrip;
+ t.mock.method(sharp.prototype,'toBuffer',function(options){
+  if(options?.resolveWithObject&&!failOldStrip) {
+   return new Promise((_,reject)=>{failOldStrip=reject;});
+  }
+  return originalToBuffer.call(this,options);
+ });
+ const scrolling=new ScrollingText();
+ const oldFrame=scrolling.frame('key','artist',text,style,'old',0);
+ const rejected=assert.rejects(oldFrame,/strip failed/);
+ scrolling.clear('key');
+ await scrolling.frame('key','artist',text,style,'new',0);
+ assert.equal(scrolling.active,true);
+ failOldStrip(new Error('strip failed'));
+ await rejected;
+ scrolling.clear('key');
+ assert.equal(scrolling.active,false,'the new appearance can still clear its own animation');
+});
+

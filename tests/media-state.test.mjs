@@ -32,6 +32,10 @@ test("frame isolation, out-of-order rejection, explicit clear and expiry",()=>{
   state.ingestChrome(2,0,{title:"After navigation"},41,"doc2");
   assert.equal(state.currentMedia("chrome:2:0:doc1"),null);
   assert.equal(state.currentMedia("chrome:2:0:doc2").title,"After navigation");
+  state.ingestChrome(2,0,{title:"Late old document"},40,"doc1");
+  state.ingestChrome(2,0,null,41,"doc1");
+  assert.equal(state.currentMedia("chrome:2:0:doc1"),null);
+  assert.equal(state.currentMedia("chrome:2:0:doc2").title,"After navigation");
   state.chromeSessions(Date.now()+state.CHROME_TTL+1);
 });
 test("matching is conservative when artist missing, albums differ or tabs ambiguous",()=>{
@@ -122,4 +126,22 @@ test('Chrome media target IDs survive ingestion and malformed IDs are not accept
  }
  assert.equal(validation.validateMedia(media,'windows').browser_media,undefined);
  state.ingestChrome(21,0,null,2,'document');
+});
+
+test('subscriber failures are isolated and expiry checks avoid re-entrancy',()=>{
+ let delivered=0,reentered=0,expired=false;
+ const stopBad=state.subscribe(()=>{throw new Error('listener failed');});
+ const stopGood=state.subscribe(()=>{delivered++;});
+ const stopBadChange=state.subscribeChanges(()=>{throw new Error('change failed');});
+ const stopReentrant=state.subscribeChanges(()=>{
+   reentered++;
+   if(!expired) {expired=true;state.chromeSessions(Date.now()+state.CHROME_TTL);}
+ });
+ try {
+   state.publish(true);
+   assert.equal(delivered,1);
+   assert.equal(reentered,1);
+ } finally {
+   stopBad();stopGood();stopBadChange();stopReentrant();
+ }
 });
