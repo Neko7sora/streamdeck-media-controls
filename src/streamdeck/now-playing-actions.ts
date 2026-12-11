@@ -16,7 +16,12 @@ const playbackLabel=(state?:string)=>({playing:t("playback.playing"),paused:t("p
 @action({UUID:`${UUID}.now-playing-dial`})
 export class NowPlayingDial extends ConfiguredAction {
   private readonly seeking=new MediaSeeking();
-  override onWillDisappear(ev:WillDisappearEvent<Settings>):void {this.seeking.clear(ev.action.id);super.onWillDisappear(ev);}
+  private readonly displayedTimelines=new Map<string,{track:string;start:number;duration:number}>();
+  override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
+    this.seeking.clear(ev.action.id);
+    this.displayedTimelines.delete(ev.action.id);
+    super.onWillDisappear(ev);
+  }
   override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {this.seeking.clear(ev.action.id);super.onDidReceiveSettings(ev);}
   protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true,isVisible:()=>boolean=isCurrent):Promise<void> {
     if(!a.isDial()) return;
@@ -38,7 +43,12 @@ export class NowPlayingDial extends ConfiguredAction {
     if(!isCurrent()) return;
     const changes=Object.fromEntries(Object.entries(payload).filter(([key,value])=>this.changed(a,value,`feedback:${key}`)));
     if(Object.keys(changes).length) await a.setFeedback(changes);
-    if(isVisible()) {this.displaySession(a,m?.session_id);this.displayRouting(a,s);}
+    if(!isVisible()) return;
+    this.displaySession(a,m?.session_id);
+    this.displayRouting(a,s);
+    if(payload.indicator.enabled&&p.duration!==null) {
+      this.displayedTimelines.set(a.id,{track:identity,start:m?.timeline?.start_sec??0,duration:p.duration});
+    } else this.displayedTimelines.delete(a.id);
   }
   override async onDialRotate(ev:DialRotateEvent<Settings>):Promise<void> {
     if(!ev.payload.ticks) return;
@@ -64,12 +74,12 @@ export class NowPlayingDial extends ConfiguredAction {
         return;
       }
       if(isSeekTouch(x,y)&&settings.showProgress!==false) {
-        if(!m?.controls?.seek) throw new Error("Seek unavailable");
-        const p=progress(m);
-        if(p.duration===null) throw new Error("Seek unavailable");
-        // Match the displayed progress coordinates before clamping to seekable ranges.
-        const track=trackIdentity(m),position=(m.timeline?.start_sec??0)+Math.max(0,Math.min(1,(x-6)/188))*p.duration;
-        await this.seeking.seekTo(ev.action.id,m,position,value=>seek(settings,track,value));
+        const timeline=this.displayedTimelines.get(ev.action.id);
+        if(!m?.controls?.seek||!timeline) throw new Error("Seek unavailable");
+        if(trackIdentity(m)!==timeline.track) throw new Error("Media changed while seeking");
+        // Map the tap using the displayed timeline, then clamp to the provider's current ranges.
+        const position=timeline.start+Math.max(0,Math.min(1,(x-6)/188))*timeline.duration;
+        await this.seeking.seekTo(ev.action.id,m,position,value=>seek(settings,timeline.track,value));
       } else await transport(settings,"play-pause");
     });
   }

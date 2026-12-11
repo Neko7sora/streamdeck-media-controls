@@ -599,6 +599,7 @@ test("Playback actions operate the session last sent to the display and reject r
   // Taps use the displayed timeline, even if only a narrower interval is seekable.
   const windowedMedia={...seekMedia,timeline:{position_sec:120,start_sec:60,end_sec:180,min_seek_sec:90,max_seek_sec:170}};
   driver.sessions=[windowedMedia];driver.current=windowedMedia;
+  await seeking.render(dial,{});
   const tap=async (x,y=90)=>{
     seeking.seeking.clear(dial.id);
     await seeking.onTouchTap({action:dial,payload:{settings:{},tapPos:[x,y],hold:false}});
@@ -608,7 +609,25 @@ test("Playback actions operate the session last sent to the display and reject r
   await tap(194);assert.equal(driver.commands.at(-1).position,170,'the end clamps to the seekable window');
   await tap(100,65);assert.equal(driver.commands.at(-1).position,120,'the top edge of the 35 px timeline area seeks');
   await tap(100,64);assert.equal(driver.commands.at(-1).command,'play-pause','the region above the timeline toggles playback');
-  driver.sessions=[{...windowedMedia,timeline:{...windowedMedia.timeline,end_sec:null}}];
+
+  const shiftedMedia={...windowedMedia,timeline:{position_sec:155,start_sec:80,end_sec:200,min_seek_sec:100,max_seek_sec:190}};
+  driver.sessions=[shiftedMedia];driver.current=shiftedMedia;
+  await tap(100);assert.equal(driver.commands.at(-1).position,120,'a shifted timeline cannot change tap coordinates before redraw');
+  await tap(6);assert.equal(driver.commands.at(-1).position,100,'a stale display still clamps to the current seekable window');
+  await seeking.render(dial,{});
+  await tap(100);assert.equal(driver.commands.at(-1).position,140,'the next displayed timeline supplies the new coordinates');
+
+  const replacementMedia={...shiftedMedia,title:'Next track'};
+  driver.sessions=[replacementMedia];driver.current=replacementMedia;
+  const replacementCommands=driver.commands.length,replacementAlerts=alerts;
+  await tap(100);
+  assert.equal(driver.commands.length,replacementCommands,'a tap cannot seek a replacement track before it is displayed');
+  assert.equal(alerts,replacementAlerts+1);
+  await seeking.render(dial,{});
+  await tap(100);assert.equal(driver.commands.at(-1).position,140);
+
+  driver.current={...replacementMedia,timeline:{...replacementMedia.timeline,end_sec:null}};
+  await seeking.render(dial,{});
   const unavailableTimelineCommands=driver.commands.length,unavailableTimelineAlerts=alerts;
   await tap(100);
   assert.equal(driver.commands.length,unavailableTimelineCommands,'an unavailable progress bar has no tap coordinate mapping');
