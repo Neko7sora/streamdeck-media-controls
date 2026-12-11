@@ -34,9 +34,19 @@ function run(argv) {
   if (Date.now() >= request.expires_at) throw Error('Expired command');
   if (request.command === 'volume' || request.command === 'mute') {
     if(request.target !== 'master') throw Error('Only system volume is supported on macOS');
-    var volume = system.getVolumeSettings();
-    if(request.command === 'mute') system.setVolume(null,{outputMuted:!volume.outputMuted});
-    else system.setVolume(null,{outputVolume:Math.round(Math.max(0,Math.min(100,volume.outputVolume + request.delta*100)))});
+    if(request.command === 'mute') {
+      system.setVolume(null,{outputMuted:!system.getVolumeSettings().outputMuted});
+      return 'ok';
+    }
+    var percent;
+    if(request.value !== undefined) {
+      if(request.delta !== undefined || !Number.isFinite(request.value) || request.value < 0 || request.value > 1) throw Error('Invalid absolute volume');
+      percent = request.value * 100;
+    } else {
+      if(!Number.isFinite(request.delta) || Math.abs(request.delta) > 0.64) throw Error('Invalid volume delta');
+      percent = Math.max(0,Math.min(100,system.getVolumeSettings().outputVolume + request.delta * 100));
+    }
+    system.setVolume(null,{outputVolume:Math.round(percent)});
     return 'ok';
   }
   var id = apps.filter(function(id){return request.session_id.indexOf('macos:'+id+':')===0;})[0];

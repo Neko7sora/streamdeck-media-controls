@@ -29,7 +29,6 @@ process.stdin.on('data',chunk=>{
       const command=JSON.parse(buffer.slice(0,end));
       if(!Number.isSafeInteger(command.id)||!Number.isFinite(command.expires_at)||pending.length>=32) throw Error('Invalid command');
       if(!['play-pause','play','pause','stop','next','previous','seek','volume','mute'].includes(command.command)) throw Error('Unsupported command');
-      if(command.command==='volume' && (!Number.isFinite(command.delta)||Math.abs(command.delta)>0.64)) throw Error('Invalid volume');
       pending.push(command);
     } catch {process.exit(1);}
     buffer=buffer.slice(end+1);

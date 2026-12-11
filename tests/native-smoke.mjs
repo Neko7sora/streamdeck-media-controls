@@ -22,7 +22,17 @@ createInterface({input:child.stdout}).on("line",line=>{
       console.log(`Native snapshot OK: media ${value.sessions.length} session(s), audio ${value.audio?.sessions?.length??"unavailable"} session(s), master volume ${value.audio?.master?.volume??"unavailable"}`);
       child.stdin.write(JSON.stringify({id:1,command:"play-pause",session_id:"nonexistent-test-session",expires_at:Date.now()+5000})+"\n");
     }
-    if(value.reply===1){assert.equal(value.ok,false);replied=true;child.stdin.end();}
+    if(value.reply===1){
+      assert.equal(value.ok,false);
+      if(mac){
+        // Exercise the slider command envelope without touching the system volume.
+        child.stdin.write(JSON.stringify({id:2,command:"volume",target:"master",value:0.5,expires_at:0})+"\n");
+      } else {replied=true;child.stdin.end();}
+    }
+    if(mac&&value.reply===2){
+      assert.equal(value.ok,false);assert.match(value.error,/expired/i);
+      replied=true;child.stdin.end();
+    }
   }catch(e){console.error(e);process.exitCode=1;child.kill();}
 });
 child.on("close",code=>{clearTimeout(timer);if(code!==0||!snapshot||!replied) process.exitCode=1;else console.log("Native command rejection and clean shutdown OK");});

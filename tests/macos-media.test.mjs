@@ -39,3 +39,21 @@ test('macOS rejects per-app volume targets and out-of-range seeking',()=>{
   assert.throws(()=>h.run({command:'seek',session_id:'macos:com.apple.Music:42:track-1',position:121}));
   assert.deepEqual(h.calls,[]);
 });
+
+test('macOS sets absolute system volume and still applies relative dial steps',()=>{
+  const h=harness();
+  const volume=fields=>h.run({command:'volume',target:'master',...fields});
+  for(const value of [0,0.374,1]) volume({value});
+  for(const delta of [-0.02,0.02,-0.64,0.64]) volume({delta});
+  assert.deepEqual(h.calls.map(([options])=>options.outputVolume),[0,37,100,48,52,0,100]);
+});
+
+test('macOS rejects ambiguous, missing and out-of-range volume without changing the output',()=>{
+  const h=harness();
+  for(const fields of [{},{value:0,delta:0},{value:0.3,delta:null},{value:null},{value:'0.5'},
+    {value:-0.01},{value:1.01},{delta:'0.02'},{delta:0.65},{delta:-0.65}]) {
+    assert.throws(()=>h.run({command:'volume',target:'master',...fields}),/volume/i);
+  }
+  assert.throws(()=>h.run({command:'volume',target:'other',value:0.5}),/system volume/);
+  assert.deepEqual(h.calls,[]);
+});
