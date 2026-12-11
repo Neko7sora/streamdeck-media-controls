@@ -15,10 +15,12 @@ const EMPTY_ICON="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf
 const playbackLabel=(state?:string)=>({playing:t("playback.playing"),paused:t("playback.paused"),stopped:t("playback.stopped"),opened:t("playback.opened"),changing:t("playback.loading"),closed:t("playback.closed")}[state??""]??t("playback.unavailable"));
 @action({UUID:`${UUID}.now-playing-dial`})
 export class NowPlayingDial extends ConfiguredAction {
+  private readonly layoutWidths = new Map<string,number>();
   private readonly seeking=new MediaSeeking();
   private readonly displayedTimelines=new Map<string,{track:string;start:number;duration:number}>();
   override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
     this.seeking.clear(ev.action.id);
+    this.layoutWidths.delete(ev.action.id);
     this.displayedTimelines.delete(ev.action.id);
     super.onWillDisappear(ev);
   }
@@ -27,9 +29,15 @@ export class NowPlayingDial extends ConfiguredAction {
     if(!a.isDial()) return;
     const m=currentMedia(s.mediaTarget), p=progress(m), v=audioTarget(s.audioTarget);
     const identity=m?trackIdentity(m):"unavailable";
+    const artwork = s.showArtwork===false ? EMPTY_ICON : (await sessionArtwork(m,72,40)) ?? "imgs/actions/play-pause.png";
+    if (!isCurrent()) return;
+    // The renderer emits PNGs. Read only the IHDR dimensions to choose the feedback layout.
+    const header = artwork.startsWith("data:image/png;base64,") ? Buffer.from(artwork.slice(22,54),"base64") : undefined;
+    const width = s.showArtwork===false ? 0 : header && header.length>=24 ? Math.min(72,header.readUInt32BE(16)) : 40;
+    const artistWidth = width ? 182-width : 188;
     const [title,artist]=await Promise.all([
       this.scrolling.frame(a.id,"title",s.showTitle===false?"":displayTitle(m),{width:188,height:22,fontSize:14,scroll:s.scrollText},identity),
-      this.scrolling.frame(a.id,"artist",s.showArtist===false?"":m?.artist??"",{width:142,height:18,fontSize:12,scroll:s.scrollText},identity)
+      this.scrolling.frame(a.id,"artist",s.showArtist===false?"":m?.artist??"",{width:artistWidth,height:18,fontSize:12,scroll:s.scrollText},identity)
     ]);
     const payload={
       trackTitle:title.image,artist:artist.image,
@@ -38,10 +46,17 @@ export class NowPlayingDial extends ConfiguredAction {
       position:[s.showPosition===false?"":formatPlaybackTime(p.position),s.showDuration===false?"":formatPlaybackTime(p.duration)].filter(Boolean).join(" / "),
       indicator:{value:p.percent??0,enabled:s.showProgress!==false&&p.percent!==null},
       volume:s.showDialInfo===false?"":s.dialMode!=="volume"?t("dial.seekStep",{seconds:seekStep(s)}):v?.volume==null?t("dial.volumeUnavailable"):t(v.muted?"dial.muted":"dial.volume",{volume:Math.round(v.volume*100)}),
-      artwork:s.showArtwork===false?EMPTY_ICON:(await sessionArtwork(m,72))??"imgs/actions/play-pause.png"
+      artwork
     };
     if(!isCurrent()) return;
-    const changes=Object.fromEntries(Object.entries(payload).filter(([key,value])=>this.changed(a,value,`feedback:${key}`)));
+    const layoutChanged = width !== (this.layoutWidths.get(a.id) ?? 40);
+    if (layoutChanged) {
+      await a.setFeedbackLayout(width===40 ? "layouts/now-playing.json" : `bin/layouts/now-playing-${width}.json`);
+      if (!isVisible()) return;
+      this.layoutWidths.set(a.id,width);
+      if (!isCurrent()) return;
+    }
+    const changes=Object.fromEntries(Object.entries(payload).filter(([key,value])=>this.changed(a,value,`feedback:${key}`) || layoutChanged));
     if(Object.keys(changes).length) await a.setFeedback(changes);
     if(!isVisible()) return;
     this.displaySession(a,m?.session_id);

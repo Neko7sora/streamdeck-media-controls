@@ -585,7 +585,7 @@ test("Playback actions operate the session last sent to the display and reject r
   const seeking=driver.instances.find(x=>x.constructor.name==="NowPlayingDial");
   const seekMedia={...a,playback_state:"paused",controls:{toggle:true,seek:true},timeline:{position_sec:50,start_sec:0,end_sec:100,min_seek_sec:0,max_seek_sec:100}};
   driver.sessions=[seekMedia,b];driver.current=seekMedia;
-  const dial={id:"seek-dial",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;}};
+  const dial={async setFeedbackLayout(){},id:"seek-dial",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;}};
   await seeking.render(dial,{});
   driver.current=b; // Auto selection changed since the last display.
   const rotate=(ticks,settings={})=>seeking.onDialRotate({action:dial,payload:{ticks,settings}});
@@ -771,7 +771,7 @@ test("Playback actions operate the session last sent to the display and reject r
     const originalActions=visual.actions;
     const isDial=name==='NowPlayingDial';
     const sent=[];
-    const hidden={id:`hidden-${name}`,isKey:()=>!isDial,isDial:()=>isDial,
+    const hidden={async setFeedbackLayout(){},id:`hidden-${name}`,isKey:()=>!isDial,isDial:()=>isDial,
       async setImage(value){sent.push(value);},async setTitle(){},async setFeedback(value){sent.push(value);},async showAlert(){alerts++;}};
     visual.actions=[hidden];
     let releaseArtwork,startedArtwork;

@@ -22,8 +22,9 @@ export async function controlImage(command:MediaCommand|"seek-forward"|"seek-bac
     icons.set(cacheKey,icon);
     void icon.catch(()=>{if(icons.get(cacheKey)===icon) icons.delete(cacheKey);});
   }
-  const base=playback?.artwork?sharp(bytes(playback.artwork)):sharp({create:{width:144,height:144,channels:4,background:"#101018"}});
+  const base=sharp({create:{width:144,height:144,channels:4,background:"#101018"}});
   const png=await base.composite([
+    ...(playback?.artwork?[{input:bytes(playback.artwork),gravity:"center" as const}]:[]),
     ...(playback?.artwork&&(target||detail||playback.artist)?[{input:artworkShade}]:[]),
     ...(showControlIcon&&icon?[{input:await icon,left:playback?8:36,top:4}]:[]),
     ...(appIcon?[{input:bytes(appIcon),left:108,top:4}]:[]),

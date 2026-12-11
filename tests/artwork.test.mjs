@@ -3,14 +3,61 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import {load} from "./load.mjs";
 const {artwork,applicationIcon}=await load("rendering/artwork");
-test("valid artwork is contained in a square without distorting its aspect ratio",async()=>{
-  const png=await sharp({create:{width:200,height:100,channels:3,background:"red"}}).png().toBuffer();
+test("landscape key artwork keeps both edges and its original aspect ratio",async()=>{
+  const png=await sharp({create:{width:200,height:100,channels:3,background:"red"}}).composite([
+    {input:{create:{width:24,height:100,channels:3,background:"blue"}},left:0,top:0},
+    {input:{create:{width:24,height:100,channels:3,background:"lime"}},left:176,top:0},
+  ]).png().toBuffer();
   const result=await artwork(`data:image/png;base64,${png.toString("base64")}`,144);
   const bytes=Buffer.from(result.split(",")[1],"base64");
-  const meta=await sharp(bytes).metadata();assert.equal(meta.width,144);assert.equal(meta.height,144);
+  const meta=await sharp(bytes).metadata();assert.equal(meta.width,144);assert.equal(meta.height,72);
   const {data,info}=await sharp(bytes).removeAlpha().raw().toBuffer({resolveWithObject:true});
   const at=(x,y)=>[...data.subarray((y*info.width+x)*3,(y*info.width+x)*3+3)];
-  assert.deepEqual(at(72,0),[16,16,24]);assert.deepEqual(at(72,72),[255,0,0]);
+  for (const y of [0,36,71]) {
+    assert.deepEqual(at(0,y),[0,0,255]);
+    assert.deepEqual(at(143,y),[0,255,0]);
+  }
+  assert.deepEqual(at(72,36),[255,0,0]);
+});
+test("landscape and portrait artwork are centered on the playback key",async()=>{
+  const {controlImage}=await load("rendering/control-image");
+  for (const [width,height] of [[144,72],[72,144]]) {
+    const source=await sharp({create:{width,height,channels:3,background:"red"}}).png().toBuffer();
+    const image=await controlImage("play-pause",undefined,undefined,undefined,false,false,false,{
+      artwork:`data:image/png;base64,${source.toString("base64")}`
+    });
+    const pixels=await sharp(Buffer.from(image.split(",")[1],"base64")).removeAlpha().raw().toBuffer();
+    const offset=(i)=>width>height ? (i*144+72)*3 : (72*144+i)*3;
+    for (const i of [35,36,107,108]) {
+      assert.deepEqual([...pixels.subarray(offset(i),offset(i)+3)],i===35||i===108?[16,16,24]:[255,0,0]);
+    }
+  }
+});
+test("Now Playing + displays a 16:9 cover at the full height of its landscape slot",async()=>{
+  const png = await sharp({create:{width:160,height:90,channels:3,background:"red"}}).composite([
+    {input:{create:{width:16,height:90,channels:3,background:"blue"}},left:0,top:0},
+    {input:{create:{width:16,height:90,channels:3,background:"lime"}},left:144,top:0},
+  ]).png().toBuffer();
+  const result = await artwork(`data:image/png;base64,${png.toString("base64")}`,72,40);
+  const {data,info} = await sharp(Buffer.from(result.split(",")[1],"base64")).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  assert.deepEqual([info.width,info.height],[71,40]);
+  for (const y of [0,39]) {
+    const row = data.subarray(y * info.width * 3);
+    assert.deepEqual([...row.subarray(3,6)],[0,0,255]);
+    assert.deepEqual([...row.subarray(210,213)],[0,255,0]);
+  }
+});
+test("key and dial keep the side panels embedded in the original artwork",async()=>{
+  const png=await sharp({create:{width:72,height:40,channels:3,background:"purple"}}).composite([
+    {input:{create:{width:22,height:40,channels:3,background:"white"}},left:25,top:0},
+  ]).png().toBuffer();
+  for (const [width,height] of [[144,undefined],[72,40]]) {
+    const result=await artwork(`data:image/png;base64,${png.toString("base64")}`,width,height);
+    const {info,data}=await sharp(Buffer.from(result.split(",")[1],"base64")).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.deepEqual([info.width,info.height],[width,width*40/72]);
+    assert.deepEqual([...data.subarray(0,3)],[128,0,128]);
+    assert.deepEqual([...data.subarray(-3)],[128,0,128]);
+  }
 });
 test("malformed, disguised SVG, unsupported and oversized images are refused",async()=>{
   assert.equal(await artwork("data:image/png;base64,AAAA"),undefined);
@@ -25,9 +72,9 @@ test('favicon takes priority, with application icon fallback on missing or broke
  const image=async color=>'data:image/png;base64,'+(await sharp({create:{width:32,height:32,channels:4,background:color}}).png().toBuffer()).toString('base64');
  const app=await image('red'),favicon=await image('blue');
  const media={source:'windows',title:'Track',app_icon_data_url:app,favicon_data_url:favicon};
- assert.equal(await applicationIcon(media),await artwork(favicon,32));
+ assert.equal(await applicationIcon(media),await artwork(favicon,32,32));
  for(const missing of [null,'data:image/png;base64,AAAA']) {
-  assert.equal(await applicationIcon({...media,favicon_data_url:missing}),await artwork(app,32));
+  assert.equal(await applicationIcon({...media,favicon_data_url:missing}),await artwork(app,32,32));
  }
  assert.equal(await applicationIcon(null),undefined);
 });

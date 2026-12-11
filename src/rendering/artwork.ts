@@ -7,12 +7,12 @@ sharp.cache({memory:8, files:0, items:16});
 sharp.concurrency(1);
 /** A broken favicon must not hide a working application icon. */
 export async function applicationIcon(media: MediaItem | null, size = 32): Promise<string | undefined> {
-  return (await artwork(media?.favicon_data_url,size)) ?? (await artwork(media?.app_icon_data_url,size));
+  return (await artwork(media?.favicon_data_url,size,size)) ?? (await artwork(media?.app_icon_data_url,size,size));
 }
 
-export async function sessionArtwork(media:MediaItem|null,size=144):Promise<string|undefined> {
-  return (await artwork(media?.artwork_data_url,size)) ?? (await artwork(media?.fallback_artwork_data_url,size))
-    ?? (media?.artwork_loading?await artworkLoadingImage(t("artwork.loading"),size):undefined);
+export async function sessionArtwork(media:MediaItem|null,size=144, height?:number):Promise<string|undefined> {
+  return (await artwork(media?.artwork_data_url,size,height)) ?? (await artwork(media?.fallback_artwork_data_url,size,height))
+    ?? (media?.artwork_loading?await artworkLoadingImage(t("artwork.loading"),height ?? size):undefined);
 }
 const loadingImages = new Map<string, Promise<string>>();
 /** Keys reserve room for metadata; small dial images use the full artwork area. */
@@ -32,11 +32,18 @@ export function artworkLoadingImage(label: string, size = 144): Promise<string> 
   }
   return image;
 }
+async function fittedArtwork(image: ReturnType<typeof sharp>, width: number, height: number): Promise<Buffer> {
+  const fitted = await image.resize(width,height,{fit:"inside"}).png().toBuffer({resolveWithObject:true});
+  if (width===height || fitted.info.height===height) return fitted.data;
+  const extra=height-fitted.info.height;
+  return sharp(fitted.data).extend({left:0,right:0,top:Math.floor(extra/2),bottom:Math.ceil(extra/2),background:"#00000000"}).png().toBuffer();
+}
+
 const cache = new Map<string, Promise<string | undefined>>();
 /** Decode before sending to Stream Deck; disallow SVG, animation and pixel bombs. */
-export async function artwork(data: unknown, size = 144): Promise<string | undefined> {
+export async function artwork(data: unknown, size = 144, height?: number): Promise<string | undefined> {
   const safe = safeImage(data); if (!safe) return undefined;
-  const key = `${size}:${createHash("sha256").update(safe).digest("hex")}`;
+  const key = `${height ?? "auto"}:${size}:${createHash("sha256").update(safe).digest("hex")}`;
   const cached = cache.get(key);
   if (cached) {
     cache.delete(key);
@@ -53,7 +60,12 @@ export async function artwork(data: unknown, size = 144): Promise<string | undef
       const image = sharp(input,{limitInputPixels:16_777_216,failOn:"warning",animated:false});
       const meta = await image.metadata();
       if (!["png","jpeg","webp"].includes(meta.format ?? "") || (meta.pages ?? 1) > 1) return undefined;
-      const bytes = await image.resize(size,size,{fit:"contain",background:"#101018",withoutEnlargement:false}).png().toBuffer();
+      if (height === undefined || height < size) {
+        const bytes = await fittedArtwork(image,size,height ?? size);
+        return `data:image/png;base64,${bytes.toString("base64")}`;
+      }
+      const output = image.resize(size,height,{fit:"contain",background:"#101018"});
+      const bytes = await output.png().toBuffer();
       return `data:image/png;base64,${bytes.toString("base64")}`;
     } catch {return undefined;}
   })();

@@ -28,6 +28,27 @@ if(noIcue) {
   const css=readFileSync(resolve(source,"ui/settings.css"),"utf8");
   writeFileSync(resolve(root,"ui/settings.css"),css.replace(/^#icue-toggle-row\s*\{[^}]*\}\r?\n/m,""));
 }
+// Stream Deck requires file-backed layouts with immutable rectangles.
+const dialTemplate=JSON.parse(readFileSync(resolve(source,"layouts/now-playing.json"),"utf8"));
+const layoutsDir=resolve(root,"bin/layouts");
+mkdirSync(layoutsDir,{recursive:true});
+for (let width=0; width<=72; width++) {
+  if (width===40) continue;
+  const layout=structuredClone(dialTemplate);
+  layout.id=`now-playing-${width}`;
+  const shift=width ? width-40 : -46;
+  for (const item of layout.items) {
+    if (item.key==="artwork") {
+      item.rect[2]=Math.max(1,width);
+      item.enabled=width>0;
+      item.zOrder=1;
+    } else if (["artist","appIcon","status"].includes(item.key)) {
+      item.rect[0]+=shift;
+      if (item.key!=="appIcon") item.rect[2]-=shift;
+    }
+  }
+  writeFileSync(resolve(layoutsDir,layout.id+".json"),JSON.stringify(layout));
+}
 buildNotices(false,{directory:root});
 const require=createRequire(import.meta.url);
 for(const file of ["LICENSE","LICENSE-MIT","LICENSE-APACHE"]) cpSync(resolve(file),resolve(root,file));
