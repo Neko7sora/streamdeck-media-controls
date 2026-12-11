@@ -37,7 +37,8 @@ async function receiveCommand(command,generation,frameState) {
     if(generation!==settingsGeneration||frameState&&!currentFrame(frameState)) return;
     // The content bridge and page independently revalidate document and target ID.
     let result={ok:false};
-    try {result=await chrome.tabs.sendMessage(command.tab_id,{type:"MEDIA_COMMAND",command},{documentId:command.document_id,frameId:command.frame_id});} catch {}
+    const message={type:"MEDIA_COMMAND",command};
+    try {result=await chrome.tabs.sendMessage(command.tab_id,message,{documentId:command.document_id,frameId:command.frame_id});} catch {}
     if(generation===settingsGeneration) await post("/result",{id:command.id,ok:result?.ok===true});
   } catch {logUnavailable();}
 }

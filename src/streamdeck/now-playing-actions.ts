@@ -28,7 +28,7 @@ export class NowPlayingDial extends ConfiguredAction {
     ]);
     const payload={
       trackTitle:title.image,artist:artist.image,
-      status:s.showStatus===false?"":[m?.source==="chrome"&&m.browser_media?.picture_in_picture?"PiP":"",playbackLabel(m?.playback_state)].filter(Boolean).join(" · "),
+      status:[s.showPiP!==false&&m?.browser_media?.picture_in_picture?"PiP":"",s.showStatus===false?"":playbackLabel(m?.playback_state)].filter(Boolean).join(" · "),
       appIcon:s.showAppIcon===false?EMPTY_ICON:(await applicationIcon(m,18))??EMPTY_ICON,
       position:[s.showPosition===false?"":formatPlaybackTime(p.position),s.showDuration===false?"":formatPlaybackTime(p.duration)].filter(Boolean).join(" / "),
       indicator:{value:p.percent??0,enabled:s.showProgress!==false&&p.percent!==null},

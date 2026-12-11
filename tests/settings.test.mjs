@@ -46,7 +46,7 @@ test('action settings are revealed after configuration and setup help opens thro
 });
 
 test('appearance count follows supported fields even while its disclosure is closed',()=>{
-  for(const [action,count] of [['now-playing-dial',9],['play-pause',6],['playback-time',3],['seek-forward',2],['seek-backward',2],['mute',4],['volume-dial',5]]) {
+  for(const [action,count] of [['now-playing-dial',10],['play-pause',7],['playback-time',4],['seek-forward',3],['seek-backward',3],['mute',4],['volume-dial',5]]) {
     const pi=inspector({},{action:`dev.n7s.media-controls.${action}`,language:'en'});
     const appearance=pi.elements.get('appearance-settings');appearance.open=false;
     assert.equal(pi.elements.get('display-summary').textContent,`${count} / ${count} visible`);
@@ -64,23 +64,23 @@ test('show all restores only applicable display settings in one save and preserv
   const saved={...hidden,mediaTarget:'A',audioTarget:'app',scrollText:false,extra:'preserved'};
   const pi=inspector(saved,{action:'dev.n7s.media-controls.play-pause',language:'en'});
   const initial=pi.messages.at(-1).payload;
-  assert.equal(pi.elements.get('display-summary').textContent,'0 / 6 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'0 / 7 visible');
   const before=pi.messages.filter(message=>message.event==='setSettings').length;
   pi.click('show-all');
   const expected={...saved,showControlIcon:true,showTarget:true,showTitle:true,showAppIcon:true,
-    showArtist:true,showArtwork:true};
+    showArtist:true,showArtwork:true,showPiP:true};
   assert.deepEqual(pi.messages.at(-1).payload,expected);
   assert.equal(pi.messages.filter(message=>message.event==='setSettings').length,before+1);
   assert.equal(pi.elements.get('show-all').disabled,true);
   pi.receive('sendToPropertyInspector',{settingsRevision:initial.settingsRevision,settings:saved});
-  assert.equal(pi.elements.get('display-summary').textContent,'6 / 6 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'7 / 7 visible');
   pi.receive('didReceiveSettings',{settings:{...saved,globalKeys:true}});
   assert.equal(pi.elements.get('display-summary').textContent,'0 / 3 visible');
   pi.click('show-all');
   assert.equal(pi.messages.at(-1).payload.showAppIcon,false);
   assert.equal(pi.elements.get('display-summary').textContent,'3 / 3 visible');
   pi.change('global',false);
-  assert.equal(pi.elements.get('display-summary').textContent,'3 / 6 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'3 / 7 visible');
   pi.close();const messages=pi.messages.length;
   assert.equal(pi.elements.get('show-all').disabled,true);
   pi.click('show-all');assert.equal(pi.messages.length,messages);
@@ -230,9 +230,22 @@ test('Playback Time restores only timeline fields and ignores a saved legacy mod
   for(const id of ['dial-info-setting','dial-settings','audio-settings','now-playing-help','progress-display-note','global-settings','scrolling-settings']) {
     assert.equal(pi.elements.get(id).hidden,true,id);
   }
-  assert.equal(pi.elements.get('display-summary').textContent,'2 / 3 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'3 / 4 visible');
   pi.click('show-all');
-  assert.deepEqual(pi.messages.at(-1).payload,{...saved,showPosition:true,showDuration:true,showProgress:true});
+  assert.deepEqual(pi.messages.at(-1).payload,{...saved,showPosition:true,showDuration:true,showProgress:true,showTimeLabels:true});
+});
+
+test('hide all preserves the target and other preferences',()=>{
+  const pi=inspector({mediaTarget:'chrome:1:0:doc',dialMode:'volume',scrollText:false},{language:'en'});
+  pi.click('hide-all');
+  const saved=pi.messages.at(-1).payload;
+  assert.equal(saved.mediaTarget,'chrome:1:0:doc');
+  assert.equal(saved.dialMode,'volume');
+  assert.equal(saved.scrollText,false);
+  assert.equal(saved.showPiP,false);
+  assert.equal(Object.hasOwn(saved,'showSeekAmount'),false);
+  assert.equal(pi.elements.get('display-summary').textContent,'0 / 10 visible');
+  assert.equal(pi.elements.get('hide-all').disabled,true);
 });
 
 test('Seek keys expose a per-press step even when old settings specify dial volume mode',()=>{

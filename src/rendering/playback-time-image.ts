@@ -1,13 +1,13 @@
 import sharp,{type OverlayOptions} from "sharp";
 
-type TimeRow={label:string;value:string};
+type TimeRow={label?:string;value:string};
 
 export async function playbackTimeImage(rows:TimeRow[],percent?:number):Promise<string> {
   const overlays:OverlayOptions[]=rows.flatMap(({label,value},index)=>{
     const top=rows.length===2?8+index*58:35;
     return [
-      {input:Buffer.from(label.split(",")[1]!,"base64"),left:8,top},
-      {input:Buffer.from(value.split(",")[1]!,"base64"),left:8,top:top+16}
+      ...(label?[{input:Buffer.from(label.split(",")[1]!,"base64"),left:8,top}]:[]),
+      {input:Buffer.from(value.split(",")[1]!,"base64"),left:8,top:top+(label?16:8)}
     ];
   });
   if(percent!==undefined) {

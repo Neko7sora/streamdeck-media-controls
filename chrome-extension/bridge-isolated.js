@@ -18,7 +18,7 @@
   window.addEventListener("message",async event=>{
     if(event.source!==window||event.origin!==origin) return;
     if(event.data?.kind===tag+"_result") {
-      const done=pending.get(event.data.id);if(done) {pending.delete(event.data.id);done({ok:event.data.ok===true});}
+      const done=pending.get(event.data.id);if(done) {pending.delete(event.data.id);done(event.data);}
     }
     if(event.data?.kind!==tag) return;
     // A page may forge MAIN-world messages. Treat every field as untrusted.
@@ -38,7 +38,10 @@
     const c=message.command;
     if(!c||typeof c.id!=="string") return;
     const timer=setTimeout(()=>{pending.delete(c.id);reply({ok:false});},2000);
-    pending.set(c.id,result=>{clearTimeout(timer);reply(result);});
+    pending.set(c.id,result=>{
+      clearTimeout(timer);
+      reply({ok:result.ok===true});
+    });
     window.postMessage({kind:tag+"_command",command:c},origin);
     return true;
   });

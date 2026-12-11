@@ -144,6 +144,7 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.equal(basicImage,pausedImage);
   const manifest=JSON.parse(readFileSync(new URL('../dev.n7s.media-controls.sdPlugin/manifest.json',import.meta.url)));
   assert.equal(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.now-playing'),false);
+  assert.equal(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.toggle-pip'),false);
   for(const name of ['play-pause','playback-time','seek-forward','seek-backward']) {
     assert.deepEqual(manifest.Actions.find(item=>item.UUID===`dev.n7s.media-controls.${name}`).Controllers,['Keypad']);
   }
@@ -664,6 +665,16 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.equal(alerts,chromeAlerts+1);
   await rotate(1);
   assert.deepEqual(driver.chromeCommands.at(-1),[1,0,'document','Track','seek',55,'media-2',clientId]);
+
+  const pipMedia={...chromeMedia,browser_media:{target_id:'media-1',picture_in_picture:true}};
+  driver.sessions=[pipMedia];driver.current=pipMedia;
+  const pipFeedback={};
+  const pipDial={...dial,id:'pip-dial',async setFeedback(value){Object.assign(pipFeedback,value);}};
+  const savedSettings={dialPress:'toggle-pip',showStatus:false};
+  await seeking.render(pipDial,savedSettings);
+  assert.equal(pipFeedback.status,'PiP');
+  await seeking.onDialDown({action:pipDial,payload:{settings:savedSettings}});
+  assert.deepEqual(driver.chromeCommands.at(-1),[1,0,'document','Track','play-pause',undefined,'media-1',clientId]);
   delete driver.chromeCommands;
   const long={...a,title:"春夏秋冬東西南北朝昼夕夜一二三四五六七八九十",artist:"あいうえおかきくけこさしすせそ",playback_state:"playing"};
   driver.current=long;driver.sessions=[long];

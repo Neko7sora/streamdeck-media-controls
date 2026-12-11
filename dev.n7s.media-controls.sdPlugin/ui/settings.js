@@ -10,16 +10,18 @@ const displaySettings=[
   ["show-app-icon","showAppIcon"],["show-status","showStatus"],["show-position","showPosition"],
   ["show-duration","showDuration"],["show-progress","showProgress"],["show-dial-info","showDialInfo"],
   ["show-control-icon","showControlIcon"],["show-target","showTarget"],["show-scope","showScope"],
-  ["show-volume","showVolume"],["show-volume-bar","showVolumeBar"]
+  ["show-volume","showVolume"],["show-volume-bar","showVolumeBar"],
+  ["show-pip","showPiP"],["show-seek-amount","showSeekAmount"],["show-time-labels","showTimeLabels"]
 ].map(([id,key])=>[document.getElementById(id),key]);
-const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-info-setting"};
-const showAll=document.getElementById("show-all");
+const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-info-setting",showPiP:"pip-setting",showSeekAmount:"seek-amount-setting",showTimeLabels:"time-labels-setting"};
+const showAll=document.getElementById("show-all"),hideAll=document.getElementById("hide-all");
 function applicableDisplaySettings(){return displaySettings.filter(([,key])=>!document.getElementById(displayRows[key]).hidden);}
 function updateDisplaySummary(){
   if(!action) return;
   const applicable=applicableDisplaySettings(),visible=applicable.filter(([,key])=>settings[key]!==false).length;
   document.getElementById("display-summary").textContent=t("settings.display.count",{visible,total:applicable.length});
   showAll.disabled=socket?.readyState!==WebSocket.OPEN||visible===applicable.length;
+  hideAll.disabled=socket?.readyState!==WebSocket.OPEN||visible===0;
 }
 const actionLabels={"play-pause":"settings.action.playPause","playback-time":"settings.action.playbackTime","seek-forward":"settings.action.seekForward","seek-backward":"settings.action.seekBackward",previous:"settings.action.previous",next:"settings.action.next",stop:"settings.action.stop",mute:"settings.action.mute","volume-up":"settings.action.volumeUp","volume-down":"settings.action.volumeDown","volume-dial":"settings.action.volumeDial","now-playing-dial":"settings.action.nowPlayingDial"};
 const registerChrome=document.getElementById("register-chrome"),chromeStatus=document.getElementById("chrome-registration-status");
@@ -172,6 +174,7 @@ function show(){
   document.getElementById("now-playing-help").hidden=!isDial;
   document.getElementById("now-playing-help").textContent=isDial?
     (dialMode.value==="volume"?t("settings.dial.volumeHelp"):t("settings.dial.seekHelp",{seconds:step}))
+    +" "+t("settings.dial.playbackHelp")
     +(settings.showProgress!==false?" "+t("settings.dial.tapHelp"):""):"";
   document.getElementById("global-settings").hidden=!hasGlobalKeys;
   document.getElementById("display-settings").hidden=false;
@@ -181,6 +184,8 @@ function show(){
     ["artist-setting",isDial||showPlaybackDetails],["artwork-setting",isDial||showPlaybackDetails],
     ["app-icon-setting",!isSeek&&!isTimeline&&!isVolume&&!globalMode],
     ["volume-setting",isVolume],["status-setting",isDial||isVolume],
+    ["pip-setting",!isVolume&&!isTimeline&&!isSeek&&!globalMode],
+    ["seek-amount-setting",isSeek],["time-labels-setting",isTimeline],
     ["volume-bar-setting",isVolumeDial],["control-display-note",!isDial&&!isTimeline]
   ]) document.getElementById(id).hidden=!visible;
   document.getElementById("title-label").textContent=globalMode?t("target.description"):t("track.title");
@@ -309,9 +314,9 @@ function applySettings(changes){
   settingsRevision++;settings={...settings,...changes};send("setSettings",settings);show();
   if(pushOptions) send("sendToPlugin",{request:"watch",settingsRevision});
 }
-showAll.addEventListener("click",()=>{
-  if(showAll.disabled) return;
-  applySettings(Object.fromEntries(applicableDisplaySettings().map(([,key])=>[key,true])));
+for(const [button,visible] of [[showAll,true],[hideAll,false]]) button.addEventListener("click",()=>{
+  if(button.disabled) return;
+  applySettings(Object.fromEntries(applicableDisplaySettings().map(([,key])=>[key,visible])));
 });
 for(const [element,key,value] of [
   [media,"mediaTarget",()=>media.value],

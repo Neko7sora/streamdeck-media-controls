@@ -20,13 +20,13 @@ export class PlaybackTime extends ConfiguredAction {
       ...(s.showDuration===false?[]:[{field:"duration",label:t("duration"),value:formatPlaybackTime(p.duration)}])
     ];
     const percent=s.showProgress!==false&&p.percent!==null?Math.round(p.percent):undefined;
-    if(!this.changed(a,{values,percent},"image")) return;
+    if(!this.changed(a,{values,percent,showTimeLabels:s.showTimeLabels!==false},"image")) return;
     const rows=await Promise.all(values.map(async ({field,label,value})=>{
       const [caption,time]=await Promise.all([
-        this.scrolling.frame(a.id,`${field}-label`,label,{width:128,height:16,fontSize:14,scroll:false,align:"center"}),
+        s.showTimeLabels===false?undefined:this.scrolling.frame(a.id,`${field}-label`,label,{width:128,height:16,fontSize:14,scroll:false,align:"center"}),
         this.scrolling.frame(a.id,field,value,{width:128,height:40,fontSize:32,scroll:false,align:"center",bold:true})
       ]);
-      return {label:caption.image,value:time.image};
+      return {label:caption?.image,value:time.image};
     }));
     const image=await playbackTimeImage(rows,percent);
     if(isCurrent()) await a.setImage(image);
@@ -62,12 +62,12 @@ abstract class SeekKey extends ConfiguredAction {
     const sign=this.command==="seek-forward"?"+":"−";
     const [target,amount]=await Promise.all([
       this.scrolling.frame(a.id,"target",s.showTarget===false?"":mediaTargetName(media),{width:128,height:28,fontSize:20,scale:2,scroll:s.scrollText,align:"center"},media?.session_id),
-      this.scrolling.frame(a.id,"step",sign+t("time.seconds",{seconds:seekStep(s)}),{width:128,height:24,fontSize:22,scroll:false,align:"center",bold:true})
+      s.showSeekAmount===false?undefined:this.scrolling.frame(a.id,"step",sign+t("time.seconds",{seconds:seekStep(s)}),{width:128,height:24,fontSize:22,scroll:false,align:"center",bold:true})
     ]);
     if(!isCurrent()) return;
     const showIcon=s.showControlIcon!==false;
-    if(this.changed(a,{target:target.image,amount:amount.image,showIcon},"image")) {
-      const image=await controlImage(this.command,target.image,amount.image,undefined,showIcon);
+    if(this.changed(a,{target:target.image,amount:amount?.image,showIcon},"image")) {
+      const image=await controlImage(this.command,target.image,amount?.image,undefined,showIcon);
       if(!isCurrent()) return;
       await a.setImage(image);
     }

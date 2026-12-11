@@ -56,7 +56,10 @@
     <fieldset class="display-card" id="display-settings" hidden>
       <legend data-i18n="visible.items">Visible items</legend>
       <p class="section-help" data-i18n="display.help">Applies immediately to this key / dial only. All items are visible by default.</p>
-      <button class="subtle-button" id="show-all" type="button" disabled data-i18n="settings.display.showAll">Show all items</button>
+      <div class="display-buttons">
+        <button class="subtle-button" id="show-all" type="button" disabled data-i18n="settings.display.showAll">Show all items</button>
+        <button class="subtle-button" id="hide-all" type="button" disabled data-i18n="settings.display.hideAll">Hide all items</button>
+      </div>
       <div class="check-list">
         <label class="check-row" id="control-icon-setting" hidden><input type="checkbox" id="show-control-icon" checked disabled><span data-i18n="control.icon">Control icon</span></label>
         <label class="check-row" id="scope-setting" hidden><input type="checkbox" id="show-scope" checked disabled><span data-i18n="target.type.system.app.volume">Target type (system / app volume)</span></label>
@@ -67,11 +70,14 @@
         <label class="check-row" id="app-icon-setting"><input type="checkbox" id="show-app-icon" checked disabled><span data-i18n="app.website.icon">App / website icon</span></label>
         <label class="check-row" id="volume-setting" hidden><input type="checkbox" id="show-volume" checked disabled><span data-i18n="volume.percent">Volume (%)</span></label>
         <label class="check-row" id="status-setting"><input type="checkbox" id="show-status" checked disabled><span id="status-label"><span data-i18n="playback.status">Playback status</span></span></label>
+        <label class="check-row" id="pip-setting" hidden><input type="checkbox" id="show-pip" checked disabled><span data-i18n="settings.display.pip">Picture-in-Picture indicator</span></label>
+        <label class="check-row" id="seek-amount-setting" hidden><input type="checkbox" id="show-seek-amount" checked disabled><span data-i18n="settings.display.seekAmount">Seek amount</span></label>
         <label class="check-row" id="volume-bar-setting" hidden><input type="checkbox" id="show-volume-bar" checked disabled><span data-i18n="volume.bar">Volume bar</span></label>
         <div id="dial-display-settings" hidden>
           <p class="group-label" data-i18n="settings.display.timeline">Timeline</p>
           <label class="check-row"><input type="checkbox" id="show-position" checked disabled><span data-i18n="playback.position.elapsed.time">Playback position (elapsed time)</span></label>
           <label class="check-row"><input type="checkbox" id="show-duration" checked disabled><span data-i18n="duration">Duration</span></label>
+          <label class="check-row" id="time-labels-setting" hidden><input type="checkbox" id="show-time-labels" checked disabled><span data-i18n="settings.display.timeLabels">Elapsed time and duration labels</span></label>
           <label class="check-row"><input type="checkbox" id="show-progress" checked disabled><span data-i18n="progress.bar">Progress bar</span></label>
           <label class="check-row" id="dial-info-setting" hidden><input type="checkbox" id="show-dial-info" checked disabled><span data-i18n="dial.information.seek.step.volume">Dial information (seek step / volume)</span></label>
         </div>

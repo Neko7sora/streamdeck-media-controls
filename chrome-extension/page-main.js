@@ -54,6 +54,13 @@
     }
     return a;
   };
+  function selectedPlayer() {
+    const players=Array.from(document.querySelectorAll("audio,video"))
+      .filter(player=>player.currentSrc||player.src||player.readyState>0);
+    const active=players.filter(player=>!player.paused&&!player.ended);
+    // Several active elements cannot be matched to a Media Session safely.
+    return active.length===1?active[0]:players.length===1?players[0]:undefined;
+  }
   function openGraphArtwork(player,meta) {
     if(!player || !meta?.title) return [];
     try {
@@ -116,11 +123,7 @@
       lastPositionState.updatedAt=observed;
       lastPositionState.playing=session?.playbackState==="playing";
     }
-    const players = Array.from(document.querySelectorAll("audio,video"))
-      .filter(p => p.currentSrc || p.src || p.readyState > 0);
-    const active = players.filter(p=>!p.paused && !p.ended);
-    // Multiple active elements are ambiguous; don't attach an arbitrary element to Media Session metadata.
-    const playing = active.length===1 ? active[0] : players.length===1 ? players[0] : undefined;
+    const playing = selectedPlayer();
     const target=targetId(playing,meta);
     if(!meta?.title && !playing) return {title:""};
     const mediaArtwork = (meta?.artwork ?? []).slice(0,16).map(a=>({
@@ -158,9 +161,7 @@
     try {
       const media=snapshot();
       if(c.title!==media.title || !media.browser_media?.target_id || c.target_id!==media.browser_media.target_id) throw new Error("Media changed");
-      const players=Array.from(document.querySelectorAll("audio,video")).filter(p=>p.currentSrc||p.src||p.readyState>0);
-      const active=players.filter(p=>!p.paused&&!p.ended);
-      const player=active.length===1?active[0]:players.length===1?players[0]:undefined;
+      const player=currentTarget?.player;
       if(!player) throw new Error("No accessible player");
       if(c.command==="play-pause") {if(player.paused) await player.play();else player.pause();}
       else if(c.command==="stop") {player.pause();if(player.seekable.length) player.currentTime=player.seekable.start(0);}
@@ -193,6 +194,6 @@
   document.addEventListener("play",send,true);
   document.addEventListener("pause",send,true);
   document.addEventListener("loadedmetadata",send,true);
-  for(const event of ["emptied","ended","seeking","seeked","waiting","playing","timeupdate","ratechange","volumechange","durationchange"]) document.addEventListener(event,send,true);
+  for(const event of ["emptied","ended","seeking","seeked","waiting","playing","timeupdate","ratechange","volumechange","durationchange","enterpictureinpicture","leavepictureinpicture"]) document.addEventListener(event,send,true);
   send();
 })();

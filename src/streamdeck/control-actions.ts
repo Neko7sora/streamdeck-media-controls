@@ -42,7 +42,7 @@ abstract class MediaButton extends ConfiguredAction {
     ]);
     if(!isCurrent()) return;
     const playing=this.command==="play-pause"&&m?.playback_state==="playing";
-    const pip=m?.source==="chrome"&&m.browser_media?.picture_in_picture===true;
+    const pip=s.showPiP!==false&&m?.browser_media?.picture_in_picture===true;
     const targetImage=target?name.image:undefined,detailImage=detail?line.image:undefined;
     const details=compact?{artwork,artist:artistName?artist?.image:undefined}:undefined;
     if(this.changed(a,{pip,target:targetImage,detail:detailImage,appIcon,showControlIcon:s.showControlIcon!==false,playing,details},"image")) {

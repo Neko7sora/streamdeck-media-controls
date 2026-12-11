@@ -74,8 +74,15 @@ try {
     assert.equal(await page.locator('#dial-mode').isVisible(),false);
     await page.locator('#seek-step').selectOption('10');
     assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.seekStep),10);
+    await page.evaluate(()=>window.connectInspector('now-playing-dial'));
+    assert.equal(await page.locator('#dial-press').count(),0);
+    await page.locator('#hide-all').click();
+    assert.equal(await page.locator('#show-pip').isChecked(),false);
+    assert.equal(await page.locator('#show-progress').isChecked(),false);
+    await page.locator('#show-all').click();
+    assert.equal(await page.locator('#show-pip').isChecked(),true);
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log(`Settings Chromium (${noIcue?'without iCUE':'full plugin'}): Japanese/English, keyboard disconnect, saved ID, re-registration and widths 280/320/420 passed.`);
+  console.log(`Settings Chromium (${noIcue?'without iCUE':'full plugin'}): Japanese/English, keyboard disconnect, registration, display controls and widths 280/320/420 passed.`);
 } finally {await browser.close();}
