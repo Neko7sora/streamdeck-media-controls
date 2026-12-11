@@ -13,13 +13,13 @@ import {receiveChromeDeepLink,takeChromeDeepLink} from "../chrome/chrome-deep-li
 const inspectorUpdates=new InspectorUpdates();
 let inspectorId:string|undefined,inspectorRevision=0,inspectorSending=false,inspectorDirty=false,optionsPending=false,optionsGeneration=0;
 function icueIntegrationStatusPayload(integration?:typeof IcueIntegration) {
-  return (typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)&&integration?{icueIntegration:integration.icueIntegrationStatus()}:{};
+  return integration?{icueIntegration:integration.icueIntegrationStatus()}:{};
 }
 function inspectorPayload(integration?:typeof IcueIntegration) {
   return {
     chromeConnection:chromeConnectionStatus(),
     chromeIntegration:chromeIntegrationStatus(),
-    ...icueIntegrationStatusPayload(integration),
+    ...((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)?icueIntegrationStatusPayload(integration):{}),
     sessions:availableSessions().map(s=>({id:s.session_id??"",label:`${s.source}: ${displayTitle(s)} (${s.app_id||s.tab_id||""})`,details:JSON.stringify({...s,artwork_data_url:s.artwork_data_url?"[image available]":null,fallback_artwork_data_url:s.fallback_artwork_data_url?"[Windows fallback available]":null,app_icon_data_url:s.app_icon_data_url?"[app icon available]":null,favicon_data_url:s.favicon_data_url?"[favicon available]":null},null,2)})),
     audio:audioTargets().map(v=>({id:v.id,label:`${v.name||t("metadata.unknownApp")}${v.pid!==undefined?` (PID ${v.pid})`:""}`,volume:v.volume,muted:v.muted}))
   };
@@ -88,7 +88,8 @@ export function startPropertyInspector(integration?:typeof IcueIntegration):void
       // An open inspector can outlive this plugin process and retain push mode.
       // Restore its full handshake before relying on collection change notices.
       void streamDeck.ui.sendToPropertyInspector({response:"alive",protocol:2,chromeConnection:chromeConnectionStatus(),chromeIntegration:chromeIntegrationStatus(),
-        ...icueIntegrationStatusPayload(integration),...(inspectorId!==ev.action.id?{optionsRequired:true}:{})}).catch(e=>streamDeck.logger.warn(String(e)));return;
+        ...((typeof __INCLUDE_ICUE__==="undefined"||__INCLUDE_ICUE__)?icueIntegrationStatusPayload(integration):{}),
+        ...(inspectorId!==ev.action.id?{optionsRequired:true}:{})}).catch(e=>streamDeck.logger.warn(String(e)));return;
     }
     if(request.request==="registerChromeHost") {
       const requestId=request.requestId;
