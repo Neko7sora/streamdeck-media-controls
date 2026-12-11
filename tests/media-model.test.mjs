@@ -36,6 +36,24 @@ test('fallback Windows selection retains Chrome metadata enrichment',()=>{
  assert.equal(selected.album,'Album');
 });
 
+test('Chrome metadata requires a unique Windows Chrome session for the track',()=>{
+ const first={source:'windows',session_id:'w1',app_id:'Chrome',title:'Song',artist:'Artist',artwork_data_url:'first-art'};
+ const second={...first,session_id:'w2',artwork_data_url:'second-art'};
+ const spotify={...first,session_id:'spotify',app_id:'Spotify'};
+ const page={source:'chrome',session_id:'c',title:'Song',artist:'Artist',artwork_data_url:'page-art',
+  page_url:'https://example.com/song',favicon_data_url:'page-icon',browser_media:{picture_in_picture:true}};
+ const snapshot={current:first,sessions:[first,second,spotify]};
+ for(const [selection,expected] of [['auto',first],['w1',first],['w2',second]]) {
+  assert.deepEqual(model.chooseCurrent(snapshot,[page],selection),expected);
+ }
+ const remaining={...snapshot,sessions:[first,spotify]};
+ const restored=model.chooseCurrent(remaining,[page],'auto','w1');
+ assert.equal(restored.session_id,'w1');
+ assert.equal(restored.artwork_data_url,'page-art');
+ assert.equal(restored.browser_media.picture_in_picture,true);
+ assert.deepEqual(model.chooseCurrent(remaining,[page],'spotify'),spotify);
+});
+
 test('auto selection stays on the same playing session across alternating updates and OS current changes',()=>{
  let a={source:'windows',session_id:'a',title:'A',playback_state:'playing',timeline:{updated_at:10}};
  let b={...a,session_id:'b',title:'B',timeline:{updated_at:20}};

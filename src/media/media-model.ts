@@ -122,12 +122,12 @@ export function chooseCurrent(windows: MediaSnapshot, chrome: MediaItem[], selec
   const windowsItems = windows.current && !windows.sessions.some(w=>w===windows.current || (!!w.session_id && w.session_id===windows.current?.session_id))
     ? [...windows.sessions,windows.current] : windows.sessions;
   const windowsWithIcon = (item: MediaItem): MediaItem => {
-    const matches=chrome.filter(c=>sameTrack(item,c));
-    const merged=mergedCurrent(item,matches.length===1?matches[0]!:null)!;
-    if (merged!==item) return merged;
     const pages=chrome.filter(c=>sameIconPage(item,c));
     const page=pages.length===1?pages[0]:undefined;
-    if (!page?.favicon_data_url || windowsItems.filter(w=>sameIconPage(w,page)).length!==1) return item;
+    if (!page || windowsItems.filter(w=>sameIconPage(w,page)).length!==1) return item;
+    const merged=mergedCurrent(item,page)!;
+    if (merged!==item) return merged;
+    if (!page.favicon_data_url) return item;
     return {...item,favicon_data_url:page.favicon_data_url,field_sources:{...item.field_sources,favicon_data_url:"chrome"}};
   };
   const chromeWithIcon = (item: MediaItem): MediaItem => {
