@@ -49,6 +49,32 @@ function run(argv) {
     system.setVolume(null,{outputVolume:Math.round(percent)});
     return 'ok';
   }
+  if (request.target === 'global' && request.session_id === undefined &&
+      (request.command === 'previous' || request.command === 'next')) {
+    ObjC.import('CoreGraphics');
+    ObjC.bindFunction('CGPreflightPostEventAccess', ['bool', []]);
+    if (!$.CGPreflightPostEventAccess()) {
+      ObjC.bindFunction('CGRequestPostEventAccess', ['bool', []]);
+      $.CGRequestPostEventAccess();
+      throw Error('Allow Accessibility access for macOS media keys and retry');
+    }
+    // Apple keyboard transport keys use NX_KEYTYPE_FAST / NX_KEYTYPE_REWIND.
+    var key = request.command === 'next' ? 19 : 20;
+    // JXA exposes event.CGEvent as an opaque Ref. Keep the returned CGEvent as an object.
+    ObjC.bindFunction('objc_msgSend', ['id', ['id', 'SEL']]);
+    var events = [0xA00, 0xB00].map(function (flags) {
+      // NSSystemDefined, NX_SUBTYPE_AUX_CONTROL_BUTTONS, key down then up.
+      var event = $.NSEvent.otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2(
+        14, $.NSMakePoint(0, 0), flags, 0, 0, null, 8, (key << 16) | flags, -1);
+      var cgEvent = $.objc_msgSend(event, 'CGEvent');
+      if ($.CGEventGetType(cgEvent) !== 14) throw Error('Invalid media key event');
+      return cgEvent;
+    });
+    if (Date.now() >= request.expires_at) throw Error('Expired command');
+    $.CGEventPost(0, events[0]);
+    $.CGEventPost(0, events[1]);
+    return 'ok';
+  }
   var id = apps.filter(function(id){return request.session_id.indexOf('macos:'+id+':')===0;})[0];
   if(!id) throw Error('Unknown media target');
   var current = session(id);

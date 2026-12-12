@@ -9,7 +9,7 @@ import {rasterWorkerHooks} from './raster-worker-harness.mjs';
 const {playbackPosition}=await load("media/media-model");
 const source=readFileSync(new URL("../chrome-extension/page-main.js",import.meta.url),"utf8");
 function page(players=[],icons=[],modern=true,options={}) {
-  const messages=[],events=new Map(),session={metadata:null,playbackState:"none",setPositionState(){}};
+  const messages=[],events=new Map(),session={metadata:null,playbackState:"none",setPositionState(){},setActionHandler:options.register??(()=>{})};
   const address=new URL(options.url??'https://example.test');
   const window={origin:address.origin,postMessage(v,targetOrigin){assert.equal(targetOrigin,this.origin);messages.push(v);},addEventListener(name,fn){events.set(name,fn);}};
   let tick,now=10000;
@@ -303,4 +303,28 @@ test('older transport retains one-second command polling while modern transport 
  const element=player(),p=page([element],[],false);
  for(let second=1;second<=5;second++) {p.advance(1000);element.currentTime=10+second;p.tick();}
  assert.equal(p.messages.length,6);
+});
+
+test("track commands follow successful Media Session registrations and the displayed player",async()=>{
+  const audio=player(),calls=[];
+  const p=page([audio],[],true,{register(action,handler){if(handler===false) throw TypeError();}});
+  const latest=()=>p.messages.findLast(m=>m.media).media;
+  assert.equal(latest().controls.next,false);
+  p.session.setActionHandler("nexttrack",({action})=>calls.push(action));
+  assert.equal(latest().controls.next,true);
+  assert.equal(latest().controls.previous,false);
+  assert.throws(()=>p.session.setActionHandler("nexttrack",false));
+  assert.equal(await command(p,latest(),"next"),true);
+  p.session.setActionHandler("previoustrack",({action})=>calls.push(action));
+  assert.equal(await command(p,latest(),"previous"),true);
+  const old=latest();
+  p.session.setActionHandler("nexttrack",null);
+  assert.equal(latest().controls.next,false);
+  assert.equal(await command(p,old,"next"),false);
+  audio.currentSrc="https://media.test/new";
+  assert.equal(await command(p,old,"previous"),false);
+  assert.deepEqual(calls,["nexttrack","previoustrack"]);
+  const ambiguous=page([player(),player()]);
+  ambiguous.session.setActionHandler("nexttrack",()=>assert.fail());
+  assert.equal(ambiguous.messages.at(-1).media.controls?.next??false,false);
 });

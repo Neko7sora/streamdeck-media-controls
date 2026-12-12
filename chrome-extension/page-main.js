@@ -46,6 +46,23 @@
       };
     }
   } catch { /* managed browser API; leave it intact */ }
+  // Media Session has no handler getter. Keep callbacks in this document only.
+  const trackHandlers=new Map();
+  try {
+    const session=navigator.mediaSession;
+    const register=session?.setActionHandler;
+    if(typeof register==="function") {
+      session.setActionHandler=function(action,handler) {
+        const result=Reflect.apply(register,this,arguments);
+        if(this===session && (action==="nexttrack" || action==="previoustrack")) {
+          if(typeof handler==="function") trackHandlers.set(action,handler);
+          else trackHandlers.delete(action);
+          send();
+        }
+        return result;
+      };
+    }
+  } catch { /* Read-only API: keep track controls unavailable. */ }
   const ranges = (r) => {
     const a=[];
     if(!r) return a;
@@ -141,7 +158,8 @@
       playback_state:playing ? (playing.paused ? "paused" : "playing") : session?.playbackState,
       playback_rate:playing?.playbackRate ?? lastPositionState?.playbackRate,
       timeline:{updated_at:observed,start_sec:0,position_sec:position,end_sec:duration,min_seek_sec:playing?.seekable.length?playing.seekable.start(0):undefined,max_seek_sec:playing?.seekable.length?playing.seekable.end(playing.seekable.length-1):undefined},
-      controls:{toggle:!!playing,play:!!playing,pause:!!playing,stop:!!playing,seek:!!playing && playing.seekable.length>0,next:false,previous:false},
+      controls:{toggle:!!playing,play:!!playing,pause:!!playing,stop:!!playing,seek:!!playing && playing.seekable.length>0,
+        next:!!playing && trackHandlers.has("nexttrack"),previous:!!playing && trackHandlers.has("previoustrack")},
       browser_media:playing ? {
         target_id:target,
         element_type:playing.tagName.toLowerCase(), muted:playing.muted,
@@ -164,6 +182,12 @@
       const player=currentTarget?.player;
       if(!player) throw new Error("No accessible player");
       if(c.command==="play-pause") {if(player.paused) await player.play();else player.pause();}
+      else if(c.command==="next" || c.command==="previous") {
+        const action=c.command+"track";
+        const handler=trackHandlers.get(action);
+        if(!handler) throw new Error("Unavailable track action");
+        await handler({action});
+      }
       else if(c.command==="stop") {player.pause();if(player.seekable.length) player.currentTime=player.seekable.start(0);}
       else if(c.command==="seek" && Number.isFinite(c.position) && ranges(player.seekable).some(([a,b])=>c.position>=a&&c.position<=b)) player.currentTime=c.position;
       else throw new Error("Unavailable operation");

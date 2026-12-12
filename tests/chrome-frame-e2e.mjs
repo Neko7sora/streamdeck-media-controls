@@ -83,6 +83,20 @@ try {
       assert.equal(await frame.evaluate(()=>Object.hasOwn(navigator.mediaSession,'setPositionState')),true);
       assert.equal(await frame.evaluate(()=>bridgeMessages.every(message=>message.origin===location.origin)),true);
       assert.equal(await frame.evaluate(()=>bridgeTransports.every(origin=>origin===location.origin)),true);
+      await frame.evaluate(()=>{
+        window.trackCalls=[];
+        for(const action of ['nexttrack','previoustrack'])
+          navigator.mediaSession.setActionHandler(action,details=>trackCalls.push(details.action));
+      });
+      await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.previous);
+      await frame.evaluate(()=>{
+        const {title,browser_media}=bridgeMessages.at(-1).media;
+        for(const command of ['next','previous'])
+          window.postMessage({kind:'__streamdeck_media_metadata_v1___command',
+            command:{id:command,title,target_id:browser_media.target_id,command}},location.origin);
+      });
+      await frame.waitForFunction(()=>trackCalls.length===2);
+      assert.deepEqual(await frame.evaluate(()=>trackCalls),['nexttrack','previoustrack']);
       const artwork=await frame.evaluate(()=>bridgeMessages.at(-1).media.artwork_candidates);
       assert.deepEqual(artwork,[{src:'https://media.test/cover.jpg',sizes:'1280x720',type:'',source:'opengraph'}]);
       await frame.evaluate(()=>{

@@ -21,9 +21,10 @@ export function sendMediaKey(command: MediaCommand, count = 1): Promise<void> {
   }
 
   if(process.platform==="darwin") {
+    if(command==="next"||command==="previous") return nativeCommand({command,target:"global"});
     if(command==="mute") return nativeCommand({command:"mute",target:"master"});
     if(command==="volume-up"||command==="volume-down") return nativeCommand({command:"volume",target:"master",delta:(command==="volume-up"?1:-1)*count*0.02});
-    return Promise.reject(new Error("Global playback keys are unavailable on macOS. Turn off global keys and select Music, Spotify or Chrome."));
+    return Promise.reject(new Error("This global playback key is unavailable on macOS. Turn off global keys and select Music, Spotify or Chrome."));
   }
   if(process.platform!=="win32") return Promise.reject(new Error("Unsupported platform"));
   return new Promise<void>((resolve, reject) => {

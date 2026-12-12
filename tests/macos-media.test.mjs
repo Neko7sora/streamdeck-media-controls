@@ -57,3 +57,32 @@ test('macOS rejects ambiguous, missing and out-of-range volume without changing 
   assert.throws(()=>h.run({command:'volume',target:'other',value:0.5}),/system volume/);
   assert.deepEqual(h.calls,[]);
 });
+
+test('macOS global track keys post one down/up pair only for explicit global requests',()=>{
+  const events=[];
+  let allowed=true;
+  const context=vm.createContext({
+    Application:{currentApplication:()=>({})},ObjC:{import(){},bindFunction(){}},
+    $:{
+      CGPreflightPostEventAccess:()=>allowed,CGRequestPostEventAccess:()=>false,
+      NSMakePoint:()=>({}),
+      NSEvent:{otherEventWithTypeLocationModifierFlagsTimestampWindowNumberContextSubtypeData1Data2:
+        (type,point,flags,time,window,ctx,subtype,data)=>({CGEvent:[type,flags,subtype,data]})},
+      objc_msgSend:(event,selector)=>event[selector],CGEventGetType:event=>event[0],
+      CGEventPost:(tap,event)=>events.push([tap,...event])
+    }
+  });
+  vm.runInContext(source,context);
+  const run=fields=>context.run([JSON.stringify({target:'global',command:'next',expires_at:Date.now()+5000,...fields})]);
+  run({});
+  run({command:'previous'});
+  assert.deepEqual(events,[
+    [0,14,0xa00,8,0x130a00],[0,14,0xb00,8,0x130b00],
+    [0,14,0xa00,8,0x140a00],[0,14,0xb00,8,0x140b00]
+  ]);
+  assert.throws(()=>run({session_id:'stale'}),/Unknown media target/);
+  assert.throws(()=>run({expires_at:0}),/Expired/);
+  allowed=false;
+  assert.throws(()=>run({}),/Accessibility/);
+  assert.equal(events.length,4);
+});
