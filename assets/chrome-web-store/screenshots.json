@@ -6,7 +6,7 @@
     "chrome-extension/options.css",
     "chrome-extension/options.js",
     "chrome-extension/localization.js",
-    "tests/chrome-e2e.mjs"
+    "tests/chrome/chrome-e2e.mjs"
   ],
   "images": [
     "setup-en.png",

@@ -6,12 +6,18 @@
 
 `npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
-`npm test` と `npm run test:unit` は同じ全単体テストです。単一ファイルやテスト名で絞る場合は Node を直接使用します。
+`npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Node を直接使用します。
 
 ```sh
-node --test tests/media-model.test.mjs
-node --test --test-name-pattern="seek" tests/media-seek.test.mjs
+node --test tests/media/media-model.test.mjs
+node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
 ```
+
+### テストの配置
+
+- 機能別のテストと専用の補助コードは、`src` に対応する `tests/chrome/`、`icue/`、`media/`、`native/`、`rendering/`、`streamdeck/` に置きます。ブラウザの E2E は同じフォルダーに `*-e2e.mjs` として置き、単体テストとは別に実行します。
+- 複数機能にまたがる通信テストは `tests/integration/`、ビルド・配布やリポジトリの整合性テストは `tests/tooling/` に置きます。
+- 共通の補助コードは `tests/support/`、固定のテストデータは `tests/fixtures/`、実行時の生成物は `tests/.generated/` にまとめます。
 
 ## セットアップと検証のトラブル対応
 
@@ -29,14 +35,14 @@ node --test --test-name-pattern="seek" tests/media-seek.test.mjs
 
 | 変更範囲 | 関連テスト・追加手順 |
 |---|---|
-| アクション・対象選択 | `tests/plugin-routing.test.mjs`、`tests/media-model.test.mjs`、`tests/media-state.test.mjs` |
-| シーク | `tests/media-seek.test.mjs`、`tests/plugin-routing.test.mjs` |
-| 設定画面 | `tests/settings.test.mjs`、`tests/localization.test.mjs`。実ブラウザでの接続解除・再設定・日本語／英語レイアウトは `node tests/settings-e2e.mjs`（初回は `npm run test:chrome:install`） |
-| 描画・画像 | `tests/artwork.test.mjs`、`tests/control-display.test.mjs`、`tests/scrolling-text.test.mjs`。`npm run marketplace:build` 後に `npm run marketplace:check` |
-| Chrome 通信・権限 | `tests/chrome-*.test.mjs`、`npm run chrome:security:check`。実ブラウザ確認は `npm run test:chrome:e2e` |
-| Rust・ネイティブ通信 | `tests/native-client.test.mjs`、`npm run test:native`、`npm run build`、`npm run test:smoke` |
-| 翻訳 | `npm run locales:build` 後に `npm run locales:check`、`tests/localization.test.mjs` |
-| iCUE ウィジェット／内蔵・独立ブリッジ | `tests/icue-widget.test.mjs`、`tests/icue-server.test.mjs`、`tests/icue-runtime.test.mjs`、`tests/icue-integration.test.mjs`、`tests/plugin-routing.test.mjs`、`tests/settings.test.mjs`、`npm run icue:check`、`npm run test:icue:e2e`、`npm run icue:pack`、`npm run icue:bridge:pack`。ネイティブ変更時はRustテストとビルドも実施。実機確認は別途 iCUE / XENEON EDGE で実施 |
+| アクション・対象選択 | `tests/streamdeck/plugin-routing.test.mjs`、`tests/media/media-model.test.mjs`、`tests/media/media-state.test.mjs` |
+| シーク | `tests/media/media-seek.test.mjs`、`tests/streamdeck/plugin-routing.test.mjs` |
+| 設定画面 | `tests/streamdeck/settings.test.mjs`、`tests/streamdeck/localization.test.mjs`。実ブラウザでの接続解除・再設定・日本語／英語レイアウトは `node tests/streamdeck/settings-e2e.mjs`（初回は `npm run test:chrome:install`） |
+| 描画・画像 | `tests/rendering/artwork.test.mjs`、`tests/rendering/control-display.test.mjs`、`tests/rendering/scrolling-text.test.mjs`。`npm run marketplace:build` 後に `npm run marketplace:check` |
+| Chrome 通信・権限 | `tests/chrome/*.test.mjs`、`npm run chrome:security:check`。実ブラウザ確認は `npm run test:chrome:e2e` |
+| Rust・ネイティブ通信 | `tests/native/native-client.test.mjs`、`npm run test:native`、`npm run build`、`npm run test:smoke` |
+| 翻訳 | `npm run locales:build` 後に `npm run locales:check`、`tests/streamdeck/localization.test.mjs` |
+| iCUE ウィジェット／内蔵・独立ブリッジ | `tests/icue/icue-widget.test.mjs`、`tests/icue/icue-server.test.mjs`、`tests/icue/icue-runtime.test.mjs`、`tests/icue/icue-integration.test.mjs`、`tests/streamdeck/plugin-routing.test.mjs`、`tests/streamdeck/settings.test.mjs`、`npm run icue:check`、`npm run test:icue:e2e`、`npm run icue:pack`、`npm run icue:bridge:pack`。ネイティブ変更時はRustテストとビルドも実施。実機確認は別途 iCUE / XENEON EDGE で実施 |
 | 文書・コマンド・バージョン | `npm run consistency:check` |
 
 ### OS・ブラウザ固有の検査

@@ -45,7 +45,7 @@ node scripts/register-chrome-native-host-macos.mjs '<確認した拡張機能ID>
 ## 検証
 
 ```sh
-node --test tests/macos-media.test.mjs tests/macos-registration.test.mjs
+node --test tests/native/macos-media.test.mjs tests/native/macos-registration.test.mjs
 ```
 
 ビルドしたパッケージのスモーク検査は [ローカル確認用インストーラー](build.md#ローカル確認用インストーラー) の `test:smoke` コマンドを実行します。

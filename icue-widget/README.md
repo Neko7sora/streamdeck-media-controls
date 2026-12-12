@@ -175,7 +175,7 @@ Chrome連携は696px角を基準に画像候補を選び、350KBの取得上限�
 ## 検証
 
 ```powershell
-node --test tests/icue-widget.test.mjs tests/icue-server.test.mjs
+node --test tests/icue/icue-widget.test.mjs tests/icue/icue-server.test.mjs
 npm run check:fast
 npm run test:icue:e2e
 npm run icue:pack
@@ -204,7 +204,7 @@ iCUE標準モードのブラウザーデモは `index.html?demo=1` で明示的�
 | [plugin.ts](../src/plugin.ts) / [icue-bridge.ts](../src/icue-bridge.ts) | 内蔵／独立ブリッジそれぞれの起動／終了 |
 | [build-icue-bridge.mjs](../scripts/build-icue-bridge.mjs) | 独立ブリッジのビルド |
 | [pack-icue.mjs](../scripts/pack-icue.mjs) / [pack-icue-bridge.mjs](../scripts/pack-icue-bridge.mjs) | 配布物の生成 |
-| [icue-server.test.mjs](../tests/icue-server.test.mjs) / [icue-bridge-e2e.mjs](../tests/icue-bridge-e2e.mjs) | 通信と表示／操作の検証 |
+| [icue-server.test.mjs](../tests/icue/icue-server.test.mjs) / [icue-bridge-e2e.mjs](../tests/icue/icue-bridge-e2e.mjs) | 通信と表示／操作の検証 |
 
 ## 公式資料
 

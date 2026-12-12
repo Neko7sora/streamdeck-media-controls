@@ -4,7 +4,7 @@ import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import {writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {load} from '../tests/load.mjs';
+import {load} from '../tests/support/load.mjs';
 const {NativeWire}=await load('native/native-wire');
 async function measure(delta) {
   const child=spawn(fileURLToPath(new URL('../dev.n7s.media-controls.sdPlugin/native/media-info.exe',import.meta.url)),['--watch',...(delta?['--delta']:[])],{windowsHide:true});

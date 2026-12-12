@@ -14,8 +14,7 @@ const steps = [
   ['syntax: macOS helper', ['--check', 'native/macos/media-info.mjs']],
   ['iCUE widget', ['scripts/check-icue.mjs']],
   ['TypeScript', ['node_modules/typescript/bin/tsc', '--noEmit']],
-  ['unit tests', ['--test', '--test-timeout=120000', ...readdirSync(new URL('../tests/', import.meta.url))
-    .filter(file => file.endsWith('.test.mjs')).sort().map(file => `tests/${file}`)]],
+  ['unit tests', ['--test', '--test-timeout=120000', 'tests/**/*.test.mjs']],
 ];
 
 for (const [label, args] of steps) {

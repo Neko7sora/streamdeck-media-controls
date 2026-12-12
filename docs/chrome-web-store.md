@@ -37,8 +37,8 @@ npm run chrome:icons
 npm run locales:build
 npm run chrome:listing:build
 npm run test:chrome:install
-node tests/chrome-e2e.mjs --screenshots
-node tests/chrome-frame-e2e.mjs
+node tests/chrome/chrome-e2e.mjs --screenshots
+node tests/chrome/chrome-frame-e2e.mjs
 npm run chrome:store:check
 npm run check
 npm run chrome:pack

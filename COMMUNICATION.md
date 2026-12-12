@@ -153,7 +153,7 @@ HTTP本文とNative Messagingの値は同じ情報が別の境界を通る量で
 node scripts/measure-communication.mjs --baseline=344746fce64a6985e4724f629d8af9187b1d6bc5 --verify
 node scripts/measure-command-latency.mjs --baseline=344746fce64a6985e4724f629d8af9187b1d6bc5
 node scripts/measure-native-traffic.mjs
-node --test tests/*.test.mjs
+npm test
 ```
 
 比較元commitを取得済みのGit checkoutが必要です。実通信テストはlocalhost接続が可能な環境、Windows測定はビルド済みmedia-info.exeと対話ユーザーのWindows APIアクセスが必要です。計測スクリプトは `--output=<path>` でJSONを保存できます。npmの `measure:communication` / `measure:latency` / `measure:native` からも実行できます。
@@ -179,5 +179,5 @@ node --test tests/*.test.mjs
 | HTTPS・Native Messaging | `src/chrome/chrome-server.ts`, `src/chrome/chrome-wire.ts`, `scripts/chrome-native-host.mjs` |
 | Windows IPC | `native/media-info/src/main.rs`, `wire.rs`, `src/native/native-client.ts`, `src/native/native-wire.ts` |
 | 設定の通知 | `src/plugin.ts`, `src/media/media-state.ts`, `src/streamdeck/inspector-updates.ts`, `dev.n7s.media-controls.sdPlugin/ui/settings.js` |
-| 回帰検証・測定 | `tests/communication.test.mjs`, `chrome-transport.test.mjs`, ページ・worker・settingsの既存テスト、共有harness、`scripts/measure-*.mjs` |
+| 回帰検証・測定 | `tests/integration/communication.test.mjs`, `tests/chrome/chrome-transport.test.mjs`, ページ・worker・settingsの既存テスト、共有harness、`scripts/measure-*.mjs` |
 | バージョン・説明 | `package.json`, `package-lock.json`, 両manifest、`README.md`, 本文書、測定JSON |

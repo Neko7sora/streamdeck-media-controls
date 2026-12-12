@@ -51,8 +51,8 @@ npm run icue:pack
 | 実行した検査 | 結果 |
 |---|---|
 | `node scripts/check-fast.mjs` | 公式CLIと追加検査、整合性、翻訳、JS構文、型、全302単体テストが成功 |
-| `node tests/icue-e2e.mjs` | 標準モード、全8枠、縮小プレビュー、設定、空・読込み・エラー状態、復帰、外部通信なしが成功 |
-| `node tests/icue-bridge-e2e.mjs --update-preview` | プレビュー生成、ブリッジ操作、対象選択、古い操作の拒否、切断・復帰、トークン復旧、配布HTMLのホストスコープが成功 |
+| `node tests/icue/icue-e2e.mjs` | 標準モード、全8枠、縮小プレビュー、設定、空・読込み・エラー状態、復帰、外部通信なしが成功 |
+| `node tests/icue/icue-bridge-e2e.mjs --update-preview` | プレビュー生成、ブリッジ操作、対象選択、古い操作の拒否、切断・復帰、トークン復旧、配布HTMLのホストスコープが成功 |
 | `node scripts/pack-icue.mjs` | ウィジェットを再生成。ZIP内の128×56プレビュー、元の権限2項目、デモ非同梱も確認 |
 | `node scripts/pack-icue-bridge.mjs` | 既存Rustヘルパーのreleaseビルドと独立ブリッジZIPの再生成が成功 |
 | `node scripts/build-marketplace.mjs` / `node scripts/check-marketplace.mjs` | 既存Marketplace画像の再生成とローカル検査が成功 |

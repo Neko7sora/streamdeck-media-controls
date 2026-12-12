@@ -21,7 +21,7 @@ MAIN world のスクリプトには挿入先ページの CSP が適用される�
 
 ```powershell
 npm run chrome:security:check
-node --test tests/chrome-security.test.mjs
+node --test tests/chrome/chrome-security.test.mjs
 npm run chrome:store:check
 npm run test:unit
 npm run test:chrome:e2e
