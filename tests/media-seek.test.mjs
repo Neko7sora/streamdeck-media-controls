@@ -222,3 +222,29 @@ test('touch seeks support unknown current position and browser gaps, and cancel 
  await assert.rejects(dial.seekTo('dial',browser,NaN,async()=>assert.fail('invalid position')),/unavailable/);
  await assert.rejects(dial.seekTo('dial',{...media,controls:{seek:false}},50,async()=>assert.fail('unsupported seek')),/unavailable/);
 });
+
+test('a tick arriving as the previous send resolves is delivered and awaited',async()=>{
+ const dial=new MediaSeeking(),sent=[];
+ let release;
+ const send=position=>{
+  sent.push(position);
+  return new Promise(resolve=>{release=resolve;});
+ };
+ const first=dial.seekBy('dial',media,5,send,10000);
+ release();
+ // The send continuation runs before this tick, but its caller has not resumed yet.
+ const next=Promise.resolve().then(()=>dial.seekBy('dial',media,5,send,10001));
+ await first;
+ assert.deepEqual(sent,[55,60]);
+ release();
+ await next;
+});
+
+test('paused macOS polls with unchanged position preserve rapid seek steps',async()=>{
+ const dial=new MediaSeeking(),sent=[],send=async p=>{sent.push(p);};
+ const poll=(updated_at,position_sec)=>({...media,source:'macos',timeline:{...media.timeline,updated_at,position_sec}});
+ await dial.seekBy('dial',poll(10000,50),5,send,10000);
+ await dial.seekBy('dial',poll(10500,50),5,send,10500);
+ await dial.seekBy('dial',poll(11000,80),-5,send,11000);
+ assert.deepEqual(sent,[55,60,75]);
+});

@@ -54,8 +54,8 @@ export class MediaSeeking {
     if (position === null) throw new Error("Playback position unavailable");
     const track = trackIdentity(media);
     // observed_at changes on every poll, even when GSMTC's actual sample is unchanged.
-    // A paused browser also timestamps identical positions on every heartbeat.
-    const timeline = media.source === "chrome" && media.playback_state === "paused" && media.timeline
+    // Chrome and macOS timestamp identical paused positions on every poll.
+    const timeline = (media.source === "chrome" || media.source === "macos") && media.playback_state === "paused" && media.timeline
       ? {...media.timeline, updated_at: undefined} : media.timeline;
     const sample = JSON.stringify([timeline, media.playback_state, media.playback_rate, media.browser_media?.seekable_ranges]);
     let state = this.pending.get(id);
@@ -93,13 +93,15 @@ export class MediaSeeking {
       } catch (error) {
         if (this.pending.get(id) === current) this.pending.delete(id);
         throw error;
+      } finally {
+        // Stop accepting ticks as soon as the loop exits, before its caller resumes.
+        current.running = undefined;
       }
     })();
     current.running = operation;
     this.running.set(id, operation);
     try {await operation;}
     finally {
-      current.running = undefined;
       if (this.running.get(id) === operation) this.running.delete(id);
     }
   }
