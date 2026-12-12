@@ -4,13 +4,13 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {load} from './load.mjs';
 const source=readFileSync(new URL('../native/macos/media.js',import.meta.url),'utf8');
-function harness({running=true,denied=false,track='track-1',pid=42}={}) {
+function harness({running=true,denied=false,track='track-1',pid=42,clock=Date.now,volumeSettings={outputVolume:50,outputMuted:false},position=10,duration=120}={}) {
   const calls=[];
-  const app={running:()=>running,playerState:()=>{if(denied) throw Error('Automation denied');return 'playing';},currentTrack:()=>({id:()=>track,name:()=>null,artist:()=>null,album:()=>null,duration:()=>120}),playerPosition:()=>10};
+  const app={running:()=>running,playerState:()=>{if(denied) throw Error('Automation denied');return 'playing';},currentTrack:()=>({id:()=>track,name:()=>null,artist:()=>null,album:()=>null,duration:()=>duration}),playerPosition:()=>position};
   for(const name of ['playpause','play','pause','stop','nextTrack','previousTrack']) app[name]=()=>calls.push(name);
-  const system={getVolumeSettings:()=>({outputVolume:50,outputMuted:false}),setVolume:(_,...args)=>calls.push(args)};
+  const system={getVolumeSettings:()=>volumeSettings,setVolume:(_,...args)=>calls.push(args)};
   const Application=id=>app;Application.currentApplication=()=>system;
-  const context=vm.createContext({Application,ObjC:{import(){}},$:{NSRunningApplication:{runningApplicationsWithBundleIdentifier:id=>({count:running&&id==='com.apple.Music'?1:0,objectAtIndex:()=>({processIdentifier:pid})})}}});
+  const context=vm.createContext({Date:{now:clock},Application,ObjC:{import(){}},$:{NSRunningApplication:{runningApplicationsWithBundleIdentifier:id=>({count:running&&id==='com.apple.Music'?1:0,objectAtIndex:()=>({processIdentifier:pid})})}}});
   vm.runInContext(source,context);
   return {calls,run:request=>context.run([JSON.stringify({expires_at:Date.now()+5000,...request})])};
 }
@@ -85,4 +85,56 @@ test('macOS global track keys post one down/up pair only for explicit global req
   allowed=false;
   assert.throws(()=>run({}),/Accessibility/);
   assert.equal(events.length,4);
+});
+
+test('macOS does not infer volume or mute state from missing device readings',()=>{
+  for(const outputVolume of [null,undefined,'50',-1,101]) {
+    const h=harness({volumeSettings:{outputVolume,outputMuted:null}});
+    const master=JSON.parse(h.run({command:'snapshot'})).audio.master;
+    assert.equal(master.volume,null);
+    assert.equal(master.muted,null);
+    assert.throws(()=>h.run({command:'volume',target:'master',delta:0.02}),/volume/i);
+    assert.throws(()=>h.run({command:'mute',target:'master'}),/mute/i);
+    assert.deepEqual(h.calls,[]);
+  }
+  const h=harness({volumeSettings:{outputVolume:0,outputMuted:false}});
+  h.run({command:'volume',target:'master',delta:0.02});
+  h.run({command:'mute',target:'master'});
+  assert.equal(h.calls[0][0].outputVolume,2);
+  assert.equal(h.calls[1][0].outputMuted,true);
+});
+
+test('macOS requires numeric seek positions and known timeline samples',()=>{
+  const seek={command:'seek',session_id:'macos:com.apple.Music:42:track-1',position:0};
+  for(const options of [{position:NaN},{position:'10'},{duration:'120'}]) {
+    const h=harness(options);
+    assert.equal(JSON.parse(h.run({command:'snapshot'})).current.controls.seek,false);
+    assert.throws(()=>h.run(seek),/seek/i);
+  }
+  const h=harness();
+  for(const position of [null,false,'10']) assert.throws(()=>h.run({...seek,position}),/seek/i);
+  assert.equal(h.run(seek),'ok');
+});
+
+test('macOS never routes commands using a missing track ID',()=>{
+  for(const track of [null,'','  ']) {
+    const h=harness({track});
+    assert.equal(JSON.parse(h.run({command:'snapshot'})).current,null);
+    assert.throws(()=>h.run({command:'next',session_id:'macos:com.apple.Music:42:'+track}));
+    assert.deepEqual(h.calls,[]);
+  }
+  const h=harness({track:123});
+  assert.equal(h.run({command:'next',session_id:'macos:com.apple.Music:42:123'}),'ok');
+});
+
+test('macOS discards volume commands that expire while reading device state',()=>{
+  for(const command of ['mute','volume']) {
+    let now=100;
+    const h=harness({clock:()=>now,volumeSettings:{
+      get outputVolume(){now=200;return 50;},
+      get outputMuted(){now=200;return false;}
+    }});
+    assert.throws(()=>h.run({command,target:'master',delta:0.02,expires_at:200}),/Expired/);
+    assert.deepEqual(h.calls,[]);
+  }
 });

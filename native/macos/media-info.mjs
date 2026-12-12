@@ -17,7 +17,11 @@ async function tick() {
     if(snapshot.errors?.length) process.stderr.write(snapshot.errors.join('\n')+'\n');
     delete snapshot.errors;output(snapshot);
   } catch(e) {process.stderr.write(e.message+'\n');output({current:null,sessions:[],audio:null});}
-  finally {busy=false;}
+  finally {
+    busy=false;
+    // A command arriving during the snapshot could not start its own tick.
+    if(pending.length) void tick();
+  }
 }
 process.stdin.setEncoding('utf8');
 process.stdin.on('data',chunk=>{

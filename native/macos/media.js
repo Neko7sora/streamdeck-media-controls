@@ -4,6 +4,13 @@ function run(argv) {
   var request = JSON.parse(argv[0]);
   var apps = ['com.apple.Music', 'com.spotify.client'];
   function read(fn) { try { return fn(); } catch (_) { return null; } }
+  function outputVolume(settings) {
+    var value = settings.outputVolume;
+    return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+  }
+  function outputMuted(settings) {
+    return typeof settings.outputMuted === 'boolean' ? settings.outputMuted : null;
+  }
   function session(id) {
     var running = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(id);
     if (Number(running.count) === 0) return null;
@@ -13,10 +20,15 @@ function run(argv) {
     var state = app.playerState();
     if (state !== 'playing' && state !== 'paused') return null;
     var track = app.currentTrack();
-    var identity = String(track.id());
+    var identity = track.id();
+    // Music uses numeric IDs and Spotify uses strings. Never turn a missing
+    // ID into a shared command target for unrelated tracks.
+    if (typeof identity === 'string' ? !identity.trim() : !Number.isSafeInteger(identity)) return null;
     var duration = read(function () { return track.duration(); });
+    if (!Number.isFinite(duration) || duration < 0) duration = null;
     if (id === 'com.spotify.client' && duration !== null) duration /= 1000;
     var position = read(function () { return app.playerPosition(); });
+    if (!Number.isFinite(position)) position = null;
     return {source:'macos', session_id:'macos:' + id + ':' + processId + ':' + identity, app_id:id,
       title:read(function () { return track.name(); }), artist:read(function () { return track.artist(); }),
       album:read(function () { return track.album(); }), playback_state:state,
@@ -28,14 +40,21 @@ function run(argv) {
     var errors = [], sessions = [];
     apps.forEach(function (id) { try { var value = session(id); if(value) sessions.push(value); } catch (e) { errors.push(id + ': ' + e.message); } });
     var audio = null;
-    try { var v = system.getVolumeSettings(); audio = {master:{id:'master',name:'System',volume:v.outputVolume/100,muted:v.outputMuted},sessions:[],observed_at:Date.now()}; } catch (e) { errors.push(e.message); }
+    try {
+      var v = system.getVolumeSettings();
+      var level = outputVolume(v);
+      audio = {master:{id:'master',name:'System',volume:level === null ? null : level/100,muted:outputMuted(v)},sessions:[],observed_at:Date.now()};
+    } catch (e) { errors.push(e.message); }
     return JSON.stringify({current:sessions.filter(function(s){return s.playback_state==='playing';})[0] || sessions[0] || null,sessions:sessions,audio:audio,errors:errors});
   }
   if (Date.now() >= request.expires_at) throw Error('Expired command');
   if (request.command === 'volume' || request.command === 'mute') {
     if(request.target !== 'master') throw Error('Only system volume is supported on macOS');
     if(request.command === 'mute') {
-      system.setVolume(null,{outputMuted:!system.getVolumeSettings().outputMuted});
+      var muted = outputMuted(system.getVolumeSettings());
+      if (muted === null) throw Error('System mute state unavailable');
+      if (Date.now() >= request.expires_at) throw Error('Expired command');
+      system.setVolume(null,{outputMuted:!muted});
       return 'ok';
     }
     var percent;
@@ -44,8 +63,11 @@ function run(argv) {
       percent = request.value * 100;
     } else {
       if(!Number.isFinite(request.delta) || Math.abs(request.delta) > 0.64) throw Error('Invalid volume delta');
-      percent = Math.max(0,Math.min(100,system.getVolumeSettings().outputVolume + request.delta * 100));
+      var currentVolume = outputVolume(system.getVolumeSettings());
+      if (currentVolume === null) throw Error('System volume unavailable');
+      percent = Math.max(0,Math.min(100,currentVolume + request.delta * 100));
     }
+    if (Date.now() >= request.expires_at) throw Error('Expired command');
     system.setVolume(null,{outputVolume:Math.round(percent)});
     return 'ok';
   }
@@ -88,7 +110,7 @@ function run(argv) {
     case 'previous': app.previousTrack(); break;
     case 'stop': if(id!=='com.apple.Music') throw Error('Stop unsupported'); app.stop(); break;
     case 'seek':
-      if(!current.controls.seek || !isFinite(request.position) || request.position<0 || request.position>current.timeline.end_sec) throw Error('Invalid seek');
+      if(!current.controls.seek || !Number.isFinite(request.position) || request.position<0 || request.position>current.timeline.end_sec) throw Error('Invalid seek');
       app.playerPosition = request.position; break;
     default: throw Error('Unsupported command');
   }
