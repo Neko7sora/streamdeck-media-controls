@@ -5,6 +5,7 @@ import {createRequire} from "node:module";
 import {buildLocales} from "./build-locales.mjs";
 import {buildNotices} from "./build-notices.mjs";
 import {checkNoIcue} from "./check-no-icue.mjs";
+import {nowPlayingLayout} from "./now-playing-layout.mjs";
 import manifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
 
 const plugin="dev.n7s.media-controls.sdPlugin";
@@ -29,24 +30,11 @@ if(noIcue) {
   writeFileSync(resolve(root,"ui/settings.css"),css.replace(/^#icue-toggle-row\s*\{[^}]*\}\r?\n/m,""));
 }
 // Stream Deck requires file-backed layouts with immutable rectangles.
-const dialTemplate=JSON.parse(readFileSync(resolve(source,"layouts/now-playing.json"),"utf8"));
 const layoutsDir=resolve(root,"bin/layouts");
 mkdirSync(layoutsDir,{recursive:true});
 for (let width=0; width<=72; width++) {
   if (width===40) continue;
-  const layout=structuredClone(dialTemplate);
-  layout.id=`now-playing-${width}`;
-  const shift=width ? width-40 : -46;
-  for (const item of layout.items) {
-    if (item.key==="artwork") {
-      item.rect[2]=Math.max(1,width);
-      item.enabled=width>0;
-      item.zOrder=1;
-    } else if (["artist","appIcon","status"].includes(item.key)) {
-      item.rect[0]+=shift;
-      if (item.key!=="appIcon") item.rect[2]-=shift;
-    }
-  }
+  const layout=nowPlayingLayout(width);
   writeFileSync(resolve(layoutsDir,layout.id+".json"),JSON.stringify(layout));
 }
 buildNotices(false,{directory:root});

@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+import {startSimulator} from "../../scripts/streamdeck-simulator/server.mjs";
+
+// Exercise the browser panel and the unmodified property inspector against the real SDK.
+const simulator = await startSimulator();
+let browser;
+try {
+  browser = await chromium.launch({headless:true, args:["--enable-gpu"]});
+  const page = await browser.newPage({viewport:{width:1280, height:800}, locale:"ja-JP", hasTouch:true});
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", msg => { if (["error","warning"].includes(msg.type())) errors.push(msg.text()); });
+  const button = name => page.getByRole("button", {name, exact:true});
+  const log = page.locator("#frames");
+  const screen = button("now-playing-dial タッチ");
+  const radio = button("now-playing-dial #3 タッチ");
+  const system = button("volume-dial タッチ");
+  const app = button("volume-dial #4 タッチ");
+  const message = async () => JSON.parse(await page.locator("#json").textContent());
+  const model = page.locator("#model");
+  const resources = [];
+  page.on("request", request => resources.push(new URL(request.url()).pathname));
+  const checkWidth = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.goto(simulator.url);
+  assert.equal(page.url(), simulator.url);
+  assert.equal(await page.title(), "Stream Deck シミュレーター");
+  await page.waitForFunction(() => document.querySelectorAll("#keys img").length === 8 &&
+    [...document.querySelectorAll("#keys img")].every(img => img.naturalWidth === 144));
+  await checkWidth();
+  assert.ok(await log.evaluate(node => node.clientHeight > 0 && node.scrollHeight > node.clientHeight));
+  assert.ok(await page.locator("#front").evaluate(image => image.complete && image.naturalWidth > 0));
+  assert.equal(await page.locator("#strip button").count(), 4);
+  assert.equal(await page.locator("#dials .knob").count(), 4);
+  assert.ok(!resources.includes("/plus.mesh"));
+  await system.getByText("42%").waitFor();
+  await app.getByText("80%").waitFor();
+  assert.equal((await message()).event, "deviceDidConnect");
+  // Verify the unabridged data without changing the developer's clipboard.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async text => { window.copiedMessage = text; };
+  });
+  await log.getByRole("button").filter({hasText:"setImage"}).filter({hasText:"play-pause"}).first().click();
+  assert.match((await message()).payload.image, /… \(\d+ 文字\)$/);
+  await button("コピー").click();
+  await button("コピー済み").waitFor();
+  const copied = await page.evaluate(() => JSON.parse(window.copiedMessage));
+  assert.equal(copied.payload.image, await button("play-pause").locator("img").getAttribute("src"));
+  await button("play-pause").click();
+  await screen.getByText("Playing").waitFor();
+  await log.getByText("keyUp", {exact:true}).waitFor();
+  assert.equal((await message()).event, "keyDown");
+  await button("now-playing-dial 押す").click();
+  await screen.getByText("Paused").waitFor();
+  await log.getByText("dialUp").waitFor();
+  await button("volume-dial 押す").hover();
+  await page.mouse.wheel(0, -100);
+  await page.getByText("44%", {exact:true}).waitFor();
+  assert.equal((await message()).payload.ticks, 1);
+  await page.mouse.wheel(0, 100);
+  await page.getByText("42%", {exact:true}).waitFor();
+  assert.equal((await message()).payload.ticks, -1);
+  assert.equal((await message()).payload.pressed, false);
+  await page.mouse.down();
+  await page.mouse.wheel(0, -100);
+  await system.getByText("44%").waitFor();
+  assert.equal((await message()).payload.pressed, true);
+  await page.mouse.up();
+  await page.mouse.wheel(0, 100);
+  await system.getByText("42%").waitFor();
+  assert.equal((await message()).payload.pressed, false);
+  await button("volume-dial 押す").click();
+  const {width,height} = await screen.boundingBox();
+  await screen.click({position:{x:width * .75, y:height * .9}});
+  await log.getByText("touchTap").waitFor();
+  const tap = (await message()).payload;
+  assert.equal(tap.hold, false);
+  assert.ok(Math.abs(tap.tapPos[0] - 150) <= 1 && Math.abs(tap.tapPos[1] - 90) <= 1);
+  await screen.getByText(/^3:0[0-5] \/ 4:00$/).waitFor();
+  await button("volume-dial 右に回す").click();
+  await page.getByText("44%", {exact:true}).waitFor();
+  await button("音量").click();
+  await button("volume-down").click();
+  await page.getByText("42%", {exact:true}).waitFor();
+  await button("シーク").click();
+  await button("seek-forward").waitFor();
+
+  await button("3D 表示").click();
+  await model.waitFor();
+  assert.equal(resources.filter(path => path === "/plus.mesh").length, 1);
+  assert.ok(await page.locator("#front").isHidden());
+  await button("volume-dial #4 押す").press("ArrowRight");
+  await app.getByText("82%").waitFor();
+  assert.equal((await message()).payload.coordinates.column, 3);
+  await system.getByText("42%").waitFor();
+
+  // Project a known off-centre point, using the actual tilted DOM corners.
+  const point = await radio.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    const delta = new DOMPoint(.25 * node.offsetWidth, .4 * node.offsetHeight, 0, 0);
+    const offset = new DOMMatrix(getComputedStyle(node.parentElement).transform).transformPoint(delta);
+    return {x:rect.left + rect.width/2 + offset.x, y:rect.top + rect.height/2 + offset.y};
+  });
+  await page.mouse.click(point.x, point.y);
+  await radio.getByText(/^3:0[0-9] \/ 4:00$/).waitFor();
+  const tilted = (await message()).payload;
+  assert.equal(tilted.coordinates.column, 2);
+  assert.ok(Math.abs(tilted.tapPos[0] - 150) <= 3 && Math.abs(tilted.tapPos[1] - 90) <= 3);
+  const box = await model.boundingBox();
+  await page.mouse.move(box.x + box.width * .95, box.y + box.height * .1);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .3, box.y + box.height * .1, {steps:5});
+  await page.mouse.up();
+  await page.locator("#keys").waitFor({state:"hidden"});
+  await page.keyboard.press("Escape");
+  await page.locator("#front").waitFor();
+  await screen.getByText("±5s").waitFor();
+
+  const stage = page.locator("#stage");
+  await button("拡大表示").click();
+  assert.ok(await radio.evaluate(node => {
+    const rect = node.getBoundingClientRect(), stage = document.getElementById("stage").getBoundingClientRect();
+    return Math.abs(rect.x + rect.width/2 - stage.x - stage.width/2) < 1;
+  }));
+  const enlargedKey = await button("play-pause").locator("img").boundingBox();
+  assert.ok(Math.abs(enlargedKey.width - 144) < 1);
+  const startingX = await stage.evaluate(el => el.scrollLeft);
+  const area = await stage.boundingBox();
+  const gap = area.y + area.height/2 - 90;
+  await page.mouse.move(area.x + area.width/2, gap);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width/2 - 95, gap);
+  await page.mouse.up();
+  assert.ok(await stage.evaluate(el => el.scrollLeft) > startingX + 90);
+  await radio.click({position:{x:20, y:100}});
+  await radio.getByText(/^0:1\d \/ 4:00$/).waitFor();
+  assert.equal((await message()).payload.coordinates.column, 2);
+  await button("拡大表示").click();
+  assert.equal(await stage.evaluate(el => el.scrollLeft), 0);
+
+  await button("アクション設定").click();
+  const inspector = page.frameLocator("#inspector iframe");
+  const select = page.getByLabel("設定するアクション");
+  await select.selectOption({label:"now-playing-dial"});
+  await inspector.locator("#media option[value='demo-1']").waitFor({state:"attached"});
+  await inspector.locator("#seek-step").selectOption("10");
+  await screen.getByText("±10s").waitFor();
+  await radio.getByText("±5s").waitFor();
+  await inspector.locator("#appearance-settings summary").click();
+  await inspector.locator("#show-artwork").uncheck();
+  await screen.locator('[data-field="artwork"]').waitFor({state:"hidden"});
+  await screen.click({delay:550});
+  await inspector.locator("#media option[value='demo-1']:checked").waitFor({state:"attached"});
+  await button("通信ログ").click();
+  await log.getByText("setSettings").first().waitFor();
+  await button("切断").click();
+  await button("再接続").waitFor();
+  assert.equal(await page.locator("#keys img").count(), 0);
+  await button("再接続").click();
+  await screen.getByText("±10s").waitFor();
+  await button("クリア").click();
+  await button("一時停止").click();
+  await button("volume-dial 左に回す").click();
+  await page.getByText("40%", {exact:true}).waitFor();
+  assert.equal(await log.locator("button").count(), 0);
+  await button("再開").click();
+  await button("volume-dial 右に回す").click();
+  await log.getByText("dialRotate").waitFor();
+  await page.setViewportSize({width:390, height:844});
+  await checkWidth();
+  await radio.tap();
+  await radio.getByText("Playing").waitFor();
+  const touch = await message();
+  assert.equal(touch.event, "touchTap");
+  assert.equal(touch.payload.coordinates.column, 2);
+  await radio.tap();
+  await radio.getByText("Paused").waitFor();
+  await button("拡大表示").tap();
+  await checkWidth();
+  await page.keyboard.press("Escape");
+  await checkWidth();
+  assert.ok(await log.locator("button span").evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1)));
+  await button("アクション設定").click();
+  await inspector.locator("#media").waitFor();
+  await checkWidth();
+
+  // A browser without a WebGL context must keep all control and SDK paths usable.
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      return type === "webgl2" ? null : get.call(this, type, ...args);
+    };
+  });
+  await page.reload();
+  await button("3D 表示").click();
+  await page.getByText(/3D 表示を開始できません/).waitFor();
+  assert.ok(await page.locator("#front").isVisible());
+  await button("volume-dial #4 左に回す").click();
+  await app.getByText("80%").waitFor();
+  await system.getByText("42%").waitFor();
+  assert.equal((await message()).payload.coordinates.column, 3);
+  assert.deepEqual(errors, []);
+  console.log("Stream Deck simulator: CAD views, zoom, four encoders, live inspector, reconnect, mobile and WebGL fallback OK");
+} finally {
+  await browser?.close();
+  await simulator.close();
+}

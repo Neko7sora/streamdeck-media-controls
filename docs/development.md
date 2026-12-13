@@ -4,7 +4,7 @@
 
 ## 日常の検証
 
-`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
+`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・シミュレーター・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
 `npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Node を直接使用します。
 
@@ -19,6 +19,70 @@ node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
 - 複数機能にまたがる通信テストは `tests/integration/`、ビルド・配布やリポジトリの整合性テストは `tests/tooling/` に置きます。
 - 共通の補助コードは `tests/support/`、固定のテストデータは `tests/fixtures/`、実行時の生成物は `tests/.generated/` にまとめます。
 
+## 実機なしで Stream Deck の通信を試す
+
+Node.js 26 以降と依存パッケージがあれば、Stream Deck アプリ、実機、ネイティブヘルパーのビルドは不要です。リポジトリのルートで実行します。依存を導入済みなら `npm ci` は省略できます。
+
+```sh
+npm ci
+npm run streamdeck:simulate
+```
+
+起動時に Node.js が `--allow-addons` や `--allow-net` の警告を出すことがあります。プラグインを動かす子プロセスで、画像処理用の sharp と SDK の WebSocket 通信を使うための指定です。
+
+1. ターミナルに表示された `http://127.0.0.1:…/#…` を末尾まで含めてブラウザの 1 タブで開きます。ポートと接続用の値は起動ごとに変わります。
+2. 上段の再生キーを押します。「通信ログ」に `keyDown` と `keyUp` が並び、プラグインから届く `setImage` と `setFeedback` で表示が変わります。矢印はホストからの送信が →、ホストでの受信が ← です。UI は設定画面との通信です。
+3. 「シーク」と「音量」で下段の 2 キーを入れ替えます。ダイヤルは ± またはホイールで回し、クリックで押します。押しながらホイールを回すと `dialRotate` の `pressed` が `true` になります。キーボードでは Tab でダイヤルを選んで左右の矢印キーで回し、Enter で押せます。
+4. 「アクション設定」で対象を選び、例えば `now-playing-dial` のシーク幅を変更します。「切断」「再接続」で仮想デバイスを着脱しても、設定は配置ごとに保持されます。終了はターミナルで Ctrl+C です。終了すると設定は消えます。
+
+Stream Deck + のダイヤルとその真上のタッチ領域は一組です。[SDK のレイアウト](https://docs.elgato.com/streamdeck/sdk/guides/dials/) に合わせて、タッチ位置は各領域内の 200 × 100 の座標で送ります。初期配置は次のとおりです。
+
+| 左から | 通信ログとアクション設定の表示 | 初期の操作対象 |
+|---|---|---|
+| 1 | `now-playing-dial` | 自動選択した曲。回すとシーク、押すと再生・一時停止 |
+| 2 | `volume-dial` | システム音量。回すと音量変更、押すとミュート切り替え |
+| 3 | `now-playing-dial #3` | テスト用の別セッション Radio の再生とシーク |
+| 4 | `volume-dial #4` | テスト用アプリ Player の音量とミュート |
+
+1 番と 3 番の画面では、下部のバーでシーク、長押しまたは Shift + クリックで再生対象を切り替えます。2 番と 4 番の画面をタップするとミュートを切り替えます。`#3` と `#4` は同じアクションの配置を区別するための表示です。プラグインには本来のアクション UUID と配置ごとに異なる `context` が届きます。
+
+虫眼鏡ボタンで最後に選んだキーやダイヤルの周辺を拡大し、本体の余白をドラッグして表示範囲を移動できます。立方体ボタンで 3D 表示に切り替え、本体の余白をドラッグするか矢印キーで回転します。操作面が見える角度でキーやタッチ画面を試せます。Esc で正面全体に戻ります。WebGL 2 が使えない場合も正面表示と拡大表示で操作できます。
+
+ログは直近 200 件です。行を選ぶと JSON を表示します。「コピー」で省略前のメッセージを取得できます。「一時停止」は画面へのログ追加だけを止めます。
+
+**端末だけで試す場合**は `npm run streamdeck:simulate -- --demo` を使います。登録から再生・一時停止、音量変更、タッチシーク、設定変更、キーの入れ替え、切断までを自動実行し、プラグインの応答を確認して終了します。
+
+起動からの通信を記録するには、次のように `--trace` を付けます。手動操作を記録する場合は `--demo` を外します。標準出力は 1 行 1 件の JSON で、`time` は Unix 時間のミリ秒、`direction` はホストから見た送受信方向、`message` は送受信した JSON です。画像データも含むためファイルサイズに注意してください。
+
+```sh
+node scripts/streamdeck-simulator/index.mjs --demo --trace > streamdeck.jsonl
+```
+
+[シミュレーター](../scripts/streamdeck-simulator/server.mjs) は [Plugin WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/plugin/) と [Property Inspector WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/ui/) のうち、このプラグインが使う登録・デバイス・アクション・設定・表示の通信を再現します。`src/plugin.ts` を一時ディレクトリにビルドし、公式 SDK を別プロセスで実行します。設定画面にはプラグインの `ui/settings.html` をそのまま読み込みます。
+
+再生と音量にはテスト用データを使い、OS のメディアキーは送信しません。Chrome・iCUE のブリッジ起動や登録は無効です。実際の音声出力、OS 権限、ファームウェアの描画やタイミングは検証範囲外です。[実機の受け入れ確認](build.md#実機の受け入れ確認) は別に行ってください。
+
+自動テストには以下のコマンドを使います。
+
+| コマンド | 検証内容 |
+|---|---|
+| `npm run test:streamdeck` | ブラウザ不要。SDK 登録、全 12 アクションの表示、キー・ダイヤル・タッチ、設定、切断と再接続を検証します。`npm run check:fast` にも含まれます。 |
+| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、4 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。初回は `npm run test:chrome:install` で準備します。 |
+
+### Stream Deck + の表示データを再生成する場合
+
+元の STEP ファイル `stream-deck-stp-1.stp` は、Elgato Marketplace の [Stream Deck + STP](https://marketplace.elgato.com/product/render-asset-stream-deck-afa64cad-a62d-4962-be36-aa811310411c)（提供元 Elgato）から取得しました。
+
+通常の起動やテストでは変換不要です。[正面図](../scripts/streamdeck-simulator/plus.webp) と [3D メッシュ](../scripts/streamdeck-simulator/plus.mesh.gz) は、`stream-deck-stp-1.stp` の筐体、スタンド、キーモジュールから生成しています。3D メッシュは立方体ボタンを押したときだけブラウザに読み込みます。元の STEP ファイルはリポジトリにもプラグインにも含めません。
+
+元データが手元にある場合は、リポジトリのルートから次を実行します。[変換スクリプト](../scripts/streamdeck-simulator/build-model.mjs) は外装の面を番号で選ぶため、元データの SHA-256 と変換ライブラリのバージョンを照合します。別のモデルに変更する場合は、面の選択と[操作位置](../scripts/streamdeck-simulator/geometry.js)も見直してください。
+
+```sh
+npm install --prefix tests/.generated/step --no-save --ignore-scripts occt-import-js@0.0.23
+npm run test:chrome:install
+node scripts/streamdeck-simulator/build-model.mjs /path/to/stream-deck-stp-1.stp
+```
+
 ## セットアップと検証のトラブル対応
 
 `npm run doctor` は Node.js・package.json に記載した直接依存（開発用を含む）・Git の不足を終了コード 1 で報告します。Rust の有無も表示します。Windows SDK、C++ リンカー、ブラウザの確認は、該当するビルドやテストを実行して行います。
@@ -28,7 +92,7 @@ node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
 | Node.js のバージョンが [package.json](../package.json) の Volta 設定と異なる | リポジトリのルートで `volta which node` と `node --version` を実行します。必要に応じて `volta setup` を実行してターミナルを開き直します。 |
 | `doctor` が Git を `MISSING` と表示する | Git をインストールし、ターミナルを開き直して `git --version` で PATH を確認します。 |
 | `doctor` が依存を `MISSING` と表示する、またはモジュールを読み込めない | リポジトリのルートで `npm ci` を実行し、成功してからチェックを再実行します。 |
-| テストで `listen EPERM` が出る | Chrome・iCUE のテストは `127.0.0.1` を使います。ローカル待ち受けを許可する環境で再実行します。環境を変更できない場合は、実行結果をプルリクエストに記録します。 |
+| テストで `listen EPERM` が出る | Stream Deck・Chrome・iCUE の通信テストは `127.0.0.1` を使います。ローカル待ち受けを許可する環境で再実行します。環境を変更できない場合は、実行結果をプルリクエストに記録します。 |
 | Playwright が Chromium を見つけられない | ブラウザテストを行う場合は `npm run test:chrome:install` で準備します。 |
 
 ## 変更に応じた追加検査

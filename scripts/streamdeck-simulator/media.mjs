@@ -1,0 +1,77 @@
+// Only resolved by the simulator build. No media or volume commands reach the OS.
+import {playbackPosition} from "../../src/media/media-model.ts";
+import {validateSnapshot} from "../../src/media/media-validation.ts";
+
+const tracks = ["Night Drive", "Afterglow", "Blue Hour"];
+const sessions = ["Player", "Radio"].map((app_id, index) => ({
+  session_id: "demo-" + index, app_id, title: tracks[index], artist: index ? "Beacon" : "Orbit",
+  playback_state: "paused", controls: {toggle:true, next:true, previous:true, stop:true, seek:true},
+  timeline: {start_sec:0, position_sec:index ? 36 : 72, end_sec:240, min_seek_sec:0, max_seek_sec:240, updated_at:Date.now()}
+}));
+const audio = {
+  master: {id:"master", name:"System", volume:0.42, muted:false},
+  sessions: [{id:"demo-audio", name:"Player", volume:0.8, muted:false}]
+};
+const source = process.platform === "darwin" ? "macos" : "windows";
+let publish;
+const timers = new Map();
+
+export function startNative(onSnapshot) {
+  publish = () => onSnapshot(validateSnapshot({current:sessions[0], sessions, audio}, source));
+  publish();
+  return () => { for (const timer of timers.values()) clearTimeout(timer); };
+}
+
+export async function nativeCommand({command, target, delta, session_id, position}) {
+  if (command === "volume" || command === "mute") {
+    const output = target === "master" ? audio.master : audio.sessions.find(item => item.id === target);
+    if (!output) throw new Error("Unknown simulated audio target");
+    if (command === "mute") output.muted = !output.muted;
+    else output.volume = Math.min(100, Math.max(0, Math.round((output.volume + delta) * 100))) / 100;
+  } else {
+    const media = sessions.find(item => item.session_id === session_id);
+    if (!media) throw new Error("Unknown simulated media target");
+    const timeline = media.timeline;
+    const now = Date.now();
+    let next = playbackPosition({...media, source}, now);
+    switch (command) {
+      case "play-pause":
+        media.playback_state = media.playback_state === "playing" ? "paused" : "playing";
+        if (next >= timeline.end_sec) next = 0;
+        break;
+      case "stop":
+        media.playback_state = "stopped";
+        next = 0;
+        break;
+      case "seek":
+        if (!Number.isFinite(position)) throw new Error("Invalid simulated position");
+        next = position;
+        break;
+      case "next":
+      case "previous":
+        media.title = tracks[(tracks.indexOf(media.title) + (command === "next" ? 1 : -1) + tracks.length) % tracks.length];
+        next = 0;
+        break;
+      default: throw new Error("Unknown simulated command");
+    }
+    timeline.position_sec = next;
+    timeline.updated_at = now;
+    clearTimeout(timers.get(media));
+    if (media.playback_state === "playing") {
+      timers.set(media, setTimeout(() => {
+        media.playback_state = "stopped";
+        timeline.position_sec = timeline.end_sec;
+        publish();
+      }, (timeline.end_sec - next) * 1000).unref());
+    }
+  }
+  publish();
+}
+
+export function sendMediaKey(command, count = 1) {
+  if (command === "mute" || command.startsWith("volume-")) {
+    return nativeCommand({command:command === "mute" ? "mute" : "volume", target:"master",
+      delta:(command === "volume-up" ? 1 : -1) * count * 0.02});
+  }
+  return nativeCommand({command, session_id:sessions[0].session_id});
+}

@@ -19,6 +19,7 @@
 | 開発環境を準備し、変更を提案する | [貢献ガイド](../CONTRIBUTING.md) |
 | 編集先と実装の責務を調べる | [ソース構成](source-structure.md)、[AGENTS.md](../AGENTS.md) |
 | 変更に応じたテストを選ぶ | [開発と検証](development.md) |
+| 実機や Stream Deck アプリなしで WebSocket 通信を試す | [Stream Deck シミュレーター](development.md#実機なしで-stream-deck-の通信を試す) |
 | Windows / macOS のパッケージを作る | [ビルドと配布](build.md) |
 | 通信方式・接続保護・復旧を調べる | [通信設計と最適化の記録](../COMMUNICATION.md) |
 | 日本語・英語の表示を編集する | [翻訳ガイド](../locales/README.md) |
