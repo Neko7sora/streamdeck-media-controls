@@ -583,6 +583,49 @@ test("Playback actions operate the session last sent to the display and reject r
   }
   delete driver.audioById;
   const seeking=driver.instances.find(x=>x.constructor.name==="NowPlayingDial");
+  // Host settings can lag behind two holds, an inspector edit, or a profile switch.
+  {
+    const writes=[],initial={seekStep:10},next={...initial,mediaTarget:"B"};
+    let gate=Promise.withResolvers();
+    const instance={id:"cycling",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;},
+      async setSettings(settings){writes.push(settings);await gate.promise;}};
+    const hold=()=>seeking.onTouchTap({action:instance,payload:{settings:initial,tapPos:[100,30],hold:true}});
+    const settle=async()=>{while(seeking.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    driver.current=a;driver.sessions=[a,b];
+    seeking.actions.push(instance);
+    await seeking.onWillAppear({action:instance,payload:{settings:initial}});await settle();
+    const beforeAlerts=alerts,failed=hold(),retry=hold();
+    await nextTurn();
+    assert.deepEqual(writes,[next],"only one save may be in flight for this dial");
+    await seeking.onDialDown({action:instance,payload:{settings:next}});
+    assert.equal(driver.commands.at(-1).session_id,"A","playback still follows the visible session during a save");
+    gate.reject(Error("save failed"));
+    gate=Promise.withResolvers();gate.resolve();
+    await Promise.all([failed,retry]);await settle();
+    assert.equal(alerts,beforeAlerts+1);
+    assert.deepEqual(writes,[next,next],"a failed hold cannot skip a session or prevent retry");
+    assert.equal(seeking.displayedSessions.get(instance.id),"B");
+
+    gate=Promise.withResolvers();
+    const pending=hold(),queued=hold();
+    await nextTurn();
+    seeking.onDidReceiveSettings({action:instance,payload:{settings:{mediaTarget:"A",seekStep:30}}});
+    gate.resolve();await Promise.all([pending,queued]);await settle();
+    assert.equal(writes.length,3,"old holds must not overwrite a newer inspector edit");
+    assert.equal(seeking.displayedSessions.get(instance.id),"A");
+
+    gate=Promise.withResolvers();
+    const old=hold(),discarded=hold();
+    await nextTurn();
+    assert.deepEqual(writes.at(-1),{mediaTarget:"B",seekStep:30});
+    seeking.onWillDisappear({action:instance});
+    await seeking.onWillAppear({action:instance,payload:{settings:initial}});
+    gate.resolve();await Promise.all([old,discarded]);await settle();
+    assert.equal(writes.length,4,"a queued hold belongs to the original appearance");
+    assert.equal(seeking.displayedSessions.get(instance.id),"A");
+    seeking.onWillDisappear({action:instance});
+    seeking.actions.splice(seeking.actions.indexOf(instance),1);
+  }
   const seekMedia={...a,playback_state:"paused",controls:{toggle:true,seek:true},timeline:{position_sec:50,start_sec:0,end_sec:100,min_seek_sec:0,max_seek_sec:100}};
   driver.sessions=[seekMedia,b];driver.current=seekMedia;
   const dial={async setFeedbackLayout(){},id:"seek-dial",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;}};

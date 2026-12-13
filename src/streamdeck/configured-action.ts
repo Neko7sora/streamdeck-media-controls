@@ -4,10 +4,11 @@ import {ScrollingText} from "../rendering/scrolling-text.js";
 import {DISPLAY_UPDATE_INTERVAL_MS} from "../rendering/display-guidelines.js";
 import {notifySettingsChanged} from "./property-inspector.js";
 
+type Appearance={settings:Settings;inspectorRevision:number;writes:Promise<void>};
+
 export abstract class ConfiguredAction extends SingletonAction<Settings> {
-  private readonly settings=new Map<string,Settings>();
   // A reused action ID must not accept asynchronous work from its previous appearance.
-  private readonly appearances=new Map<string,symbol>();
+  private readonly appearances=new Map<string,Appearance>();
   private readonly hashes=new Map<string,Map<string,string>>();
   private readonly renderedAt=new Map<string,number>();
   protected readonly scrolling=new ScrollingText();
@@ -15,9 +16,25 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
   private readonly displayedRouting=new Map<string,Pick<Settings,"audioTarget"|"globalKeys"|"dialMode"|"seekStep"|"showProgress">>();
   private refreshing=false;
   private dirty=false;
-  override async onWillAppear(ev:WillAppearEvent<Settings>):Promise<void> {this.appearances.set(ev.action.id,Symbol());this.settings.set(ev.action.id,ev.payload.settings);this.hashes.delete(ev.action.id);this.displayedSessions.delete(ev.action.id);this.displayedRouting.delete(ev.action.id);this.scrolling.clear(ev.action.id);this.refresh();}
-  override onWillDisappear(ev:WillDisappearEvent<Settings>):void {this.appearances.delete(ev.action.id);this.settings.delete(ev.action.id);this.hashes.delete(ev.action.id);this.renderedAt.delete(ev.action.id);this.displayedSessions.delete(ev.action.id);this.displayedRouting.delete(ev.action.id);this.scrolling.clear(ev.action.id);}
-  override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {this.settings.set(ev.action.id,ev.payload.settings);this.hashes.delete(ev.action.id);this.refresh();}
+  override async onWillAppear(ev:WillAppearEvent<Settings>):Promise<void> {
+    const id=ev.action.id;
+    this.appearances.set(id,{settings:ev.payload.settings,inspectorRevision:0,writes:Promise.resolve()});
+    this.hashes.delete(id);this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
+    this.refresh();
+  }
+  override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
+    const id=ev.action.id;
+    this.appearances.delete(id);this.hashes.delete(id);this.renderedAt.delete(id);
+    this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
+  }
+  override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {
+    const appearance=this.appearances.get(ev.action.id);
+    if(!appearance) return;
+    appearance.inspectorRevision++;
+    appearance.settings=ev.payload.settings;
+    this.hashes.delete(ev.action.id);
+    this.refresh();
+  }
   protected async render(_instance:Instance,_settings:Settings,_isCurrent:()=>boolean=()=>true,_isVisible:()=>boolean=_isCurrent):Promise<unknown> {return null;}
   protected displaySession(instance:Instance,session:string|undefined):void {this.displayedSessions.set(instance.id,session||"unavailable");}
   protected displayRouting(instance:Instance,settings:Settings):void {
@@ -30,7 +47,25 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
     // Commit targets and command modes only after their display update succeeds.
     return {...settings,...routing,mediaTarget:this.displayedSessions.get(instance.id)??"unavailable"};
   }
-  protected async saveSettings(instance:Instance,settings:Settings):Promise<void> {await instance.setSettings(settings);this.settings.set(instance.id,settings);this.hashes.delete(instance.id);this.refresh();await notifySettingsChanged(instance,settings);}
+  protected updateSettings(instance:Instance,update:(current:Settings)=>Settings):Promise<void> {
+    const appearance=this.appearances.get(instance.id);
+    if(!appearance) throw new Error("Displayed action unavailable");
+    const revision=appearance.inspectorRevision;
+    const isCurrent=()=>this.appearances.get(instance.id)===appearance&&appearance.inspectorRevision===revision;
+    // Gestures may arrive with the same host snapshot before the first write or redraw finishes.
+    const write=appearance.writes.then(async()=>{
+      if(!isCurrent()) return;
+      const settings=update(appearance.settings);
+      await instance.setSettings(settings);
+      if(!isCurrent()) return;
+      appearance.settings=settings;
+      this.hashes.delete(instance.id);
+      this.refresh();
+      await notifySettingsChanged(instance,settings);
+    });
+    appearance.writes=write.catch(()=>{});
+    return write;
+  }
   protected changed(instance:Instance,payload:unknown,part="default"):boolean {
     let hashes=this.hashes.get(instance.id);
     if(!hashes) {hashes=new Map();this.hashes.set(instance.id,hashes);}
@@ -52,11 +87,11 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
       }
     }
     if(this.appearances.get(instance.id)!==appearance) return;
-    const settings=this.settings.get(instance.id);
+    const settings=appearance.settings;
     // A completed send still determines the visible target if settings changed
     // in flight. Only a different appearance invalidates that successful send.
     const isVisible=()=>this.appearances.get(instance.id)===appearance;
-    try {await this.render(instance,settings??{},()=>isVisible()&&this.settings.get(instance.id)===settings,isVisible);}
+    try {await this.render(instance,settings??{},()=>isVisible()&&appearance.settings===settings,isVisible);}
     catch(e) {this.hashes.delete(instance.id);streamDeck.logger.warn(`Display update: ${String(e)}`);}
     if(this.appearances.get(instance.id)===appearance) this.renderedAt.set(instance.id,performance.now());
   }

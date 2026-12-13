@@ -106,6 +106,40 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
   assert.ok(!frames.some(f => f.message.event === "showAlert"));
 });
 
+test("alternating the dial and seek keys moves one step from the last paused position", async t => {
+  const {wait, send, context} = await openDeck(t);
+  const dial = "now-playing-dial";
+  async function position(after) {
+    const update = await wait("setFeedback", dial, m => !!m.payload.position, after);
+    return update.payload.position;
+  }
+  assert.equal(await position(0), "1:12 / 4:00");
+  await wait("setImage", "seek-backward");
+  const turn = () => send("dialRotate", {context:context(dial), ticks:1, pressed:false});
+  assert.equal(await position(turn()), "1:17 / 4:00");
+  const back = send("keyDown", {context:context("seek-backward")});
+  send("keyUp", {context:context("seek-backward")});
+  assert.equal(await position(back), "1:12 / 4:00");
+  assert.equal(await position(turn()), "1:17 / 4:00");
+});
+
+test("consecutive holds advance the selection even before the dial redraws", async t => {
+  const {wait, send, context, inspect} = await openDeck(t);
+  const dial = "now-playing-dial";
+  await wait("setFeedback", dial);
+  const {post} = await inspect(dial);
+  post("setSettings", {seekStep:10});
+  await wait("setFeedback", dial, m => m.payload.volume === "±10s");
+  const hold = () => send("touchTap", {context:context(dial), tapPos:[70,30], hold:true});
+  const start = hold();
+  hold();
+  const first = await wait("setSettings", dial, () => true, start);
+  const second = await wait("setSettings", dial, m => m !== first, start);
+  assert.deepEqual(first.payload, {seekStep:10, mediaTarget:"demo-1"});
+  assert.deepEqual(second.payload, {seekStep:10, mediaTarget:"demo-0"});
+  await wait("setFeedback", dial, m => m.payload.position === "1:12 / 4:00", start);
+});
+
 test("four encoders keep distinct contexts, feedback and saved settings for repeated actions", async t => {
   const {frames, wait, send, context, inspect} = await openDeck(t);
   const names = ["now-playing-dial", "volume-dial", "now-playing-dial #3", "volume-dial #4"];

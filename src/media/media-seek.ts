@@ -27,29 +27,38 @@ export function seekPosition(media: MediaItem | null, position: number): number 
 }
 
 type PendingSeek = {
-  track: string; sample: string; target: number; destination: number; touched: number; sent?: number; running?: Promise<void>;
+  control: string; track: string; sample: string; target: number; destination: number; touched: number; sent?: number; running?: Promise<void>;
 };
 
-/** Serialize seeks within each control or group of controls sharing a target. */
+/** Keys, dials and taps on the same session share one accumulated destination. */
 export class MediaSeeking {
   private readonly pending = new Map<string, PendingSeek>();
   private readonly running = new Map<string, Promise<void>>();
 
-  clear(id: string): void {this.pending.delete(id);}
-
-  seekBy(id: string, media: MediaItem | null, delta: number,
-    send: (position: number) => Promise<void>, now = Date.now()): Promise<void> {
-    return this.move(id, media, delta, true, send, now);
+  clear(control: string): void {
+    // Only the control that supplied the latest destination can cancel it.
+    for (const [session, state] of this.pending) {
+      if (state.control === control) this.pending.delete(session);
+    }
   }
 
-  seekTo(id: string, media: MediaItem | null, position: number,
+  seekBy(control: string, media: MediaItem | null, delta: number,
     send: (position: number) => Promise<void>, now = Date.now()): Promise<void> {
-    return this.move(id, media, position, false, send, now);
+    return this.move(control, media, delta, true, send, now);
   }
 
-  private async move(id: string, media: MediaItem | null, value: number, relative: boolean,
+  seekTo(control: string, media: MediaItem | null, position: number,
+    send: (position: number) => Promise<void>, now = Date.now()): Promise<void> {
+    return this.move(control, media, position, false, send, now);
+  }
+
+  private async move(control: string, media: MediaItem | null, value: number, relative: boolean,
     send: (position: number) => Promise<void>, now: number): Promise<void> {
-    if (!media || !Number.isFinite(value)) throw new Error("Seek unavailable");
+    if (!media?.session_id || !Number.isFinite(value)) throw new Error("Seek unavailable");
+    const session = media.session_id;
+    let state = this.pending.get(session);
+    // A control moving to a different session must abandon any queued move on its old one.
+    if (state?.control !== control) this.clear(control);
     const position = relative ? playbackPosition(media, now) : value;
     if (position === null) throw new Error("Playback position unavailable");
     const track = trackIdentity(media);
@@ -58,14 +67,14 @@ export class MediaSeeking {
     const timeline = (media.source === "chrome" || media.source === "macos") && media.playback_state === "paused" && media.timeline
       ? {...media.timeline, updated_at: undefined} : media.timeline;
     const sample = JSON.stringify([timeline, media.playback_state, media.playback_rate, media.browser_media?.seekable_ranges]);
-    let state = this.pending.get(id);
     // A tap replaces waiting ticks, but still waits for the in-flight command.
     if (!relative || !state || state.track !== track || (!state.running && (state.sample !== sample || now - state.touched > 2000))) {
-      state = {track, sample, target: position, destination: position, touched: now};
+      state = {control, track, sample, target: position, destination: position, touched: now};
     }
     const requested = relative ? state.target + value : value;
     const destination = seekPosition(media, requested);
-    this.pending.set(id, state);
+    state.control = control;
+    this.pending.set(session, state);
     // A sample already seen during this gesture must not reset the accumulated
     // target after the in-flight command completes.
     state.sample = sample;
@@ -77,7 +86,7 @@ export class MediaSeeking {
     if (state.running) return state.running;
     if (state.sent === destination) return;
     const current = state;
-    const previous = this.running.get(id);
+    const previous = this.running.get(session);
     const operation = (async () => {
       // A replaced or cleared target can still have an in-flight command.
       // Wait for it without carrying its failure into the new target.
@@ -85,13 +94,13 @@ export class MediaSeeking {
       try {
         let sent: number;
         do {
-          if (this.pending.get(id) !== current) return;
+          if (this.pending.get(session) !== current) return;
           sent = current.destination;
           await send(sent);
           current.sent = sent;
         } while (current.destination !== sent);
       } catch (error) {
-        if (this.pending.get(id) === current) this.pending.delete(id);
+        if (this.pending.get(session) === current) this.pending.delete(session);
         throw error;
       } finally {
         // Stop accepting ticks as soon as the loop exits, before its caller resumes.
@@ -99,10 +108,10 @@ export class MediaSeeking {
       }
     })();
     current.running = operation;
-    this.running.set(id, operation);
+    this.running.set(session, operation);
     try {await operation;}
     finally {
-      if (this.running.get(id) === operation) this.running.delete(id);
+      if (this.running.get(session) === operation) this.running.delete(session);
     }
   }
 }

@@ -8,7 +8,7 @@ import {displayTitle,formatPlaybackTime,progress} from "../media/media-model.js"
 import type {WillDisappearEvent,DidReceiveSettingsEvent} from "@elgato/streamdeck";
 import {availableSessions} from "../media/media-state.js";
 import {sessionArtwork,applicationIcon} from "../rendering/artwork.js";
-import {MediaSeeking,trackIdentity} from "../media/media-seek.js";
+import {type MediaSeeking,trackIdentity} from "../media/media-seek.js";
 import {isSeekTouch} from "../rendering/display-guidelines.js";
 
 const EMPTY_ICON="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=";
@@ -16,8 +16,8 @@ const playbackLabel=(state?:string)=>({playing:t("playback.playing"),paused:t("p
 @action({UUID:`${UUID}.now-playing-dial`})
 export class NowPlayingDial extends ConfiguredAction {
   private readonly layoutWidths = new Map<string,number>();
-  private readonly seeking=new MediaSeeking();
   private readonly displayedTimelines=new Map<string,{track:string;start:number;duration:number}>();
+  constructor(private readonly seeking:MediaSeeking) {super();}
   override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
     this.seeking.clear(ev.action.id);
     this.layoutWidths.delete(ev.action.id);
@@ -80,14 +80,19 @@ export class NowPlayingDial extends ConfiguredAction {
   override async onTouchTap(ev:TouchTapEvent<Settings>):Promise<void> {
     await guarded(ev.action,async()=>{
       const settings=this.displayedSettings(ev.action,ev.payload.settings);
-      const m=currentMedia(settings.mediaTarget), [x,y]=ev.payload.tapPos;
       if(ev.payload.hold) {
-        const sessions=availableSessions(), index=sessions.findIndex(s=>s.session_id===m?.session_id);
-        if(!sessions.length) throw new Error("No sessions");
         this.seeking.clear(ev.action.id);
-        await this.saveSettings(ev.action,{...ev.payload.settings,mediaTarget:sessions[(index+1)%sessions.length]!.session_id});
+        await this.updateSettings(ev.action,current=>{
+          const sessions=availableSessions().filter(s=>s.session_id);
+          if(!sessions.length) throw new Error("No sessions");
+          // Start automatic selection at the displayed session, then follow each saved selection.
+          const selected=current.mediaTarget&&current.mediaTarget!=="auto"?current.mediaTarget:settings.mediaTarget;
+          const index=sessions.findIndex(s=>s.session_id===selected);
+          return {...current,mediaTarget:sessions[(index+1)%sessions.length]!.session_id};
+        });
         return;
       }
+      const m=currentMedia(settings.mediaTarget), [x,y]=ev.payload.tapPos;
       if(isSeekTouch(x,y)&&settings.showProgress!==false) {
         const timeline=this.displayedTimelines.get(ev.action.id);
         if(!m?.controls?.seek||!timeline) throw new Error("Seek unavailable");

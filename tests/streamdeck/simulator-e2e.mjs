@@ -150,6 +150,10 @@ try {
   await inspector.locator("#appearance-settings summary").click();
   await inspector.locator("#show-artwork").uncheck();
   await screen.locator('[data-field="artwork"]').waitFor({state:"hidden"});
+  await screen.dblclick({modifiers:["Shift"]});
+  await inspector.locator("#media option[value='demo-0']:checked").waitFor({state:"attached"});
+  assert.equal(await inspector.locator("#seek-step").inputValue(), "10");
+  assert.equal(await inspector.locator("#show-artwork").isChecked(), false);
   await screen.click({delay:550});
   await inspector.locator("#media option[value='demo-1']:checked").waitFor({state:"attached"});
   await button("通信ログ").click();

@@ -23,6 +23,30 @@ test('rapid ticks accumulate and coalesce while one seek is pending',async()=>{
  assert.equal(sent.at(-1),85);
 });
 
+test('keys and dials share in-flight seeks only within the same session',async()=>{
+ const seeking=new MediaSeeking(),sent=[],gate=Promise.withResolvers();
+ const send=async position=>{sent.push(['A',position]);await gate.promise;};
+ const first=seeking.seekBy('dial',media,5,send,10000);
+ const back=seeking.seekBy('back',media,-10,send,10001);
+ seeking.clear('dial'); // The key now owns the queued destination.
+ await seeking.seekBy('other',{...media,session_id:'B'},10,async p=>sent.push(['B',p]),10002);
+ assert.deepEqual(sent,[['A',55],['B',60]]);
+ gate.resolve();
+ await Promise.all([first,back]);
+ assert.deepEqual(sent,[['A',55],['B',60],['A',45]]);
+});
+
+test('a dial changing sessions drops its queued seek on the old session',async()=>{
+ const seeking=new MediaSeeking(),sent=[],gate=Promise.withResolvers();
+ const send=async position=>{sent.push(['A',position]);await gate.promise;};
+ const first=seeking.seekBy('key',media,5,send,10000);
+ const queued=seeking.seekTo('dial',media,80,send,10001);
+ const switched=seeking.seekBy('dial',{...media,session_id:'B'},-5,async p=>sent.push(['B',p]),10002);
+ gate.resolve();
+ await Promise.all([first,queued,switched]);
+ assert.deepEqual(sent,[['A',55],['B',45]]);
+});
+
 test('position samples observed while seeking do not discard later accumulated ticks',async()=>{
  const dial=new MediaSeeking(),sent=[];let release;
  const send=async position=>{sent.push(position);if(sent.length===1) await new Promise(resolve=>{release=resolve;});};

@@ -1,7 +1,7 @@
 import {action,type KeyDownEvent,type DidReceiveSettingsEvent,type WillDisappearEvent} from "@elgato/streamdeck";
 import {t} from "../localization.js";
 import {formatPlaybackTime,progress} from "../media/media-model.js";
-import {MediaSeeking,trackIdentity} from "../media/media-seek.js";
+import {type MediaSeeking,trackIdentity} from "../media/media-seek.js";
 import {currentMedia} from "../media/media-state.js";
 import {controlImage} from "../rendering/control-image.js";
 import {mediaTargetName} from "../rendering/control-display.js";
@@ -33,26 +33,18 @@ export class PlaybackTime extends ConfiguredAction {
   }
 }
 
-// Forward and backward keys targeting the same session share an in-flight seek.
-const seeking=new MediaSeeking();
-const keyTargets=new Map<string,string>();
-function releaseTarget(id:string):void {
-  const target=keyTargets.get(id);
-  if(target===undefined) return;
-  keyTargets.delete(id);
-  if(![...keyTargets.values()].includes(target)) seeking.clear(target);
-}
-
 abstract class SeekKey extends ConfiguredAction {
   protected abstract readonly command:"seek-forward"|"seek-backward";
 
+  constructor(private readonly seeking:MediaSeeking) {super();}
+
   override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
-    releaseTarget(ev.action.id);
+    this.seeking.clear(ev.action.id);
     super.onWillDisappear(ev);
   }
 
   override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {
-    releaseTarget(ev.action.id);
+    this.seeking.clear(ev.action.id);
     super.onDidReceiveSettings(ev);
   }
 
@@ -81,13 +73,9 @@ abstract class SeekKey extends ConfiguredAction {
       const settings=this.displayedSettings(ev.action,ev.payload.settings);
       const media=currentMedia(settings.mediaTarget);
       if(!media?.session_id) throw new Error("Selected media session unavailable");
-      if(keyTargets.get(ev.action.id)!==media.session_id) {
-        releaseTarget(ev.action.id);
-        keyTargets.set(ev.action.id,media.session_id);
-      }
       const track=trackIdentity(media);
       const delta=(this.command==="seek-forward"?1:-1)*seekStep(settings);
-      await seeking.seekBy(media.session_id,media,delta,position=>seek(settings,track,position));
+      await this.seeking.seekBy(ev.action.id,media,delta,position=>seek(settings,track,position));
     });
   }
 }
