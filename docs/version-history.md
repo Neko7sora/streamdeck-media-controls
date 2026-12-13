@@ -1,5 +1,17 @@
 # リリース履歴
 
+## 1.1.1
+
+Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
+
+- 再生時間を表示するキーと、指定した秒数だけ前後に移動するキーを追加しました。再生コントロールに表示する項目も個別に選べます。
+- キーとダイヤルを交互に使ったときのシーク位置のずれ、長押しの取りこぼし、進捗バーの表示とタップ位置のずれを修正しました。
+- macOS で再生状態の取得中に操作が遅れる問題と、一時停止中にシーク量がリセットされる問題を修正しました。
+
+### Chrome 拡張の配布状況
+
+Chrome 拡張 1.1.1 を公開しました。前の曲・次の曲の操作に対応するサイトで、Chrome の Media Session を通じて曲を切り替えられます。macOS での連携にはプラグインと拡張の両方で 1.1.0 以降が必要です。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
+
 ## 1.1.0
 
 2026-12-09 に Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。Stream Deck 7.1 以降が必要です。ストアでは「Version 1.1」と表示されます。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
@@ -10,8 +22,6 @@
 - ローカル Chrome ブリッジの HTTPS を、ML-DSA-65 証明書とハイブリッド鍵交換を使う方式に更新。
 
 以前の版で Chrome 連携を使っていた場合は、プラグインを更新して「Chrome 連携を登録」を実行し、Chrome を完全に終了してから起動し直してください。[詳しい更新手順](faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
-
-### Chrome 拡張の配布状況
 
 Chrome 拡張 1.1.0 は公開済みです。掲載ページの更新日は 2026-12-09 です。macOS で使うには、Media Controls プラグイン 1.1.0 以降が必要です。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
 

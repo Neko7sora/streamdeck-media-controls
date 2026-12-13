@@ -1,6 +1,6 @@
 # macOS での利用と検証
 
-Media Controls 1.1.0 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降に対応します。プラグインをインストールし、Stream Deck アプリで Media Controls のアクションをキーまたはダイヤルに追加してください。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
+Media Controls 1.1.1 は macOS 13 以降（Apple Silicon／Intel）と Stream Deck 7.1 以降に対応します。プラグインをインストールし、Stream Deck アプリで Media Controls のアクションをキーまたはダイヤルに追加してください。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
 
 ## 対応範囲
 

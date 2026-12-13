@@ -12,7 +12,7 @@ Control media playback and volume from Stream Deck on Windows and macOS. See ava
 2. Stream Deck アプリで Media Controls のアクションをキーまたはダイヤルに追加します。
 3. メディアを再生します。必要に応じて、アクションの設定で再生対象や音量対象を選びます。
 
-v1.1.0 は Windows 11 以降（x64）と macOS 13 以降（Apple Silicon／Intel）に対応します。Stream Deck 7.1 以降が必要です。ダイヤル操作には Stream Deck + が必要です。macOS での再生操作は Music と Spotify、音量操作はシステム出力に対応します。[macOS での利用と検証](docs/macos.md)
+v1.1.1 は Windows 11 以降（x64）と macOS 13 以降（Apple Silicon／Intel）に対応します。Stream Deck 7.1 以降が必要です。ダイヤル操作には Stream Deck + が必要です。macOS での再生操作は Music と Spotify、音量操作はシステム出力に対応します。[macOS での利用と検証](docs/macos.md)
 
 Requires Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), and Stream Deck 7.1 or later. Dial actions require Stream Deck +. [Setup guide in English](docs/marketplace/setup.md)
 

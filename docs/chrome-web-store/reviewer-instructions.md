@@ -1,6 +1,6 @@
 # Chrome Web Store reviewer instructions
 
-These instructions are for reviewing extension version 1.1.0 with the Media Controls 1.1.0 plugin on Windows or macOS. The plugin is available from the Elgato Marketplace. The extension provides media observation, image processing, local transfer and supported HTML media playback commands. [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc) · [Extension release status (Japanese)](../version-history.md#chrome-拡張の配布状況)
+These instructions are for reviewing extension version 1.1.1 with the Media Controls 1.1.1 plugin on Windows or macOS. The plugin is available from the Elgato Marketplace. The extension provides media observation, image processing, local transfer and supported HTML media playback commands. [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc) · [Extension release status (Japanese)](../version-history.md#chrome-拡張の配布状況)
 
 ## Publisher preparation for an update
 
@@ -11,14 +11,14 @@ These instructions are for reviewing extension version 1.1.0 with the Media Cont
 
 ## Requirements and access
 
-Use Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), Chrome 111 or later, Stream Deck software 7.1 or later, a Stream Deck device and the Media Controls 1.1.0 plugin. Now Playing + dial and seek tests require Stream Deck +. The extension needs the companion to display media and receive device commands.
+Use Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), Chrome 111 or later, Stream Deck software 7.1 or later, a Stream Deck device and the Media Controls 1.1.1 plugin. Now Playing + dial and seek tests require Stream Deck +. The extension needs the companion to display media and receive device commands.
 
 No extension account, subscription, license key or paid website account is required. Stream Deck hardware is a separate prerequisite. Host registration through the plugin uses Stream Deck's bundled Node.js runtime, requires no separate Node.js installation and does not request administrator access. Manual registration from source instead requires Node.js 26 or later.
 
 ## Test steps and expected behavior
 
 1. Install Media Controls from the Elgato Marketplace, or use the matching `.streamDeckPlugin` package provided for the update under review. Add a Media Controls **Play / Pause** action to a key and start the plugin.
-2. Install the extension version under review. Version 1.1.0 is available on the Chrome Web Store. Open its toolbar popup or options. Sending must be disabled on a fresh installation, and the disclosure must explain the data sent to the local plugin and the external artwork requests. The **Data and privacy** link opens the bundled policy, including Limited Use and deletion instructions. [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
+2. Install the extension version under review. Version 1.1.1 is available on the Chrome Web Store. Open its toolbar popup or options. Sending must be disabled on a fresh installation, and the disclosure must explain the data sent to the local plugin and the external artwork requests. The **Data and privacy** link opens the bundled policy, including Limited Use and deletion instructions. [Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
 3. Open **First-time setup** in this extension's popup or options. Confirm the automatically displayed name, version and 32-character ID, then click **Copy ID**. In the Stream Deck action settings, enter that ID and click **Register Chrome integration**. Only that explicitly entered ID is authorized. Registration writes the current user's Native Messaging host entry and local bridge files; no registry editing by the reviewer is needed.
 4. Enable **Enable sending from the browser** in the extension and click **Save**. The connection should become **Connected to Stream Deck**. If the companion or registered host is absent, the popup must show a disconnected state; this does not demonstrate a working bridge.
 5. Open a normal HTTP/HTTPS page with an accessible HTML `<audio>` or `<video>` element and media metadata, reload it after setup and start playback using the page's controls. No login-only or DRM-protected test service is required. In the Stream Deck action settings, explicitly select the browser media target. Available metadata and artwork should appear on the device. Missing site metadata is left unavailable.

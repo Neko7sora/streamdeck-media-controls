@@ -6,7 +6,7 @@ Media Controls processes media information on your computer to display it on Str
 
 ## Information used
 
-On Windows, the plugin reads available media session identifiers, app identifiers and icons, titles, artists, albums, artwork, playback state, timeline and controls. It reads system output and per-app audio-session information such as app names, process identifiers, volume and mute state. On macOS, version 1.1.0 reads available track metadata and playback state from Music and Spotify using macOS Automation, along with system output volume and mute state. These live media snapshots and image caches are held in process memory, with bounded caches; they are not saved as a media history.
+On Windows, the plugin reads available media session identifiers, app identifiers and icons, titles, artists, albums, artwork, playback state, timeline and controls. It reads system output and per-app audio-session information such as app names, process identifiers, volume and mute state. On macOS, version 1.1.1 reads available track metadata and playback state from Music and Spotify using macOS Automation, along with system output volume and mute state. These live media snapshots and image caches are held in process memory, with bounded caches; they are not saved as a media history.
 
 Stream Deck stores the settings you choose for each action, including selected target identifiers, display options and dial behavior, in its profiles. The plugin and its SDK write local diagnostic logs; errors may include local paths and identifiers. Review logs before sharing them. Stream Deck itself is provided by Elgato and has its own data practices.
 

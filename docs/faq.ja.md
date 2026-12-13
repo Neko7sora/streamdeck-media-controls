@@ -12,7 +12,7 @@ Stream Deck からメディアの再生／一時停止・停止・前へ／次�
 
 ### Q2. どの環境で使えますか？
 
-v1.1.0 は Windows 11 以降（x64）と macOS 13 以降（Apple Silicon／Intel）に対応します。Stream Deck 7.1 以降が必要です。ダイヤル操作には Stream Deck +、任意の Chrome 連携には Chrome 111 以降が必要です。[macOS での利用と検証](macos.md)
+v1.1.1 は Windows 11 以降（x64）と macOS 13 以降（Apple Silicon／Intel）に対応します。Stream Deck 7.1 以降が必要です。ダイヤル操作には Stream Deck +、任意の Chrome 連携には Chrome 111 以降が必要です。[macOS での利用と検証](macos.md)
 
 ### Q3. どうやって使い始めますか？
 
