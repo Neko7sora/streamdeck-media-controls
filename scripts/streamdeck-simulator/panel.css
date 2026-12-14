@@ -276,3 +276,15 @@ iframe { border: 0; position: absolute; width: 100%; height: 100%; border-radius
   #name { font-size: 12px; }
 }
 @media (prefers-reduced-motion:reduce) { .knob::after, .deck button { transition: none; } }
+
+/* The website embeds the same connected panel and can expose the monitor in place. */
+.compact header, .compact .monitor { display: none; }
+.compact main { grid-template-columns: minmax(0, 1fr); }
+.compact #stage { flex: 1; min-height: 0; height: auto; }
+.compact #help { padding: 6px 10px 12px; font-size: 12px; }
+.compact header:has(#connection:not(.online)) { display: flex; }
+.compact header h1 { display: none; }
+@media (max-width: 340px) {
+  .compact h2 { font-size: 12px; }
+  .compact .device .toolbar { gap: 4px; padding-inline: 5px; }
+}

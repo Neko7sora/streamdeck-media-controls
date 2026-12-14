@@ -1,3 +1,4 @@
+import {openPanel, loadInspector} from "./transport.js";
 import {setModel, positionKey, positionDial, tapPosition} from "./device.js";
 
 const $ = id => document.getElementById(id);
@@ -5,8 +6,7 @@ const send = (event, options = {}) => {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({event, ...options}));
 };
 
-const token = location.hash.slice(1);
-const socket = new WebSocket("ws://" + location.host + "/panel", token || "no-token");
+const socket = openPanel();
 const visible = new Map();
 const keys = [], dials = [];
 let selected, paused = false;
@@ -258,7 +258,7 @@ function mountInspector({uuid, info, actionInfo}) {
     frame.contentWindow.connectElgatoStreamDeckSocket(location.port, uuid, "registerPropertyInspector",
       JSON.stringify(info), JSON.stringify(actionInfo));
   };
-  frame.src = "/ui/settings.html";
+  loadInspector(frame);
   $("inspector").replaceChildren(frame);
 }
 

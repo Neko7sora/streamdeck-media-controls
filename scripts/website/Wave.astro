@@ -1,0 +1,15 @@
+<svg class="wave" viewBox="0 0 1440 600" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="ink">
+      <stop stop-color="#9765ff" stop-opacity="0"/>
+      <stop offset=".35" stop-color="#8868ff"/>
+      <stop offset=".75" stop-color="#416dff"/>
+      <stop offset="1" stop-color="#22c7fd"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#ink)" stroke-width=".9">
+    {Array.from({length:48}, (_, i) =>
+      <path d={`M0 ${400+i*3} C400 ${650-i*6} 500 ${-200+i*13} 830 ${265+i*4} S1270 ${540-i*12} 1440 ${85+i*5}`}/>
+    )}
+  </g>
+</svg>

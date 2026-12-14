@@ -66,6 +66,6 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
 export function startMediaPolling(onError:(s:string)=>void):()=>void {
   const stop=startNative(s=>{windows=s;publish();},onError);
   const interval=setInterval(()=>{chromeSessions();publish(false);},250);
-  interval.unref();
+  interval.unref?.();
   return ()=>{clearInterval(interval);stop();};
 }

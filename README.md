@@ -27,6 +27,7 @@ Chrome の再生情報や対応する操作を追加するには、任意の拡�
 ## ガイドとサポート / Guides and support
 
 - 操作・トラブル対応は [よくある質問](docs/faq.ja.md)、公開版の変更は [リリース履歴](docs/version-history.md) を参照してください。
+- [紹介サイト](website/index.html) はダウンロード後にブラウザで直接開けます。[静的サイトの配布・再生成](website/README.md)
 - Stream Deck + の 8 キーと 4 ダイヤルをブラウザで操作し、WebSocket 通信を確認できます。Node.js 26 以降で `npm ci`、`npm run streamdeck:simulate` を実行します。[シミュレーターの使い方](docs/development.md#実機なしで-stream-deck-の通信を試す)
   - 本体の正面図と 3D モデルは、Elgato が Elgato Marketplace で配布している [Stream Deck + STP](https://marketplace.elgato.com/product/render-asset-stream-deck-afa64cad-a62d-4962-be36-aa811310411c) から生成しました。
 - [開発・ビルド・貢献の手順](docs/README.md) · [公式資料](docs/README.md#公式資料)

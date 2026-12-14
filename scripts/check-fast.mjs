@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const steps = [
   ['repository consistency', ['scripts/check-consistency.mjs']],
   ['generated translations', ['scripts/build-locales.mjs', '--check']],
-  ...['chrome-extension', 'dev.n7s.media-controls.sdPlugin/ui', 'icue-widget/scripts', 'scripts/streamdeck-simulator'].flatMap(directory =>
+  ...['chrome-extension', 'dev.n7s.media-controls.sdPlugin/ui', 'icue-widget/scripts', 'scripts/streamdeck-simulator', 'scripts/website', 'website'].flatMap(directory =>
     readdirSync(new URL(`../${directory}/`, import.meta.url))
       .filter(file => /\.m?js$/.test(file)).sort()
       .map(file => [`syntax: ${directory}/${file}`, ['--check', `${directory}/${file}`]])),

@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+import {fileURLToPath} from "node:url";
+
+const site = new URL("../../website/", import.meta.url);
+const built = new URL("../dist/astro-site/", site);
+const hosted = "https://static.example/media-controls/";
+const browser = await chromium.launch({args:["--enable-gpu"]});
+async function checkCompatibility(page) {
+  const systems = page.locator(".systems");
+  assert.equal(await systems.locator("*:not(span, br)").count(), 0);
+  assert.match(await systems.textContent(), /Windows 11 以降（x64）\s*macOS 13 以降（Intel／Apple Silicon）/);
+}
+
+try {
+  const staticPage = await browser.newPage({javaScriptEnabled:false, offline:true});
+  await staticPage.goto(new URL("index.html", built).href);
+  assert.match(await staticPage.locator("h1").textContent(), /Media\s*Controls/);
+  assert.match(await staticPage.getByRole("link", {name:"無料でインストール"}).getAttribute("href"),
+    /^https:\/\/marketplace\.elgato\.com\//);
+  assert.equal(await staticPage.locator("iframe").isVisible(), false);
+  await checkCompatibility(staticPage);
+  await staticPage.close();
+  console.log("Astro HTML without JavaScript OK");
+
+  for (const mode of ["file", "standalone", "hosted"]) {
+    const direct = mode !== "hosted";
+    const start = mode === "standalone" ? new URL("../dist/media-controls.html", site).href :
+      direct ? new URL("index.html", site).href : hosted;
+    const page = await browser.newPage({hasTouch: mode === "hosted", locale:"ja-JP", viewport:{width:1280, height:850}});
+    page.setDefaultTimeout(6000);
+    const errors = [];
+    page.on("pageerror", e => { console.error(e); errors.push(e.message); });
+    page.on("console", m => {
+      if (m.type() === "error" || m.type() === "warning") {
+        console.error(m.text());
+        errors.push(m.text());
+      }
+    });
+    page.on("websocket", () => errors.push("Unexpected WebSocket"));
+    await page.route("**/*", route => {
+      const url = route.request().url();
+      if ((url === start && direct) || (mode === "file" && url.startsWith(site.href))) return route.continue();
+      if (!direct && url.startsWith(hosted)) {
+        const file = new URL(url.slice(hosted.length) || "index.html", built);
+        assert.ok(file.href.startsWith(built.href));
+        return route.fulfill({path:fileURLToPath(file)});
+      }
+      errors.push(url);
+      return route.abort();
+    });
+    if (direct) await page.context().setOffline(true);
+    await page.goto(start);
+    const panel = page.frameLocator("figure iframe");
+    const button = name => panel.getByRole("button", {name, exact:true});
+    const screen = button("now-playing-dial タッチ");
+    const system = button("volume-dial タッチ");
+    await system.getByText("42%").waitFor();
+    await checkCompatibility(page);
+    await button("volume-dial #4 タッチ").getByText("80%").waitFor();
+    await panel.locator("#keys img").nth(7).waitFor();
+    assert.equal(await panel.locator("#keys img").count(), 8);
+    assert.equal(await panel.locator(".knob").count(), 4);
+    assert.equal(await panel.locator(".screen").count(), 4);
+    await panel.locator("#front").evaluate(image => image.decode());
+    await panel.locator(".deck img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    const dialog = page.getByRole("dialog");
+    for (const name of ["使い方", "使い方を見る", "よくある質問"]) {
+      const trigger = page.getByRole("button", {name, exact:true});
+      await trigger.click();
+      await dialog.waitFor();
+      if (name === "よくある質問") {
+        await dialog.getByText(/Intel 搭載モデルと Apple Silicon 搭載モデル/).waitFor();
+        await dialog.getByText("Chrome 拡張は必要ですか？").click();
+        await dialog.getByText(/任意です/).waitFor();
+      } else {
+        await dialog.getByText(/Elgato Marketplace/).waitFor();
+      }
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({state:"hidden"});
+    }
+    await button("play-pause").click();
+    await screen.getByText("Playing").waitFor();
+    await button("now-playing-dial 押す").click();
+    await screen.getByText("Paused").waitFor();
+    await button("音量").click();
+    await button("volume-down").click();
+    await system.getByText("40%").waitFor();
+    await button("volume-dial 右に回す").click();
+    await system.getByText("42%").waitFor();
+    await button("volume-dial #4 押す").press("ArrowRight");
+    await button("volume-dial #4 タッチ").getByText("82%").waitFor();
+    await system.getByText("42%").waitFor();
+    const {width, height} = await screen.boundingBox();
+    await screen.click({position:{x:width * .75, y:height * .9}});
+    await screen.getByText(/^3:0[0-2] \/ 4:00$/).waitFor();
+    await button("拡大表示").click();
+    await panel.locator("#stage.zoomed").waitFor();
+    await button("拡大表示").click();
+    await button("3D 表示").click();
+    await panel.locator("#model").waitFor();
+    await button("3D 表示").click();
+    await page.locator("#expand").click();
+    assert.equal(await page.locator("#expand").getAttribute("aria-expanded"), "true");
+    await panel.locator("#frames").getByText("dialRotate").first().waitFor();
+    await button("アクション設定").click();
+    await panel.locator("#action").selectOption({label:"now-playing-dial"});
+    const inspector = panel.frameLocator("#inspector iframe");
+    await inspector.locator("#media option[value='demo-1']").waitFor({state:"attached"});
+    await inspector.locator("#seek-step").selectOption("10");
+    await screen.getByText("±10s").waitFor();
+    await inspector.locator("#appearance-settings summary").click();
+    await inspector.locator("#show-artwork").uncheck();
+    await screen.locator('[data-field="artwork"]').waitFor({state:"hidden"});
+    await button("切断").click();
+    await button("再接続").click();
+    await screen.getByText("±10s").waitFor();
+    await page.locator("#expand").click();
+    await button("stop").click();
+    await screen.getByText("Stopped").waitFor();
+    await button("seek-forward").click();
+    await screen.getByText("0:05 / 4:00").waitFor();
+    for (const width of [320, 390, 790, 800, 1440]) {
+      await page.setViewportSize({width, height:800});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.ok(await page.locator("nav").evaluate(nav =>
+        [...nav.querySelectorAll("*")].every(el => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1)
+      ), "Navigation should fit at " + width);
+      assert.ok(await panel.locator("html").evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(mode + " OK");
+  }
+} finally {
+  await browser.close();
+}

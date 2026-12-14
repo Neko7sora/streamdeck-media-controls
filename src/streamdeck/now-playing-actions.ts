@@ -32,7 +32,7 @@ export class NowPlayingDial extends ConfiguredAction {
     const artwork = s.showArtwork===false ? EMPTY_ICON : (await sessionArtwork(m,72,40)) ?? "imgs/actions/play-pause.png";
     if (!isCurrent()) return;
     // The renderer emits PNGs. Read only the IHDR dimensions to choose the feedback layout.
-    const header = artwork.startsWith("data:image/png;base64,") ? Buffer.from(artwork.slice(22,54),"base64") : undefined;
+    const header = s.showArtwork!==false && artwork.startsWith("data:image/png;base64,") ? Buffer.from(artwork.slice(22,54),"base64") : undefined;
     const width = s.showArtwork===false ? 0 : header && header.length>=24 ? Math.min(72,header.readUInt32BE(16)) : 40;
     const artistWidth = width ? 182-width : 188;
     const [title,artist]=await Promise.all([

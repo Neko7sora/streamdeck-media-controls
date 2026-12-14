@@ -1,0 +1,93 @@
+body { margin: 0 }
+.site {
+  --accent: #344bff;
+  width: min(88%, 1360px);
+  margin: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, "Hiragino Sans", sans-serif;
+  color: #11121a;
+}
+.site :is(header, footer, main, nav, .actions) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.site header { padding: 22px 0; border-bottom: 1px solid #dedfe9 }
+.brand { font-weight: 800; font-size: clamp(20px, 1.85vw, 28px); letter-spacing: -.035em }
+.site nav { gap: clamp(8px, 1.6vw, 28px) }
+.site main { flex: 1; position: relative; isolation: isolate; padding: 36px 0 }
+.wave {
+  position: absolute;
+  width: 74vw;
+  right: calc(50% - 50vw);
+  top: 41%;
+  transform: translateY(-50%);
+  opacity: .52;
+  z-index: -1;
+  pointer-events: none;
+}
+.site h1 {
+  margin: 0 0 .28em -.045em;
+  font-weight: 830;
+  font-size: min(8.8vw, 136px);
+  line-height: .92;
+  letter-spacing: -.038em;
+}
+.site section p { margin: 0; font-size: clamp(18px, 1.85vw, 29px); line-height: 1.6; font-weight: 650 }
+.site .actions { margin: 34px 0 22px; justify-content: start; gap: 12px; flex-wrap: wrap }
+.site .systems { color: #555966; font-size: 14px; line-height: 1.75 }
+.systems span { white-space: nowrap }
+.site figure { width: 49%; margin: 0; text-align: center }
+.site iframe { display: block; border: 0; width: 100%; height: min(43vw, 665px, 64vh); min-height: 430px }
+.site figcaption { display: flex; justify-content: center; margin-top: 8px }
+body:has(.expanded) { overflow: hidden }
+.site figure.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  width: 100%;
+  background: #101214;
+}
+.site .expanded iframe { flex: 1; min-height: 0 }
+.site .expanded figcaption { margin: 0; justify-content: flex-end; padding: 6px 18px }
+.site footer { flex-wrap: wrap; gap: 12px; padding: 22px 0; border-top: 1px solid #dedfe9; font-size: 13px; color: #555966 }
+.instructions { line-height: 1.8 }
+.instructions ol { padding-left: 1.5em }
+.instructions li { margin-bottom: 1em }
+@media (max-width: 880px) {
+  .site { width: 90% }
+  .site main { flex-direction: column; justify-content: center; gap: 36px }
+  .site h1 { font-size: min(17.7vw, 108px) }
+  .site section p { font-size: clamp(17px, 4.9vw, 24px) }
+  .site .actions { margin: 24px 0 18px; gap: 8px }
+  .site figure { width: min(100%, 520px) }
+  .site iframe { height: min(calc(88vw + 92px), 600px); min-height: 0 }
+  .wave { width: 100vw; top: 69% }
+}
+@media (max-width: 580px) {
+  .site header { padding: 18px 0 12px; flex-wrap: wrap; gap: 12px }
+  #navigation { width: 100% }
+  .site nav { gap: 0 }
+  .site footer { font-size: 11px }
+  .site .systems { font-size: 13px }
+}
+.short-label { display: none }
+@media (max-width: 370px) {
+  .long-label { display: none }
+  .short-label { display: inline }
+}
+.site footer a { color: inherit }
+.site iframe:not([srcdoc]) { display: none }
+#installation > a {
+  display: inline-block;
+  margin: 34px 0 22px;
+  padding: 12px 24px;
+  border-radius: 30px;
+  background: var(--accent);
+  color: white;
+  text-decoration: none;
+}

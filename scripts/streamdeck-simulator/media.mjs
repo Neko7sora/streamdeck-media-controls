@@ -63,11 +63,13 @@ export async function nativeCommand({command, target, delta, session_id, positio
     timeline.updated_at = now;
     clearTimeout(timers.get(media));
     if (media.playback_state === "playing") {
-      timers.set(media, setTimeout(() => {
+      const timer = setTimeout(() => {
         media.playback_state = "stopped";
         timeline.position_sec = timeline.end_sec;
         publish();
-      }, (timeline.end_sec - next) * 1000).unref());
+      }, (timeline.end_sec - next) * 1000);
+      timer.unref?.();
+      timers.set(media, timer);
     }
   }
   publish();

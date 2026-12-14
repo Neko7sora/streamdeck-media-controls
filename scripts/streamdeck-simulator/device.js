@@ -1,9 +1,11 @@
+import {loadMesh} from "./transport.js";
 import {plus, xl} from "./geometry.js";
 
 const $ = id => document.getElementById(id);
 const canvas = $("model"), toggle = $("view"), help = $("help");
 const stage = $("stage"), zoom = $("zoom");
 const hint = help.textContent;
+const plusImage = $("front").getAttribute("src");
 let geometry = plus;
 let {width, height} = geometry;
 
@@ -15,7 +17,7 @@ export function setModel(large) {
   geometry = large ? xl : plus;
   ({width, height} = geometry);
   stage.classList.toggle("xl", large);
-  $("front").src = large ? "/xl.webp" : "/plus.webp";
+  $("front").src = large ? "/xl.webp" : plusImage;
   canvas.setAttribute("aria-label", large ? "Stream Deck + XL の3Dモデル" : "Stream Deck + の3Dモデル");
 }
 
@@ -147,7 +149,7 @@ toggle.onclick = async () => {
   toggle.disabled = zoom.disabled = $("name").disabled = true;
   try {
     if (!draw) {
-      const [{renderer}, response] = await Promise.all([import("./model.js"), fetch(geometry === xl ? "/xl.mesh" : "/plus.mesh")]);
+      const [{renderer}, response] = await Promise.all([import("./model.js"), loadMesh(geometry === xl ? "/xl.mesh" : "/plus.mesh")]);
       if (!response.ok) throw new Error("Could not load model");
       draw = renderer(canvas, await response.arrayBuffer(), geometry === xl);
     }

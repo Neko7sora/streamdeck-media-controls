@@ -33,7 +33,7 @@ async function buildSimulator(directory) {
 
 function assets() {
   const files = new Map();
-  for (const file of ["index.html", "panel.js", "panel.css", "device.js", "geometry.js", "model.js", "plus.webp", "xl.webp",
+  for (const file of ["index.html", "panel.js", "transport.js", "panel.css", "device.js", "geometry.js", "model.js", "plus.webp", "xl.webp",
     "ui/settings.html", "ui/settings.js",
     "ui/localization.js", "ui/settings.css", "imgs/actions/play-pause.png"]) {
     const type = {html:"text/html", js:"text/javascript", css:"text/css", png:"image/png", webp:"image/webp"}[file.split(".").at(-1)];
