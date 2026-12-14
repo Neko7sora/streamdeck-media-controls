@@ -167,7 +167,13 @@ main { display: grid; grid-template-columns: 55% 45%; flex: 1; }
 #tools, .details button { margin-left: auto; font-size: clamp(13px, 1.04vw, 16px); gap: 10px; }
 #tools button { padding: .3em .72em; }
 #pause svg { stroke-width: 3; }
-#log { flex: 1 1 0px; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 40fr) minmax(0, 60fr); }
+#log { flex: 1 1 0px; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 40fr) minmax(0, 60fr); }
+.filters { display: flex; align-items: center; gap: .65em; padding: .75em 2.8% .35em; font-size: clamp(13px, 1vw, 16px); }
+.filters select, #search { border: 1px solid #59626a; border-radius: 6px; padding: .4em .55em; background: #191c1f; }
+#search { flex: 1; min-width: 0; color: inherit; font: inherit; }
+#search::placeholder, #count, #empty { color: var(--muted); }
+#count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#empty { text-align: center; padding: 2em .5em; font-size: 14px; }
 .columns {
   justify-content: normal;
   gap: 0;

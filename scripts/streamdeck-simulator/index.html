@@ -44,7 +44,7 @@
           <div id="dials"></div>
         </div>
       </div>
-      <p id="help" role="status">ホイールまたは ± で回転、クリックで押す。　曲名を長押しして再生対象を切り替えます。</p>
+      <p id="help" role="status">ホイールか ± で回転、クリックで押す。曲名の長押しで再生対象を切り替え。右クリックで設定。</p>
     </section>
     <section class="monitor" aria-label="通信と設定">
       <div class="toolbar">
@@ -64,8 +64,19 @@
         </div>
       </div>
       <div id="log">
+        <div class="filters">
+          <select id="kind" aria-label="ログの種類">
+            <option value="all">すべて</option>
+            <option value="input">操作のみ</option>
+            <option value="toPlugin">送信 →</option>
+            <option value="fromPlugin">受信 ←</option>
+            <option value="ui">設定画面</option>
+          </select>
+          <input id="search" type="search" aria-label="イベント・対象を検索" placeholder="イベント・対象を検索">
+          <span id="count" title="表示件数 / 保持件数">0 / 0</span>
+        </div>
         <div class="columns headings"><span>時刻</span><span>方向</span><span>イベント</span><span>対象</span></div>
-        <div id="frames" aria-label="WebSocket メッセージ"></div>
+        <div id="frames" aria-label="WebSocket メッセージ"><p id="empty">通信を待っています</p></div>
         <div class="details">
           <div>
             <h3>JSON</h3>

@@ -98,7 +98,6 @@ function addDial(i) {
   // Pointer coordinates retain subpixel precision. Click coordinates can be
   // rounded down by a whole CSS pixel, several display pixels in a tilted view.
   screen.onpointerup = event => { release = event; };
-  screen.oncontextmenu = event => event.preventDefault();
   screen.onclick = event => {
     const tapPos = event.detail === 0 ? [100, 50] : tapPosition(screen, release ?? event);
     const hold = event.shiftKey || (event.detail !== 0 && performance.now() - started >= 500);
@@ -143,7 +142,7 @@ function appear({context, payload:{controller, coordinates:{column, row}}}, name
   slot.controls.forEach((control, i) => {
     control.dataset.context = context;
     control.setAttribute("aria-label", labels[i]);
-    control.title = labels[i];
+    control.title = labels[i] + "（右クリックで設定）";
   });
   if (items) setLayout(slot, items);
   visible.set(context, slot);
@@ -213,6 +212,20 @@ function display({direction, message, target, items}) {
   }
 }
 
+$("stage").oncontextmenu = event => {
+  const control = event.target.closest("button[data-context]");
+  if (!control || control.disabled) return;
+  event.preventDefault();
+  // Touch long presses belong to the simulated device.
+  if (event.pointerType === "touch" || event.sourceCapabilities?.firesTouchEvents) return;
+  const context = control.dataset.context;
+  const changed = $("action").value !== context;
+  $("action").value = context;
+  if (!inspecting) showSettings(true);
+  else if (changed) openInspector();
+  $("action").focus();
+};
+
 function openInspector() {
   $("inspector").replaceChildren();
   if (connected && $("action").value) send("inspect", {context:$("action").value});
@@ -279,10 +292,52 @@ function selectFrame(row, message) {
   json.scrollTop = 0;
 }
 
-function record({time, direction, target, message}) {
-  const list = $("frames");
+const frames = new Map();
+const inputs = new Set(["keyDown", "keyUp", "dialDown", "dialUp", "dialRotate", "touchTap"]);
+const list = $("frames");
+
+function matches({message, target, direction}) {
+  const kind = $("kind").value;
+  const query = $("search").value.trim().toLowerCase();
+  if (query && !(message.event + " " + (target ?? "")).toLowerCase().includes(query)) return false;
+  if (kind === "input") return inputs.has(message.event);
+  if (kind === "ui") return direction.endsWith("Inspector");
+  return kind === "all" || kind === direction;
+}
+
+function updateResults() {
+  const rows = list.querySelectorAll("button:not([hidden])");
+  $("count").textContent = rows.length + " / " + frames.size;
+  $("empty").hidden = rows.length > 0;
+  $("empty").textContent = frames.size ? "条件に一致する通信はありません" : paused ? "一時停止中" : "通信を待っています";
+  if (selected && frames.has(selected.row) && !selected.row.hidden) return;
+  if (rows.length) {
+    const row = rows[rows.length - 1];
+    selectFrame(row, frames.get(row).message);
+  } else {
+    selected?.row.classList.remove("selected");
+    selected?.row.removeAttribute("aria-current");
+    selected = undefined;
+    $("json").replaceChildren();
+    $("copy").disabled = true;
+  }
+}
+
+function filterFrames() {
+  for (const [row, frame] of frames) row.hidden = !matches(frame);
+  updateResults();
+  if (selected) list.scrollTop = selected.row.offsetTop - list.offsetTop - list.clientHeight / 2;
+}
+
+$("kind").onchange = $("search").oninput = filterFrames;
+$("search").onkeydown = event => {
+  if (event.key === "Escape" && event.target.value) event.stopPropagation();
+};
+
+function record(frame) {
+  const {time, direction, target, message} = frame;
   const gesture = ["keyDown", "dialDown", "dialRotate", "touchTap"].includes(message.event);
-  const following = gesture || list.scrollHeight - list.scrollTop - list.clientHeight < 8;
+  const following = list.scrollHeight - list.scrollTop - list.clientHeight < 8;
   const row = button(list, "columns " + direction);
   row.disabled = false;
   const [arrow, label] = directions[direction];
@@ -295,10 +350,18 @@ function record({time, direction, target, message}) {
     row.append(cell);
   }
   row.onclick = () => selectFrame(row, message);
+  frames.set(row, frame);
+  row.hidden = !matches(frame);
+  if (frames.size > 200) {
+    const oldest = frames.keys().next().value;
+    frames.delete(oldest);
+    oldest.remove();
+  }
+  const connect = message.event === "deviceDidConnect";
+  if (!row.hidden && (gesture || connect)) selectFrame(row, message);
+  updateResults();
   // Keep the device description in view during the initial burst of artwork.
-  if (!selected || gesture || message.event === "deviceDidConnect") selectFrame(row, message);
-  if (list.childElementCount > 200) list.firstChild.remove();
-  if (following && (message.event === "deviceDidConnect" || selected.message.event !== "deviceDidConnect")) {
+  if (!row.hidden && (gesture || connect || (following && selected.message.event !== "deviceDidConnect"))) {
     list.scrollTop = list.scrollHeight;
   }
 }
@@ -321,15 +384,15 @@ $("pi-tab").onclick = () => showSettings(true);
 $("log-tab").onclick = () => showSettings(false);
 $("pause").onclick = () => {
   paused = !paused;
+  updateResults();
   $("pause").querySelector("span").textContent = paused ? "再開" : "一時停止";
   $("pause").querySelector("path").setAttribute("d", paused ? "M6 4v16l13-8Z" : "M8 5v14m8-14v14");
   $("pause").setAttribute("aria-pressed", String(paused));
 };
 $("clear").onclick = () => {
-  selected = undefined;
-  $("frames").replaceChildren();
-  $("json").replaceChildren();
-  $("copy").disabled = true;
+  for (const row of frames.keys()) row.remove();
+  frames.clear();
+  updateResults();
 };
 $("copy").title = "省略前の JSON をコピー";
 $("copy").onclick = async () => {
