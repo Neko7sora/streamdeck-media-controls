@@ -1,0 +1,3 @@
+[mcp_servers.react-spectrum-s2]
+command = "npx"
+args = ["@react-spectrum/mcp@latest"]
