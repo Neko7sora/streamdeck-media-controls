@@ -93,6 +93,36 @@ export async function playbackTimeImage(rows, percent) {
   return ctx.canvas.toDataURL();
 }
 
-// As in the local simulator, neither test session has artwork or an app icon.
 export function applicationIcon() {}
-export function sessionArtwork() {}
+
+// Square covers for the simulator's three tracks, cached across playback updates.
+function landscape(top, horizon, light, x, y) {
+  const ctx = surface(120, 120);
+  const sky = ctx.createLinearGradient(0, 0, 0, 90);
+  sky.addColorStop(0, top);
+  sky.addColorStop(1, horizon);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 120, 120);
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.arc(x, y, 25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = top;
+  ctx.globalAlpha = 0.65;
+  ctx.fill(new Path2D("M0 80 L32 49 L68 83 L104 62 L120 78 V120 H0Z"));
+  ctx.globalAlpha = 1;
+  ctx.fill(new Path2D("M0 68 L51 94 L99 72 L120 84 V120 H0Z"));
+  ctx.fillStyle = light;
+  ctx.fill(new Path2D("M51 94 Q95 99 66 108 L47 120 H17 Q98 99 51 94"));
+  return ctx.canvas.toDataURL("image/jpeg", 0.95);
+}
+
+const covers = new Map([
+  ["Night Drive", landscape("#160e42", "#ed38ad", "#70faff", 78, 43)],
+  ["Afterglow", landscape("#47134d", "#ff673b", "#ffea84", 60, 53)],
+  ["Blue Hour", landscape("#052452", "#1acede", "#e4fcff", 34, 35)]
+]);
+
+export function sessionArtwork(media) {
+  return covers.get(media?.title);
+}

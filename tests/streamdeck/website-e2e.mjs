@@ -88,6 +88,13 @@ try {
     await screen.getByText("Playing").waitFor();
     await button("now-playing-dial 押す").click();
     await screen.getByText("Paused").waitFor();
+    const cover = screen.locator('img[data-field="artwork"]');
+    await cover.waitFor();
+    const firstCover = await cover.getAttribute("src");
+    assert.match(firstCover, /^data:image\/jpeg;base64,/);
+    await button("next").click();
+    await screen.locator(`img[data-field="artwork"]:not([src="${firstCover}"])`).waitFor();
+    await cover.evaluate(image => image.decode());
     await panel.getByRole("radio", {name:"音量", exact:true}).click();
     await button("volume-down").click();
     await system.getByText("40%").waitFor();
