@@ -1,4 +1,4 @@
-import {positionKey, positionDial, tapPosition} from "./device.js";
+import {setModel, positionKey, positionDial, tapPosition} from "./device.js";
 
 const $ = id => document.getElementById(id);
 const send = (event, options = {}) => {
@@ -44,14 +44,27 @@ function pressable(control, type) {
   return () => held !== undefined && held === control.dataset.context;
 }
 
-for (let i = 0; i < 8; i++) {
-  const key = button($("keys"), "key");
-  positionKey(key, i);
-  pressable(key, "key");
-  keys.push(key);
+let columns;
+$("name").onchange = () => send("switchDevice", {mode:$("name").value});
+
+function configure({size}) {
+  const xl = size.columns === 9;
+  $("name").value = xl ? "xl" : "plus";
+  if (columns === size.columns) return;
+  columns = size.columns;
+  setModel(xl);
+  for (const id of ["keys", "strip", "dials"]) $(id).replaceChildren();
+  keys.length = dials.length = 0;
+  for (let i = 0; i < columns * size.rows; i++) {
+    const key = button($("keys"), "key");
+    positionKey(key, i);
+    pressable(key, "key");
+    keys.push(key);
+  }
+  for (let i = 0; i < (xl ? 6 : 4); i++) addDial(i);
 }
 
-for (let i = 0; i < 4; i++) {
+function addDial(i) {
   const screen = button($("strip"), "screen");
   const row = document.createElement("div");
   $("dials").append(row);
@@ -124,7 +137,7 @@ function feedback(slot, changes) {
 }
 
 function appear({context, payload:{controller, coordinates:{column, row}}}, name, items) {
-  const key = controller === "Keypad" && keys[row * 4 + column];
+  const key = controller === "Keypad" && keys[row * columns + column];
   const slot = key ? {screen:key, controls:[key]} : dials[column];
   const labels = key ? [name] : ["タッチ", "左に回す", "押す", "右に回す"].map(op => name + " " + op);
   slot.controls.forEach((control, i) => {
@@ -155,6 +168,7 @@ function disappear(context) {
 
 function connection(active, text) {
   connected = active;
+  $("name").disabled = !active;
   $("connection").textContent = text;
   $("connection").classList.toggle("online", active);
   $("toggle").querySelector("span").textContent = active ? "切断" : "再接続";
@@ -171,7 +185,10 @@ function connection(active, text) {
 function display({direction, message, target, items}) {
   const {event, context, payload} = message;
   if (direction === "toPlugin") {
-    if (event === "deviceDidConnect") connection(true, "接続中");
+    if (event === "deviceDidConnect") {
+      configure(message.deviceInfo);
+      connection(true, "接続中");
+    }
     if (event === "deviceDidDisconnect") connection(false, "未接続");
     if (event === "willAppear") appear(message, target, items);
     if (event === "willDisappear") disappear(context);

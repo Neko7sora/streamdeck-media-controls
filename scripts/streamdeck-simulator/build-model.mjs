@@ -3,9 +3,6 @@ import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {gzipSync} from "node:zlib";
-import {build} from "esbuild";
-import {chromium} from "playwright";
-import sharp from "sharp";
 
 if (!process.argv[2]) throw new Error("Pass the path to stream-deck-stp-1.stp");
 const input = readFileSync(process.argv[2]);
@@ -63,25 +60,5 @@ counts.writeUInt32LE(key.length/10, 4);
 const bytes = Buffer.concat([counts, body, key, knob]);
 const packed = gzipSync(bytes, {level:9});
 
-// Use the same renderer for the default view. Opening the panel then needs
-// neither WebGL nor the mesh download until the user actually selects 3D.
-const {outputFiles} = await build({absWorkingDir:import.meta.dirname, entryPoints:["model.js"],
-  bundle:true, write:false, format:"iife", globalName:"model"});
-const browser = await chromium.launch({headless:true});
-try {
-  const page = await browser.newPage();
-  await page.addScriptTag({content:outputFiles[0].text});
-  const url = await page.evaluate(data => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1401*2;
-    canvas.height = 1356*2;
-    model.renderer(canvas, Uint8Array.fromBase64(data).buffer)(new DOMMatrix());
-    return canvas.toDataURL();
-  }, bytes.toString("base64"));
-  const front = await sharp(Buffer.from(url.split(",")[1], "base64")).resize(1681).webp({quality:97}).toBuffer();
-  writeFileSync(new URL("./plus.webp", import.meta.url), front);
-  writeFileSync(new URL("./plus.mesh.gz", import.meta.url), packed);
-  console.log(`Stream Deck +: ${front.length} bytes (front), ${packed.length} bytes (3D)`);
-} finally {
-  await browser.close();
-}
+writeFileSync(new URL("./plus.mesh.gz", import.meta.url), packed);
+await import("./build-front.mjs");

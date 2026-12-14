@@ -4,6 +4,9 @@ import volumeLayout from "../../dev.n7s.media-controls.sdPlugin/layouts/volume-d
 import {nowPlayingLayout} from "../now-playing-layout.mjs";
 
 const deviceInfo = {name:"Stream Deck +", type:7, size:{columns:4, rows:2}};
+const xlInfo = {name:"Stream Deck + XL", type:13, size:{columns:9, rows:4}};
+// Row-major slots for the same eight media actions on the larger panel.
+const xlKeys = [32,33,34,24,14,15,16,25];
 const disabled = {chromeBridgeEnabled:false, icueBridgeEnabled:false};
 const registrationEvents = new Set(["registerPlugin", "getGlobalSettings", "didReceiveGlobalSettings"]);
 const keys = ["previous", "play-pause", "next", "stop", "seek-backward", "playback-time", "seek-forward", "mute"];
@@ -14,6 +17,12 @@ const dials = [
   {name:"volume-dial"},
   {name:"now-playing-dial", target:"now-playing-dial #3", settings:{mediaTarget:"demo-1"}},
   {name:"volume-dial", target:"volume-dial #4", settings:{audioTarget:"demo-audio"}}
+];
+const xlDials = [
+  ...["demo-radio", "demo-audio", "demo-chat", "demo-phone"].map((audioTarget, i) => ({
+    name:"volume-dial", target:"volume-dial XL #" + (i+1), settings:{audioTarget}
+  })),
+  dials[1], dials[0]
 ];
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -34,6 +43,9 @@ function send(socket, message) {
 export class Deck {
   pluginUUID = randomUUID();
   device = randomUUID();
+  #plus = this.device;
+  #xl = randomUUID();
+  #model = deviceInfo;
   info = {
     application:{font:"Arial", language:"ja", version:manifest.Software.MinimumVersion + ".0",
       platform:process.platform === "darwin" ? "mac" : "windows", platformVersion:process.platform === "darwin" ? "13" : "11"},
@@ -55,7 +67,7 @@ export class Deck {
   }
 
   #record(direction, message, slot = this.#actions.get(message.context)) {
-    const target = slot?.target ?? (message.device === this.device ? deviceInfo.name : undefined);
+    const target = slot?.target ?? (message.device === this.device ? this.#model.name : undefined);
     const frame = {time:Date.now(), direction, target, message};
     this.onFrame?.(frame);
     // Keep the registration exchange for a browser that opens after the child has started.
@@ -86,6 +98,7 @@ export class Deck {
   attachPanel(socket) {
     if (!this.#plugin || this.#panel) return false;
     this.#panel = socket;
+    this.#select(deviceInfo);
     for (const frame of this.#startup) send(socket, frame);
     this.#connect();
     socket.once("close", () => {
@@ -95,11 +108,18 @@ export class Deck {
     return true;
   }
 
+  #select(model) {
+    this.#model = model;
+    this.device = model === xlInfo ? this.#xl : this.#plus;
+    this.info.devices = [{id:this.device, ...model}];
+  }
+
   #connect() {
     if (this.#actions.size) return;
-    this.#emit({event:"deviceDidConnect", device:this.device, deviceInfo});
-    keys.forEach((name, i) => this.#appear({name}, i));
-    dials.forEach((dial, i) => this.#appear(dial, i));
+    this.#emit({event:"deviceDidConnect", device:this.device, deviceInfo:this.#model});
+    const xl = this.#model === xlInfo;
+    keys.forEach((name, i) => this.#appear({name}, xl ? xlKeys[i] : i));
+    (xl ? xlDials : dials).forEach((dial, i) => this.#appear(dial, i));
   }
 
   #disconnect() {
@@ -111,9 +131,10 @@ export class Deck {
   #appear({name, target = name, settings = {}}, index) {
     const action = manifest.Actions.find(a => a.UUID === manifest.UUID + "." + name);
     const context = randomUUID();
+    const {columns} = this.#model.size;
     const slot = {
       target, layout:action.Encoder?.layout, address:{action:action.UUID, context, device:this.device},
-      payload:{controller:action.Controllers[0], coordinates:{column:index % 4, row:Math.floor(index / 4)},
+      payload:{controller:action.Controllers[0], coordinates:{column:index % columns, row:Math.floor(index / columns)},
         resources:{}, settings:this.#settings.get(target) ?? settings}
     };
     this.#actions.set(context, slot);
@@ -136,6 +157,11 @@ export class Deck {
   }
 
   input({event, context, ticks, pressed, tapPos, hold, mode}) {
+    if (event === "switchDevice" && this.#actions.size && (mode === "plus" || mode === "xl")) {
+      this.#disconnect();
+      this.#select(mode === "xl" ? xlInfo : deviceInfo);
+      return this.#connect();
+    }
     if (event === "connect") return this.#connect();
     if (event === "disconnect") return this.#disconnect();
     if (event === "closeInspector") return this.#closeInspector();
@@ -143,9 +169,12 @@ export class Deck {
       const replacements = mode === "seek" ? ["seek-backward", "seek-forward"] : ["volume-down", "volume-up"];
       for (const slot of [...this.#actions.values()]) {
         const {row, column} = slot.payload.coordinates;
-        if (row !== 1 || (column !== 0 && column !== 2) || slot.target === replacements[column / 2]) continue;
+        if (slot.payload.controller !== "Keypad") continue;
+        const index = row * this.#model.size.columns + column;
+        const side = (this.#model === xlInfo ? [xlKeys[4], xlKeys[6]] : [4,6]).indexOf(index);
+        if (side < 0 || slot.target === replacements[side]) continue;
         this.#disappear(slot);
-        this.#appear({name:replacements[column / 2]}, 4 + column);
+        this.#appear({name:replacements[side]}, index);
       }
       return;
     }

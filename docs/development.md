@@ -35,7 +35,9 @@ npm run streamdeck:simulate
 3. 「シーク」と「音量」で下段の 2 キーを入れ替えます。ダイヤルは ± またはホイールで回し、クリックで押します。押しながらホイールを回すと `dialRotate` の `pressed` が `true` になります。キーボードでは Tab でダイヤルを選んで左右の矢印キーで回し、Enter で押せます。
 4. 「アクション設定」で対象を選び、例えば `now-playing-dial` のシーク幅を変更します。「切断」「再接続」で仮想デバイスを着脱しても、設定は配置ごとに保持されます。終了はターミナルで Ctrl+C です。終了すると設定は消えます。
 
-Stream Deck + のダイヤルとその真上のタッチ領域は一組です。[SDK のレイアウト](https://docs.elgato.com/streamdeck/sdk/guides/dials/) に合わせて、タッチ位置は各領域内の 200 × 100 の座標で送ります。初期配置は次のとおりです。
+左上の機種欄で **Stream Deck + XL** を選ぶと、仮想デバイスが切り替わります。9 列 × 4 段のうち右側の 6〜8 列に、上から 2 段目にシークと再生時間、3 段目に停止とミュート、4 段目に前・再生・次を配置しています。残りは空きキーです。ダイヤルは左から Radio、Player、Chat、Phone、システム音量、再生操作です。すべてシミュレーター内のデモで、実機のプロファイルは読み込みません。両機種の 3D 表示では、見る角度によってキーの液晶が縁に隠れる様子と、タッチ画面のガラス越しの視差を近似しています。
+
+初期機種の Stream Deck + のダイヤルとその真上のタッチ領域は一組です。[SDK のレイアウト](https://docs.elgato.com/streamdeck/sdk/guides/dials/) に合わせて、タッチ位置は各領域内の 200 × 100 の座標で送ります。初期配置は次のとおりです。
 
 | 左から | 通信ログとアクション設定の表示 | 初期の操作対象 |
 |---|---|---|
@@ -67,7 +69,17 @@ node scripts/streamdeck-simulator/index.mjs --demo --trace > streamdeck.jsonl
 | コマンド | 検証内容 |
 |---|---|
 | `npm run test:streamdeck` | ブラウザ不要。SDK 登録、全 12 アクションの表示、キー・ダイヤル・タッチ、設定、切断と再接続を検証します。`npm run check:fast` にも含まれます。 |
-| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、4 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。初回は `npm run test:chrome:install` で準備します。 |
+| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、機種切り替え、4 / 6 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。初回は `npm run test:chrome:install` で準備します。 |
+
+### Stream Deck + XL の表示データを再生成する場合
+
+Elgato Marketplace の [Stream Deck + XL](https://marketplace.elgato.com/product/render-asset-stream-deck-xl-5abf3d29-22db-498b-8767-fdb149ec556a) の STEP から外装を抽出します。通常の起動には同梱の `xl.mesh.gz` と `xl.webp` を使います。再生成には Chromium と次の変換環境を使います。
+
+```sh
+npm run test:chrome:install
+uv run --no-project --python 3.12 --with cadquery-ocp-novtk==8.0.1.1.0 scripts/streamdeck-simulator/build-xl.py /path/to/render-asset-stream-deck-xl-1.stp
+node scripts/streamdeck-simulator/build-front.mjs --xl
+```
 
 ### Stream Deck + の表示データを再生成する場合
 

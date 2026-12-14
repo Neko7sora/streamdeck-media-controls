@@ -1,9 +1,23 @@
-import {width, height, columnX, keyY, stripY, dialY, depth} from "./geometry.js";
+import {plus, xl} from "./geometry.js";
 
 const $ = id => document.getElementById(id);
 const canvas = $("model"), toggle = $("view"), help = $("help");
 const stage = $("stage"), zoom = $("zoom");
 const hint = help.textContent;
+let geometry = plus;
+let {width, height} = geometry;
+
+export function setModel(large) {
+  front();
+  lastControl = undefined;
+  draw?.dispose();
+  draw = undefined;
+  geometry = large ? xl : plus;
+  ({width, height} = geometry);
+  stage.classList.toggle("xl", large);
+  $("front").src = large ? "/xl.webp" : "/plus.webp";
+  canvas.setAttribute("aria-label", large ? "Stream Deck + XL の3Dモデル" : "Stream Deck + の3Dモデル");
+}
 
 // Use the same millimetre coordinate system for the flat render and 3D view.
 function place(element, x, y, w, h) {
@@ -14,12 +28,15 @@ function place(element, x, y, w, h) {
 }
 
 export function positionKey(key, i) {
-  place(key, columnX(i%4), keyY(Math.floor(i/4)), 18.5, 18.5);
+  const {columns, columnX, keyY, keySize} = geometry;
+  place(key, columnX(i%columns), keyY(Math.floor(i/columns)), keySize, keySize);
 }
 
 export function positionDial(screen, row, i) {
-  place(screen, (i-1.5)*27.05, stripY, 27.05, 13.5);
-  place(row, columnX(i), dialY, 29.5, 15);
+  const {stripWidth, dials, stripY, pitch, dialY} = geometry;
+  const offset = i-(dials-1)/2, segment = stripWidth/dials;
+  place(screen, offset*segment, stripY, segment, segment/2);
+  place(row, offset*pitch, dialY, pitch, 15);
 }
 
 // getBoundingClientRect alone describes the outer box of a tilted screen.
@@ -35,21 +52,43 @@ export function tapPosition(screen, event) {
 }
 
 let draw, pitch, yaw, pointer, redraw, lastControl;
-const planes = Object.entries(depth).map(([id, z]) => [$(id), z]);
+const planes = Object.keys(plus.depth).map($);
 
 function render() {
   redraw = undefined;
   if (canvas.hidden) return;
   // Fit the extents of the chassis, dials and the back edge of the stand.
   const rotation = new DOMMatrix().rotate(pitch, yaw, 0);
-  const points = [[70,68,0],[70,-68,0],[70,68,-24],[70,-68,-24],[52,-47,13],[52,-31,13],
-    [50,20,-104],[30,16,-111]].flatMap(([x,y,z]) => [x,-x].map(x => rotation.transformPoint({x,y,z})));
+  const bounds = geometry === xl ?
+    [[103,92,0],[103,-92,0],[103,92,-30],[103,-92,-30],[80,-67,14],[80,-50,14],
+      [90,-81,-26],[90,16,-139]] :
+    [[70,68,0],[70,-68,0],[70,68,-24],[70,-68,-24],[52,-47,13],[52,-31,13],
+    [50,20,-104],[30,16,-111]];
+  const points = bounds.flatMap(([x,y,z]) => [x,-x].map(x => rotation.transformPoint({x,y,z})));
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const left = Math.min(...xs), right = Math.max(...xs), bottom = Math.min(...ys), top = Math.max(...ys);
   const scale = .97*Math.min(width/(right-left), height/(top-bottom));
   const m = new DOMMatrix().scale(scale).translate(-(left+right)/2, -(top+bottom)/2).multiply(rotation);
   draw(m);
-  for (const [plane, z] of planes) {
+  // Project the LCD through a fixed aperture. The strip has a shallower
+  // cover than the keys. These apparent depths are visual approximations.
+  const slope = value => Math.max(-1.6, Math.min(1.6, value/Math.max(.2, rotation.m33)));
+  const x = slope(rotation.m13), y = slope(-rotation.m23);
+  $("keys").style.setProperty("--dx", x*15+"%");
+  $("keys").style.setProperty("--dy", y*15+"%");
+  for (const plane of planes) {
+    const z = geometry.depth[plane.id];
+    if (plane === $("strip")) {
+      // Move all segments together, keeping the bezel fixed and the same
+      // transformed coordinate system for hit testing and drawing.
+      const sx = x*1.2, sy = y*1.2;
+      const horizontal = (width-geometry.stripWidth)/2;
+      const vertical = (height-geometry.stripWidth/geometry.dials/2)/2;
+      const clip = [(vertical-geometry.stripY-sy)/height, (horizontal+sx)/width,
+        (vertical+geometry.stripY+sy)/height, (horizontal-sx)/width];
+      plane.style.clipPath = `inset(${clip.map(v => v*100+"%").join(" ")})`;
+      plane.style.translate = `${(m.m11*sx-m.m21*sy)*100/width}% ${(-m.m12*sx+m.m22*sy)*100/height}%`;
+    }
     plane.hidden = rotation.m33 < .2;
     const dx = (m.m41 + z*m.m31)*100/width, dy = -(m.m42 + z*m.m32)*100/height;
     plane.style.transform = `translate(${dx}%, ${dy}%) matrix(${m.m11}, ${-m.m12}, ${-m.m21}, ${m.m22}, 0, 0)`;
@@ -69,9 +108,13 @@ function front(message = hint) {
   observer.disconnect();
   canvas.hidden = true;
   $("front").hidden = false;
-  for (const [plane] of planes) {
+  $("keys").style.removeProperty("--dx");
+  $("keys").style.removeProperty("--dy");
+  for (const plane of planes) {
     plane.hidden = false;
     plane.style.transform = "";
+    plane.style.clipPath = "";
+    plane.style.translate = "";
   }
   toggle.setAttribute("aria-pressed", "false");
   stage.classList.remove("zoomed");
@@ -92,7 +135,8 @@ zoom.onclick = () => {
   stage.tabIndex = 0;
   stage.focus({preventScroll:true});
   const area = stage.getBoundingClientRect();
-  const target = (lastControl ?? $("strip").firstElementChild).getBoundingClientRect();
+  const initial = geometry === xl ? $("keys").children[24] : $("strip").firstElementChild;
+  const target = (lastControl ?? initial).getBoundingClientRect();
   stage.scrollBy(target.left + target.width/2 - area.left - area.width/2,
     target.top + target.height/2 - area.top - area.height/2);
 };
@@ -100,12 +144,12 @@ zoom.onclick = () => {
 toggle.onclick = async () => {
   if (!canvas.hidden) return front();
   front();
-  toggle.disabled = zoom.disabled = true;
+  toggle.disabled = zoom.disabled = $("name").disabled = true;
   try {
     if (!draw) {
-      const [{renderer}, response] = await Promise.all([import("./model.js"), fetch("/plus.mesh")]);
+      const [{renderer}, response] = await Promise.all([import("./model.js"), fetch(geometry === xl ? "/xl.mesh" : "/plus.mesh")]);
       if (!response.ok) throw new Error("Could not load model");
-      draw = renderer(canvas, await response.arrayBuffer());
+      draw = renderer(canvas, await response.arrayBuffer(), geometry === xl);
     }
     pitch = 17;
     yaw = -32;
@@ -120,6 +164,7 @@ toggle.onclick = async () => {
     front("3D 表示を開始できません。正面のまま操作できます。");
   } finally {
     toggle.disabled = zoom.disabled = false;
+    $("name").disabled = !$("connection").classList.contains("online");
   }
 };
 canvas.addEventListener("webglcontextlost", event => {

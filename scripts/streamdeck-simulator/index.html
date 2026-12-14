@@ -20,8 +20,11 @@
   <main>
     <section class="device" aria-labelledby="name">
       <div class="toolbar">
-        <h2 id="name">Stream Deck +</h2>
-        <div class="switch" role="group" aria-label="下段のキーを切り替え">
+        <select id="name" aria-label="機種" disabled>
+          <option value="plus">Stream Deck +</option>
+          <option value="xl">Stream Deck + XL</option>
+        </select>
+        <div class="switch" role="group" aria-label="シーク位置のキーを切り替え">
           <button data-mode="seek" aria-pressed="true" disabled>シーク</button>
           <button data-mode="volume" aria-pressed="false" disabled>音量</button>
         </div>

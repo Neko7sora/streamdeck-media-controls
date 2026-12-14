@@ -53,7 +53,7 @@ main { display: grid; grid-template-columns: 55% 45%; flex: 1; }
 .toolbar { height: var(--toolbar); flex: none; border-bottom: 1px solid var(--line); }
 .device { background: #191c1f; }
 .device .toolbar { padding: 0 var(--gutter); font-size: clamp(15px, 1.24vw, 19px); gap: 1em; background: #141719; }
-h2 { margin-right: auto; font-size: clamp(21px, 1.85vw, 28px); }
+#name { margin-right: auto; min-width: 0; font-weight: 700; padding: .32em .25em; border-color: var(--line); }
 .switch { gap: 0; border: 1px solid #aab1ba; border-radius: 7px; }
 .switch button { padding: .28em 1.45em; flex: 1; font-weight: 600; border-color: transparent; }
 .device button[aria-pressed=true], #pause[aria-pressed=true] {
@@ -89,6 +89,24 @@ h2 { margin-right: auto; font-size: clamp(21px, 1.85vw, 28px); }
 #stage.zoomed:active { cursor: grabbing; }
 /* The 16.08 mm display on each key is now 144 CSS pixels across. */
 .zoomed .deck { width: 1255px; }
+.xl .deck { aspect-ratio: 205/183; width: min(94cqw, 105cqh, 1200px); }
+.xl.zoomed .deck { width: 2080px; }
+.xl #dials > div { grid-template-columns: 1fr 52.45% 1fr; }
+.key {
+  background: linear-gradient(135deg, #393e50, #1b1d29 65%, #323340);
+  box-shadow: inset 0 0 0 .44cqw #06070ad9;
+
+}
+.key:disabled { pointer-events: none; }
+.key::before {
+  content: "";
+  position: absolute;
+  inset: 1%;
+  border-radius: inherit;
+  z-index: 1;
+  background: radial-gradient(ellipse at calc(30% - var(--dx, 0%)) calc(-35% - var(--dy, 0%)), #ffffff45, transparent 66%);
+  box-shadow: inset 0 .09cqw .07cqw #ffffff80, inset .12cqw 0 .15cqw #bde4ff55, inset 0 -.14cqw .12cqw #000a;
+}
 #front, #model, #keys, #strip, #dials { position: absolute; inset: 0; width: 100%; height: 100%; }
 #front, #model { filter: drop-shadow(0 2.3cqw 2.2cqw #0009) drop-shadow(0 .5cqw .65cqw #0007); }
 #model { cursor: grab; touch-action: none; }
@@ -103,7 +121,14 @@ h2 { margin-right: auto; font-size: clamp(21px, 1.85vw, 28px); }
 .deck img, .screen > * { pointer-events: none; }
 .key, .screen { display: grid; overflow: hidden; }
 .key { place-items: center; grid-template-columns: 100%; border-radius: 17%; }
-.key img { display: block; width: 87%; border-radius: 14%; }
+/* Clip the shifted image at the inner glass edge on both devices. */
+.key img {
+  display: block;
+  width: 87%;
+  border-radius: 14%;
+  translate: var(--dx, 0%) var(--dy, 0%);
+  clip-path: inset(calc(-1 * var(--dy, 0%)) var(--dx, 0%) var(--dy, 0%) calc(-1 * var(--dx, 0%)) round 14%);
+}
 .alert::after { content: "⚠"; position: absolute; inset: 0; display: grid; place-items: center; background: #0a0a0ada; color: #ffca55; font-size: 5cqw; }
 .screen { container-type: inline-size; background: #050608; border-radius: 0; }
 .screen.alert::after { font-size: 28cqw; }
@@ -217,7 +242,7 @@ iframe { border: 0; position: absolute; width: 100%; height: 100%; border-radius
   h1 { font-size: 18px; width: 100%; gap: 8px; }
   #connection, #toggle { font-size: 14px; }
   #toggle { margin-left: auto; padding-block: .15em; }
-  h2 { font-size: 17px; }
+  #name { font-size: 13px; }
   .device .toolbar { gap: 8px; font-size: 13px; padding: 0 12px; }
   .switch button { padding: .35em .8em; }
   #help { font-size: 12px; text-wrap: balance; word-break: keep-all; padding-bottom: 18px; }
@@ -242,6 +267,6 @@ iframe { border: 0; position: absolute; width: 100%; height: 100%; border-radius
   .switch button { padding-inline: .5em; }
   #view { margin-left: 0; }
   #zoom, #view { padding-inline: .42em; }
-  h2 { font-size: 15px; }
+  #name { font-size: 12px; }
 }
 @media (prefers-reduced-motion:reduce) { .knob::after, .deck button { transition: none; } }

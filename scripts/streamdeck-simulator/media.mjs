@@ -10,7 +10,12 @@ const sessions = ["Player", "Radio"].map((app_id, index) => ({
 }));
 const audio = {
   master: {id:"master", name:"System", volume:0.42, muted:false},
-  sessions: [{id:"demo-audio", name:"Player", volume:0.8, muted:false}]
+  sessions: [
+    {id:"demo-audio", name:"Player", volume:0.8, muted:false},
+    {id:"demo-radio", name:"Radio", volume:1, muted:false},
+    {id:"demo-chat", name:"Chat", volume:0.73, muted:false},
+    {id:"demo-phone", name:"Phone", volume:0.87, muted:false}
+  ]
 };
 const source = process.platform === "darwin" ? "macos" : "windows";
 let publish;

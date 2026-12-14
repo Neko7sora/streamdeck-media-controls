@@ -20,6 +20,23 @@ try {
   const app = button("volume-dial #4 タッチ");
   const message = async () => JSON.parse(await page.locator("#json").textContent());
   const model = page.locator("#model");
+  const checkParallax = async () => {
+    const read = () => page.locator("#keys img").first().evaluate(img => {
+      const style = getComputedStyle(img);
+      const strip = getComputedStyle(document.getElementById("strip"));
+      return {offset:parseFloat(style.translate), window:style.clipPath, strip:strip.clipPath};
+    });
+    const left = await read();
+    assert.ok(left.offset > 0 && left.window.startsWith("inset(") && left.strip.startsWith("inset("));
+    for (let i = 0; i < 7; i++) await model.press("ArrowRight");
+    await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector("#keys img")).translate) < 0);
+    const right = await read();
+    assert.notEqual(right.window, left.window);
+    assert.notEqual(right.strip, left.strip);
+    for (let i = 0; i < 7; i++) await model.press("ArrowLeft");
+    await page.waitForFunction(offset => parseFloat(getComputedStyle(document.querySelector("#keys img")).translate) === offset, left.offset);
+    return left.offset;
+  };
   const resources = [];
   page.on("request", request => resources.push(new URL(request.url()).pathname));
   const checkWidth = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -90,6 +107,7 @@ try {
   await model.waitFor();
   assert.equal(resources.filter(path => path === "/plus.mesh").length, 1);
   assert.ok(await page.locator("#front").isHidden());
+  const plusOffset = await checkParallax();
   await button("volume-dial #4 押す").press("ArrowRight");
   await app.getByText("82%").waitFor();
   assert.equal((await message()).payload.coordinates.column, 3);
@@ -189,6 +207,46 @@ try {
   await inspector.locator("#media").waitFor();
   await checkWidth();
 
+  await button("通信ログ").click();
+  const device = page.locator("#name");
+  await device.selectOption("xl");
+  await page.locator("#keys .key").nth(33).locator("img").waitFor();
+  assert.equal(await page.locator(".key").count(), 36);
+  assert.equal(await page.locator(".knob").count(), 6);
+  assert.equal(await page.locator(".screen").count(), 6);
+  await checkWidth();
+  await page.setViewportSize({width:1440, height:960});
+  await page.locator("#front").evaluate(image => image.decode());
+  await button("volume-dial XL #3 タッチ").getByText("73%").waitFor();
+  await button("volume-dial XL #3 右に回す").click();
+  await button("volume-dial XL #3 タッチ").getByText("75%").waitFor();
+  await button("拡大表示").click();
+  const xlKey = await button("play-pause").locator("img").boundingBox();
+  assert.ok(Math.abs(xlKey.width - 144) < 1);
+  await page.keyboard.press("Escape");
+  await button("play-pause").click();
+  await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).event === "keyDown");
+  assert.deepEqual((await message()).payload.coordinates, {column:6, row:3});
+  await button("音量").click();
+  await button("volume-up").waitFor();
+  await button("シーク").click();
+  await button("seek-forward").click();
+  await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).payload?.coordinates?.column === 7);
+  assert.deepEqual((await message()).payload.coordinates, {column:7, row:1});
+  await button("3D 表示").click();
+  await model.waitFor();
+  assert.ok(resources.includes("/xl.mesh"));
+  assert.equal(await checkParallax(), plusOffset);
+  await screen.click();
+  await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).event === "touchTap");
+  const xlTouch = await message();
+  assert.equal(xlTouch.payload.coordinates.column, 5);
+  assert.ok(Math.abs(xlTouch.payload.tapPos[0] - 100) < 4);
+  await device.selectOption("plus");
+  await page.locator("#keys .key").nth(1).locator("img").waitFor();
+  assert.equal(await page.locator(".key").count(), 8);
+  assert.ok(await model.isHidden());
+
   // A browser without a WebGL context must keep all control and SDK paths usable.
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
@@ -205,7 +263,7 @@ try {
   await system.getByText("42%").waitFor();
   assert.equal((await message()).payload.coordinates.column, 3);
   assert.deepEqual(errors, []);
-  console.log("Stream Deck simulator: CAD views, zoom, four encoders, live inspector, reconnect, mobile and WebGL fallback OK");
+  console.log("Stream Deck simulator: Plus and Plus XL CAD views, zoom, four and six encoders, live inspector, reconnect, mobile and WebGL fallback OK");
 } finally {
   await browser?.close();
   await simulator.close();
