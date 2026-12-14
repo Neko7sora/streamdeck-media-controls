@@ -1,3 +1,7 @@
 [mcp_servers.react-spectrum-s2]
 command = "npx"
-args = ["@react-spectrum/mcp@latest"]
+args = [ "@react-spectrum/mcp@latest" ]
+
+[mcp_servers.docs]
+type = "http"
+url = "https://mcp.docs.astro.build/mcp"
