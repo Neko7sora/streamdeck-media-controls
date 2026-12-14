@@ -5,94 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stream Deck シミュレーター</title>
   <link rel="icon" href="/imgs/actions/play-pause.png">
+  <link rel="stylesheet" href="/panel-ui.css">
   <link rel="stylesheet" href="/panel.css">
   <script type="module" src="/panel.js"></script>
 </head>
 <body>
-  <header>
-    <h1><svg aria-hidden="true" viewBox="0 0 30 30"><path d="M3 10v10m6-15v20M15 2v26m6-21v16m6-13v10"/></svg>Stream Deck シミュレーター</h1>
-    <span id="connection" role="status">接続待ち</span>
-    <button id="toggle" disabled>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 3.5-3.5a4.25 4.25 0 0 1 6 6L17 13m-4 4-3.5 3.5a4.25 4.25 0 0 1-6-6L7 11"/></svg>
-      <span>切断</span>
-    </button>
-  </header>
-  <main>
-    <section class="device" aria-labelledby="name">
-      <div class="toolbar">
-        <select id="name" aria-label="機種" disabled>
-          <option value="plus">Stream Deck +</option>
-          <option value="xl">Stream Deck + XL</option>
-        </select>
-        <div class="switch" role="group" aria-label="シーク位置のキーを切り替え">
-          <button data-mode="seek" aria-pressed="true" disabled>シーク</button>
-          <button data-mode="volume" aria-pressed="false" disabled>音量</button>
-        </div>
-        <button id="zoom" aria-label="拡大表示" title="正面の表示を拡大・縮小" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m15.5 15.5 6 6M6.5 10h7"/><path class="plus" d="M10 6.5v7"/></svg>
-        </button>
-        <button id="view" aria-label="3D 表示" title="3D 表示と正面を切り替え" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 1 10 5.5v11L12 23 2 17.5v-11ZM2 6.5 12 12l10-5.5M12 12v11"/></svg>
-        </button>
-      </div>
-      <div id="stage" role="group" aria-label="デバイスの操作">
-        <div class="deck">
-          <img id="front" src="/plus.webp" alt="" draggable="false">
-          <canvas id="model" tabindex="0" aria-label="Stream Deck + の3Dモデル" aria-describedby="help" hidden></canvas>
-          <div id="keys"></div>
-          <div id="strip"></div>
-          <div id="dials"></div>
-        </div>
-      </div>
-      <p id="help" role="status">ホイールか ± で回転、クリックで押す。曲名の長押しで再生対象を切り替え。右クリックで設定。</p>
-    </section>
-    <section class="monitor" aria-label="通信と設定">
-      <div class="toolbar">
-        <button id="log-tab" aria-pressed="true" aria-controls="log">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V4h18v3M3 17v3h18v-3M3 12h3m3 0h12"/></svg>通信ログ
-        </button>
-        <button id="pi-tab" aria-pressed="false" aria-controls="settings" disabled>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h11m5 0h4M2 17h4m5 0h11"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>アクション設定
-        </button>
-        <div id="tools">
-          <button id="pause" aria-pressed="false">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg><span>一時停止</span>
-          </button>
-          <button id="clear">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M9 5V2h6v3m4 0-1 16H6L5 5m5 4v8m4-8v8"/></svg>クリア
-          </button>
-        </div>
-      </div>
-      <div id="log">
-        <div class="filters">
-          <select id="kind" aria-label="ログの種類">
-            <option value="all">すべて</option>
-            <option value="input">操作のみ</option>
-            <option value="toPlugin">送信 →</option>
-            <option value="fromPlugin">受信 ←</option>
-            <option value="ui">設定画面</option>
-          </select>
-          <input id="search" type="search" aria-label="イベント・対象を検索" placeholder="イベント・対象を検索">
-          <span id="count" title="表示件数 / 保持件数">0 / 0</span>
-        </div>
-        <div class="columns headings"><span>時刻</span><span>方向</span><span>イベント</span><span>対象</span></div>
-        <div id="frames" aria-label="WebSocket メッセージ"><p id="empty">通信を待っています</p></div>
-        <div class="details">
-          <div>
-            <h3>JSON</h3>
-            <button id="copy" disabled>
-              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg>
-              <span>コピー</span>
-            </button>
-          </div>
-          <pre id="json" tabindex="0"></pre>
-        </div>
-      </div>
-      <div id="settings" hidden>
-        <label>設定するアクション <select id="action"></select></label>
-        <div id="inspector"></div>
-      </div>
-    </section>
-  </main>
+  <div id="app" data-front="/plus.webp"></div>
 </body>
 </html>

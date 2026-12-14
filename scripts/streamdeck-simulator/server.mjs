@@ -1,13 +1,14 @@
 import {spawn} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {once} from "node:events";
-import {cp, mkdir, mkdtemp, rm} from "node:fs/promises";
+import {cp, readFile, mkdir, mkdtemp, rm} from "node:fs/promises";
 import {createReadStream} from "node:fs";
 import {createServer} from "node:http";
 import {join, resolve} from "node:path";
 import {build} from "esbuild";
 import {WebSocketServer} from "ws";
 import manifest from "../../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+import {buildUI} from "./build-ui.mjs";
 import {Deck} from "./deck.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -33,7 +34,7 @@ async function buildSimulator(directory) {
 
 function assets() {
   const files = new Map();
-  for (const file of ["index.html", "panel.js", "transport.js", "panel.css", "device.js", "geometry.js", "model.js", "plus.webp", "xl.webp",
+  for (const file of ["index.html", "panel.css", "plus.webp", "xl.webp",
     "ui/settings.html", "ui/settings.js",
     "ui/localization.js", "ui/settings.css", "imgs/actions/play-pause.png"]) {
     const type = {html:"text/html", js:"text/javascript", css:"text/css", png:"image/png", webp:"image/webp"}[file.split(".").at(-1)];
@@ -72,11 +73,15 @@ export async function startSimulator({onFrame} = {}) {
     const file = files.get(req.url);
     if (req.headers.host !== host || req.method !== "GET" || !file) return res.writeHead(404).end();
     if (file.gzip) res.setHeader("Content-Encoding", "gzip");
+    // React Aria injects focus and overlay styles. Authorize only this document's styles.
+    const nonce = req.url === "/" ? randomUUID() : null;
+    const styles = nonce ? `style-src 'self' 'nonce-${nonce}'; ` : "";
     res.writeHead(200, {
       "Content-Type":file.type, "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
       "Referrer-Policy":"no-referrer", "Cross-Origin-Resource-Policy":"same-origin",
-      "Content-Security-Policy":`default-src 'self'; img-src 'self' data:; connect-src 'self' ws://${host}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`
+      "Content-Security-Policy":`default-src 'self'; ${styles}img-src 'self' data:; connect-src 'self' ws://${host}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`
     });
+    if (nonce) return res.end(file.html.replace("<head>", `<head><meta name="csp-nonce" nonce="${nonce}">`));
     const stream = createReadStream(file.path);
     stream.on("error", () => res.destroy());
     res.on("close", () => stream.destroy());
@@ -155,7 +160,11 @@ export async function startSimulator({onFrame} = {}) {
 
   let timeout;
   try {
-    await buildSimulator(directory);
+    const ui = join(temporary, "panel-ui.js");
+    await Promise.all([buildSimulator(directory), buildUI(join(import.meta.dirname, "panel.jsx"), ui)]);
+    files.get("/").html = await readFile(files.get("/").path, "utf8");
+    files.set("/panel.js", {type:"text/javascript", path:ui});
+    files.set("/panel-ui.css", {type:"text/css", path:join(temporary, "panel-ui.css")});
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const port = String(server.address().port);

@@ -13,6 +13,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", msg => { if (["error","warning"].includes(msg.type())) errors.push(msg.text()); });
   const button = name => page.getByRole("button", {name, exact:true});
+  const radioOption = name => page.getByRole("radio", {name, exact:true});
   const log = page.locator("#frames");
   const screen = button("now-playing-dial タッチ");
   const radio = button("now-playing-dial #3 タッチ");
@@ -68,9 +69,12 @@ try {
   await screen.getByText("Playing").waitFor();
   await log.getByText("keyUp", {exact:true}).waitFor();
   assert.equal((await message()).event, "keyDown");
-  const kind = page.getByLabel("ログの種類");
+  async function pick(label, option) {
+    await page.getByRole("button", {name:label}).click();
+    await page.getByRole("option", {name:option, exact:true}).click();
+  }
   const search = page.getByRole("searchbox");
-  await kind.selectOption("input");
+  await pick("ログの種類", "操作のみ");
   assert.equal(await log.getByRole("button").count(), 2);
   await search.fill("PLAY-PAUSE");
   await button("now-playing-dial 押す").click();
@@ -81,13 +85,13 @@ try {
   await page.getByText("条件に一致する通信はありません").waitFor();
   assert.equal(await page.locator("#json").textContent(), "");
   assert.ok(await page.locator("#copy").isDisabled());
-  await kind.selectOption("fromPlugin");
+  await pick("ログの種類", "受信 ←");
   assert.equal((await message()).event, "setImage");
   await search.fill("dialUp");
-  await kind.selectOption("toPlugin");
+  await pick("ログの種類", "送信 →");
   assert.equal((await message()).event, "dialUp");
   await search.fill("");
-  await kind.selectOption("all");
+  await pick("ログの種類", "すべて");
   await log.getByText("dialUp").waitFor();
   await button("volume-dial 押す").hover();
   await page.mouse.wheel(0, -100);
@@ -115,10 +119,11 @@ try {
   await screen.getByText(/^3:0[0-5] \/ 4:00$/).waitFor();
   await button("volume-dial 右に回す").click();
   await page.getByText("44%", {exact:true}).waitFor();
-  await button("音量").click();
+  await radioOption("音量").click();
+  assert.ok(await radioOption("音量").isChecked());
   await button("volume-down").click();
   await page.getByText("42%", {exact:true}).waitFor();
-  await button("シーク").click();
+  await radioOption("シーク").click();
   await button("seek-forward").waitFor();
 
   await button("3D 表示").click();
@@ -172,19 +177,28 @@ try {
   await radio.click({position:{x:20, y:100}});
   await radio.getByText(/^0:1\d \/ 4:00$/).waitFor();
   assert.equal((await message()).payload.coordinates.column, 2);
+  // A picker or search field consumes Escape before the device shortcut.
+  await page.getByRole("button", {name:"ログの種類"}).click();
+  await page.getByRole("listbox").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("listbox").waitFor({state:"hidden"});
+  await search.fill("touch");
+  await search.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await button("拡大表示").getAttribute("aria-pressed"), "true");
   await button("拡大表示").click();
   assert.equal(await stage.evaluate(el => el.scrollLeft), 0);
 
-  await button("アクション設定").click();
+  await radioOption("アクション設定").click();
   const inspector = page.frameLocator("#inspector iframe");
-  const select = page.getByLabel("設定するアクション");
-  await button("通信ログ").click();
+  const select = page.getByRole("button", {name:/設定するアクション/});
+  await radioOption("通信ログ").click();
   await button("now-playing-dial #3 押す").click({button:"right"});
-  assert.equal(await select.locator("option:checked").textContent(), "now-playing-dial #3");
+  assert.equal(await select.textContent(), "now-playing-dial #3");
   await inspector.locator("#seek-step").waitFor();
   await button("play-pause").click({button:"right"});
-  assert.equal(await select.locator("option:checked").textContent(), "play-pause");
-  await select.selectOption({label:"now-playing-dial"});
+  assert.equal(await select.textContent(), "play-pause");
+  await pick("設定するアクション", "now-playing-dial");
   await inspector.locator("#media option[value='demo-1']").waitFor({state:"attached"});
   await inspector.locator("#seek-step").selectOption("10");
   await screen.getByText("±10s").waitFor();
@@ -198,12 +212,12 @@ try {
   assert.equal(await inspector.locator("#show-artwork").isChecked(), false);
   await screen.click({delay:550});
   await inspector.locator("#media option[value='demo-1']:checked").waitFor({state:"attached"});
-  await button("通信ログ").click();
+  await radioOption("通信ログ").click();
   await log.getByText("setSettings").first().waitFor();
-  await kind.selectOption("ui");
+  await pick("ログの種類", "設定画面");
   assert.ok(await log.getByRole("button").count() > 0);
   assert.equal(await log.locator("button:visible:not(.toInspector):not(.fromInspector)").count(), 0);
-  await kind.selectOption("all");
+  await pick("ログの種類", "すべて");
   await button("切断").click();
   await button("再接続").waitFor();
   assert.equal(await page.locator("#keys img").count(), 0);
@@ -233,13 +247,12 @@ try {
   await page.keyboard.press("Escape");
   await checkWidth();
   assert.ok(await log.locator("button span").evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1)));
-  await button("アクション設定").click();
+  await radioOption("アクション設定").click();
   await inspector.locator("#media").waitFor();
   await checkWidth();
 
-  await button("通信ログ").click();
-  const device = page.locator("#name");
-  await device.selectOption("xl");
+  await radioOption("通信ログ").click();
+  await pick("機種", "Stream Deck + XL");
   await page.locator("#keys .key").nth(33).locator("img").waitFor();
   assert.equal(await page.locator(".key").count(), 36);
   assert.equal(await page.locator(".knob").count(), 6);
@@ -257,9 +270,9 @@ try {
   await button("play-pause").click();
   await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).event === "keyDown");
   assert.deepEqual((await message()).payload.coordinates, {column:6, row:3});
-  await button("音量").click();
+  await radioOption("音量").click();
   await button("volume-up").waitFor();
-  await button("シーク").click();
+  await radioOption("シーク").click();
   await button("seek-forward").click();
   await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).payload?.coordinates?.column === 7);
   assert.deepEqual((await message()).payload.coordinates, {column:7, row:1});
@@ -272,7 +285,7 @@ try {
   const xlTouch = await message();
   assert.equal(xlTouch.payload.coordinates.column, 5);
   assert.ok(Math.abs(xlTouch.payload.tapPos[0] - 100) < 4);
-  await device.selectOption("plus");
+  await pick("機種", "Stream Deck +");
   await page.locator("#keys .key").nth(1).locator("img").waitFor();
   assert.equal(await page.locator(".key").count(), 8);
   assert.ok(await model.isHidden());

@@ -91,3 +91,17 @@ body:has(.expanded) { overflow: hidden }
   color: white;
   text-decoration: none;
 }
+.chrome-extension {
+  margin-top: 20px;
+  max-width: min(28em, 43vw);
+  font-size: 14px;
+  line-height: 1.7;
+  color: #444856;
+}
+.chrome-extension strong { color: #11121a; font-size: 15px }
+.chrome-extension div { margin: 4px 0 }
+.chrome-extension a { color: #253ed1; text-underline-offset: 3px }
+.chrome-extension a + a { margin-left: 16px }
+@media (max-width: 880px) {
+  .chrome-extension { max-width: min(28em, 80vw) }
+}

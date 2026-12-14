@@ -44,7 +44,7 @@ function Guide({size}) {
 const questions = [
   ["必要な環境は？", "Windows 11 以降（x64）または macOS 13 以降に対応しています。Mac では Intel 搭載モデルと Apple Silicon 搭載モデルのどちらでも使えます。Stream Deck アプリ 7.1 以降が必要です。ダイヤル操作には Stream Deck + を使います。"],
   ["どのアプリを操作できますか？", "Windows ではシステムに再生情報を提供するアプリ、macOS では Music と Spotify に対応します。macOS の音量調整はシステム出力が対象です。"],
-  ["Chrome 拡張は必要ですか？", "任意です。Chrome の再生情報や操作を追加する場合は、拡張機能をインストールし、設定画面でローカル連携を登録してください。"],
+  ["Chrome 拡張は必要ですか？", "任意です。Chrome 111 以降で利用できます。macOS では拡張機能 1.1.0 以降が必要です。拡張機能の ID をコピーし、Media Controls の設定に貼り付けて「Chrome 連携を登録」を押します。拡張機能で送信を有効にして保存し、再生ページを再読み込みしてください。"],
 ];
 
 function FAQ() {

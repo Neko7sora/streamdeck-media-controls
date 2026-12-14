@@ -8,25 +8,12 @@ html.compact, .compact .device, .compact #stage, .compact #help {
   order: 1;
   justify-content: center;
   gap: 10px;
-  padding: 0;
+  padding: 8px 0;
   background: transparent;
   color: #303241;
   border: 0;
 }
-.compact #name { display: none }
-.compact #stage { filter: drop-shadow(0 10px 10px #15123224) }
+.compact .monitor, .compact header h1 { display: none }
+.compact main { grid-template-columns: minmax(0, 1fr) }
+.compact #stage { flex: 1; min-height: 0; height: auto; filter: drop-shadow(0 10px 10px #15123224) }
 .compact #help { order: 2; color: #585b6b; padding: 0 4px; text-wrap: balance }
-.compact .switch, .compact #view, .compact #zoom {
-  border-color: #d2d4df;
-  border-radius: 24px;
-  background: white;
-}
-.compact #view { margin: 0 }
-.compact .switch button { border-radius: 24px }
-.compact .toolbar button[aria-pressed=true] {
-  background: #e8ebff;
-  color: #233dd3;
-  border-color: #677bff;
-}
-.compact .toolbar button:hover { background: #eef1ff }
-.compact .toolbar button:focus-visible { outline-color: #344bff }

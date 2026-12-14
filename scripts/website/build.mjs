@@ -1,6 +1,6 @@
 import {readFile, writeFile, mkdir, copyFile, cp} from "node:fs/promises";
 import {resolve, join} from "node:path";
-import {build} from "esbuild";
+import {buildUI} from "../streamdeck-simulator/build-ui.mjs";
 import {build as buildAstro} from "astro";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -37,29 +37,13 @@ await emit("mesh.js", generated + 'window.deckMesh = "' + mesh.toString("base64"
 await emit("panel.css", await read(join(simulator, "panel.css")) + "\n" +
   await read(join(import.meta.dirname, "compact.css")));
 
-const licenses = await Promise.all(["react", "@react-spectrum/s2"].map(name =>
-  read(join(root, "node_modules", name, "LICENSE"))));
-await build({
-  entryPoints: [join(import.meta.dirname, "app.jsx")], outfile: join(output, "app.js"),
-  platform: "browser", format: "iife", bundle: true, target: "es2022", minify: true,
-  jsx: "automatic", banner: {js: generated + "/*!\n" + licenses.join("\n") + "\n*/"},
-  plugins: [{
-    name: "offline-fonts",
-    setup(builder) {
-      // S2's Fonts component preloads Typekit scripts for Japanese locales.
-      builder.onLoad({filter: /[\\/]@react-spectrum[\\/]s2[\\/]dist[\\/]private[\\/]Fonts\.mjs$/},
-        () => ({contents: "export function Fonts() { return null; }"}));
-    }
-  }]
-});
+await buildUI(join(import.meta.dirname, "app.jsx"), join(output, "app.js"), {banner:generated});
 let panel = await read(join(simulator, "index.html"));
 // The offline demo ships only the Plus image and mesh.
-panel = replace(panel, '<option value="xl">Stream Deck + XL</option>', "");
 panel = panel.replace('<html lang="ja">', '<html lang="ja" class="compact">')
   .replace('/imgs/actions/play-pause.png', artwork).replace('href="/panel.css"', 'href="static/panel.css"')
-  .replace('src="/plus.webp"', 'src="static/plus.webp"')
-  .replaceAll("通信ログ", "操作ログ").replace("WebSocket メッセージ", "ブラウザ内のイベント")
-  .replace("Stream Deck シミュレーター</h1>", "Stream Deck シミュレーター（ブラウザ内）</h1>");
+  .replace('href="/panel-ui.css"', 'href="static/simulator.css"')
+  .replace('data-front="/plus.webp"', 'data-front="static/plus.webp"');
 panel = replace(panel, 'type="module" src="/panel.js"', 'defer src="static/simulator.js"');
 await emit("panel.js", generated + "const simulatorDocument = " + JSON.stringify(panel) + ";\n");
 
@@ -85,10 +69,8 @@ for (const key of ["previous", "play-pause", "next", "stop", "seek-backward", "s
 }
 icons.pause = "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" rx="12" fill="#131c2d"/><path d="M27 20v32m18-32v32" stroke="#59dcf5" stroke-width="9"/></svg>').toString("base64");
 
-await build({
-  entryPoints:[join(simulator, "panel.js")], outfile:join(output, "simulator.js"),
-  platform:"browser", format:"iife", bundle:true, target:"es2022", minify:true,
-  banner:{js:generated}, define:{"process.platform":'"win32"', __INCLUDE_ICUE__:"false"},
+await buildUI(join(simulator, "panel.jsx"), join(output, "simulator.js"), {
+  banner:generated, define:{"process.platform":'"win32"', __INCLUDE_ICUE__:"false"},
   plugins:[{
     name:"static-simulator",
     setup(builder) {
@@ -115,6 +97,8 @@ document = replace(document, '<link rel="stylesheet" href="site.css">',
   "<style>" + await read(join(pages, "site.css")) + "</style>");
 document = replace(document, '<script src="static/panel.js" defer></script>', "");
 document = replace(document, '<script src="static/app.js" defer></script>', "");
+panel = replace(panel, '<link rel="stylesheet" href="static/simulator.css">',
+  "<style>" + await read(join(output, "simulator.css")) + "</style>");
 panel = replace(panel, '<link rel="stylesheet" href="static/panel.css">',
   "<style>" + await read(join(output, "panel.css")) + "</style>");
 panel = replace(panel, "static/plus.webp", await dataUrl(join(output, "plus.webp"), "image/webp"));

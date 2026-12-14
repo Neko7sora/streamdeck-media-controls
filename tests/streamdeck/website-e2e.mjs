@@ -7,6 +7,11 @@ const built = new URL("../dist/astro-site/", site);
 const hosted = "https://static.example/media-controls/";
 const browser = await chromium.launch({args:["--enable-gpu"]});
 async function checkCompatibility(page) {
+  const extension = page.getByRole("complementary", {name:"Chrome 拡張機能"});
+  assert.match(await extension.textContent(), /任意/);
+  assert.equal(await extension.getByRole("link", {name:"Chrome ウェブストア"}).getAttribute("href"),
+    "https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa");
+  assert.match(await extension.getByRole("link", {name:"設定手順"}).getAttribute("href"), /faq.ja.md#chrome-連携$/);
   const systems = page.locator(".systems");
   assert.equal(await systems.locator("*:not(span, br)").count(), 0);
   assert.match(await systems.textContent(), /Windows 11 以降（x64）\s*macOS 13 以降（Intel／Apple Silicon）/);
@@ -83,7 +88,7 @@ try {
     await screen.getByText("Playing").waitFor();
     await button("now-playing-dial 押す").click();
     await screen.getByText("Paused").waitFor();
-    await button("音量").click();
+    await panel.getByRole("radio", {name:"音量", exact:true}).click();
     await button("volume-down").click();
     await system.getByText("40%").waitFor();
     await button("volume-dial 右に回す").click();
@@ -103,8 +108,9 @@ try {
     await page.locator("#expand").click();
     assert.equal(await page.locator("#expand").getAttribute("aria-expanded"), "true");
     await panel.locator("#frames").getByText("dialRotate").first().waitFor();
-    await button("アクション設定").click();
-    await panel.locator("#action").selectOption({label:"now-playing-dial"});
+    await panel.getByRole("radio", {name:"アクション設定", exact:true}).click();
+    await panel.getByRole("button", {name:/設定するアクション/}).click();
+    await panel.getByRole("option", {name:"now-playing-dial", exact:true}).click();
     const inspector = panel.frameLocator("#inspector iframe");
     await inspector.locator("#media option[value='demo-1']").waitFor({state:"attached"});
     await inspector.locator("#seek-step").selectOption("10");
