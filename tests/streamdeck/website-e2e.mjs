@@ -21,7 +21,7 @@ try {
   const staticPage = await browser.newPage({javaScriptEnabled:false, offline:true});
   await staticPage.goto(new URL("index.html", built).href);
   assert.match(await staticPage.locator("h1").textContent(), /Media\s*Controls/);
-  assert.match(await staticPage.getByRole("link", {name:"無料でインストール"}).getAttribute("href"),
+  assert.match(await staticPage.getByRole("link", {name:"Elgato Marketplaceからインストール"}).getAttribute("href"),
     /^https:\/\/marketplace\.elgato\.com\//);
   assert.equal(await staticPage.locator("iframe").isVisible(), false);
   await checkCompatibility(staticPage);

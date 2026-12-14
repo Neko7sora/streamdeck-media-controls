@@ -85,7 +85,7 @@ function Installation() {
   const size = small ? "M" : "XL";
   return <div className="actions">
     <LinkButton variant="accent" size={size} href={marketplace}>
-      <Download /><Text>無料でインストール</Text>
+      <Download /><Text>Elgato Marketplaceからインストール</Text>
     </LinkButton>
     <Guide size={size} />
   </div>;
