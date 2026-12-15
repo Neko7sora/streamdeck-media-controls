@@ -30,7 +30,7 @@ The companion extension adds browser media information and direct controls for a
 4. In the extension's options, turn on **Enable sending from the browser** and save. Confirm that the extension shows **Connected to Stream Deck**.
 5. Reload any media pages that were already open, start playback and select the browser session in the action settings.
 
-Direct Chrome controls support play, pause, stop and seek where available. Direct previous/next track controls, Web Audio-only players, closed Shadow DOM and inaccessible frames are unsupported. Windows volume actions apply to the system or an app. When a track title is missing, the key or dial shows the page title if available.
+Direct Chrome controls support play, pause, stop and seek where available. With Chrome extension 1.1.1 or later, Previous Track and Next Track work on sites that register the corresponding Media Session actions. Web Audio-only players, closed Shadow DOM and inaccessible frames are unsupported. Windows volume actions apply to the system or an app. When a track title is missing, the key or dial shows the page title if available.
 
 If the extension is disconnected, check that Stream Deck is running and sending is enabled, then use **Check again** in the extension. Verify the installed extension ID and register again if it changed. Fully quit and reopen Chrome after changing IDs. If a saved target disappears, reload the media page or restart playback and select the target again.
 

@@ -4,6 +4,6 @@ Includes Play / Pause, Playback Time, seek keys, previous and next track, stop, 
 
 Requires Windows 11 or later (x64) or macOS 13 or later (Apple silicon or Intel), and Stream Deck 7.1 or later. Dial actions require Stream Deck +. On Windows, controls depend on the selected app. On macOS, native playback control is limited to Music and Spotify, and volume controls adjust system output.
 
-Optional Chrome integration requires Chrome 111 or later, the companion extension from the Chrome Web Store, local bridge registration and enabling sending. Browser control requires an accessible HTML media element. Direct previous/next track control is unavailable. Media information is processed locally without an account. Artwork requests may contact the source website or image host.
+Optional Chrome integration requires Chrome 111 or later, the companion extension from the Chrome Web Store, local bridge registration and enabling sending. Browser control requires an accessible HTML media element. With Chrome extension 1.1.1 or later, Previous Track and Next Track work on sites that register the corresponding Media Session actions. Media information is processed locally without an account. Artwork requests may contact the source website or image host.
 
 AI assistance was used in plugin development, review, listing text and supporting media code. Supporting images use plugin assets and code-rendered previews with fictional sample media.
