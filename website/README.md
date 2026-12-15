@@ -21,3 +21,15 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 ブラウザ版はプラグインのアクション、メディアモデル、シミュレーターのデバイス表示を共有し、SDK とネイティブ描画の代わりにメモリ内でのイベント処理と Canvas 描画を使います。実際の SDK との通信検証には [開発用シミュレーター](../docs/simulator.md) を使用します。
 
 正面図と 3D モデルは Elgato の [Stream Deck + STP](https://marketplace.elgato.com/product/render-asset-stream-deck-afa64cad-a62d-4962-be36-aa811310411c) から生成しました。
+
+## Cloudflare Workers で公開する
+
+初回はリポジトリのルートで `npm ci` と `npx cf@1.1.0 auth login` を実行します。公開のたびに次のコマンドでサイトとログイン先を確認します。
+
+```sh
+npm run test:website
+npx cf@1.1.0 auth whoami
+npx cf@1.1.0 deploy dist/astro-site --dry-run
+```
+
+公開先のアカウントと Worker 名（このリポジトリでは `streamdeck-media-controls`）を確認してから、`npx cf@1.1.0 deploy dist/astro-site` を実行します。同名の Worker がある場合は本番の配信内容が更新されます。公開対象は `dist/astro-site/` の中身だけです。

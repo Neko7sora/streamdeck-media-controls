@@ -13,3 +13,5 @@ media-bridge-*.zip
 icue-bridge-*.zip
 
 /scripts/website/.astro/
+
+/.cloudflare/
