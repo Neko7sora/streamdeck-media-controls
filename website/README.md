@@ -16,8 +16,8 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 
 ページの編集元は `scripts/website/pages/index.astro`、背景は `scripts/website/Wave.astro`、スタイルは `website/site.css` です。React の操作部品は `scripts/website/app.jsx` にあります。ローカルファイルでも読み込めるように、esbuild で通常のスクリプトにまとめています。埋め込み時だけの表示は `scripts/website/compact.css` で調整します。
 
-`npm run test:website` で再生成し、JavaScript 無効時の表示、ファイルの直接表示、単体 HTML、サブディレクトリ配信を確認できます。
+初回は `npm run test:chrome:install` で Chromium を準備します。`npm run test:website` で再生成し、JavaScript 無効時の表示、ファイルの直接表示、単体 HTML、サブディレクトリ配信を確認できます。
 
-ブラウザ版はプラグインのアクション、メディアモデル、シミュレーターのデバイス表示を共有し、SDK とネイティブ描画の代わりにメモリ内でのイベント処理と Canvas 描画を使います。実際の SDK との通信検証には [開発用シミュレーター](https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/development.md) を使用します。
+ブラウザ版はプラグインのアクション、メディアモデル、シミュレーターのデバイス表示を共有し、SDK とネイティブ描画の代わりにメモリ内でのイベント処理と Canvas 描画を使います。実際の SDK との通信検証には [開発用シミュレーター](../docs/simulator.md) を使用します。
 
 正面図と 3D モデルは Elgato の [Stream Deck + STP](https://marketplace.elgato.com/product/render-asset-stream-deck-afa64cad-a62d-4962-be36-aa811310411c) から生成しました。
