@@ -1,6 +1,7 @@
 // Browser rasterizer for the simulator's synthetic metadata. Match the 144px
 // key geometry in control-image.ts and playback-time-image.ts.
 import {icons} from "site-assets";
+import {scrollOffsetAt} from "../../src/rendering/display-guidelines.js";
 
 function surface(width, height, background) {
   const canvas = document.createElement("canvas");
@@ -20,7 +21,13 @@ export class ScrollingText {
   clearField(id, field) { this.lines.get(id)?.delete(field); }
   get active() {
     for (const lines of this.lines.values()) {
-      for (const line of lines.values()) if (line.distance) return true;
+      for (const line of lines.values()) if (line.offsetAt) return true;
+    }
+    return false;
+  }
+  needsFrame(id, now = performance.now()) {
+    for (const line of this.lines.get(id)?.values() ?? []) {
+      if (line.offsetAt && line.offsetAt(now) !== line.offset) return true;
     }
     return false;
   }
@@ -37,13 +44,12 @@ export class ScrollingText {
       ctx.fillStyle = "white";
       ctx.textBaseline = "middle";
       const overflow = Math.ceil(ctx.measureText(text).width) - width;
-      line = {key, ctx, start:now, distance:scroll === false ? 0 : Math.max(0, overflow),
+      const distance = scroll === false ? 0 : Math.max(0, overflow);
+      line = {key, ctx, distance, offsetAt:distance ? scrollOffsetAt(now, distance, scale) : undefined,
         left:align === "center" ? Math.max(0, Math.floor(-overflow / 2)) : 0};
       lines.set(field, line);
     }
-    const speed = .03 * scale;
-    const phase = (now - line.start) % (3000 + line.distance / speed);
-    const offset = Math.min(line.distance, Math.max(0, Math.round((phase - 1500) * speed)));
+    const offset = line.offsetAt?.(now) ?? 0;
     if (line.offset !== offset) {
       line.ctx.clearRect(0, 0, width, height);
       line.ctx.fillText(text, line.left - offset, height / 2 + 1);

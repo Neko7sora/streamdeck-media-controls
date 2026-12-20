@@ -3,17 +3,98 @@ import assert from "node:assert/strict";
 import {load} from "../support/load.mjs";
 const state=await load("media/media-state"), model=await load("media/media-model"), validation=await load("media/media-validation");
 
+async function withNativeSnapshots(...snapshots) {
+  const mock={name:"native-snapshot",setup(build){
+    build.onResolve({filter:/\/native-client\.js$/},()=>({path:"native",namespace:"test"}));
+    build.onLoad({filter:/.*/,namespace:"test"},()=>({
+      contents:`export function startNative(receive){
+        const [first,...rest]=${JSON.stringify(snapshots)};
+        receive(first);
+        for(const next of rest) queueMicrotask(()=>receive(next));
+        return ()=>{};
+      }`
+    }));
+  }};
+  return load("media/media-state",[mock]);
+}
+
 test('display interpolation ticks do not trigger inspector collection work; state changes and expiry do',()=>{
-  let frames=0,changes=0;const stopFrame=state.subscribe(()=>frames++),stopChanges=state.subscribeChanges(()=>changes++);
-  state.publish(false);assert.equal(frames,1);assert.equal(changes,0);
+  const frames=[];
+  let changes=0;const stopFrame=state.subscribe(update=>frames.push(update)),stopChanges=state.subscribeChanges(()=>changes++);
+  state.publish(false);assert.deepEqual(frames,["tick"]);assert.equal(changes,0);
   state.ingestChrome(33,0,{title:'Track'},1,'doc');assert.equal(changes,1);
   state.chromeSessions(Date.now()+state.CHROME_TTL);assert.equal(changes,2);
-  const framesAfterExpiry=frames;
+  assert.deepEqual(frames,["tick","change","change"],"a read that expires a session also refreshes static keys");
   assert.equal(state.ingestChrome(33,0,null,2,'doc'),true);
   assert.equal(state.ingestChrome(33,0,{title:''},3,'doc'),true);
-  assert.equal(frames,framesAfterExpiry);assert.equal(changes,2);
+  assert.equal(frames.length,3);assert.equal(changes,2);
   stopFrame();stopChanges();
 });
+
+test("the 250 ms poll promotes an expired Chrome session to one display change",async t=>{
+  const media=await withNativeSnapshots({current:null,sessions:[]});
+  t.mock.timers.enable({apis:["Date","setInterval"],now:10000});
+  const frames=[];
+  t.after(media.startMediaPolling(assert.fail));
+  t.after(media.subscribe(update=>frames.push(update)));
+  media.ingestChrome(1,0,{title:"Track"},1,"doc");
+  t.mock.timers.tick(media.CHROME_TTL-250);
+  assert.equal(frames[0],"change");
+  assert.ok(frames.slice(1).every(update=>update==="tick"));
+  frames.length=0;
+  t.mock.timers.tick(250);
+  assert.deepEqual(frames,["change"]);
+  assert.equal(media.currentMedia(),null);
+  t.mock.timers.tick(250);
+  assert.deepEqual(frames,["change","tick"]);
+});
+
+test("shared Windows and Chrome display data changes on every new sample, ambiguity or expiry",async t=>{
+  const native={source:"windows",session_id:"windows",title:"Track",artist:"Artist",app_id:"chrome.exe",
+    artwork_data_url:"data:image/png;base64,AAAA",controls:{toggle:true}};
+  const media=await withNativeSnapshots({current:native,sessions:[native]});
+  t.mock.timers.enable({apis:["Date","setInterval"],now:10000});
+  t.after(media.startMediaPolling(assert.fail));
+  const page={title:"Track",artist:"Artist",artwork_data_url:"data:image/png;base64,AQ==",controls:{toggle:false}};
+  const tab="chrome:1:0:doc";
+  media.ingestChrome(1,0,page,1,"doc");
+  const auto=media.currentMedia(),chosen=media.currentMedia(tab);
+  assert.equal(auto.artwork_data_url,page.artwork_data_url);
+  assert.equal(auto.controls.toggle,true);
+  assert.equal(chosen.fallback_artwork_data_url,native.artwork_data_url);
+  media.publish(false);
+  assert.equal(media.currentMedia(),auto,"the same merged item is shared between display ticks");
+  assert.equal(media.currentMedia(tab),chosen);
+  const updated={...page,artwork_data_url:"data:image/png;base64,Ag==",controls:{toggle:true}};
+  media.ingestChrome(1,0,updated,2,"doc");
+  assert.equal(media.currentMedia().artwork_data_url,updated.artwork_data_url);
+  assert.equal(media.currentMedia(tab).controls.toggle,true);
+  media.ingestChrome(2,0,updated,1,"other");
+  assert.equal(media.currentMedia().artwork_data_url,native.artwork_data_url,"ambiguous tabs cannot enrich Windows");
+  assert.equal(media.currentMedia(tab).fallback_artwork_data_url,undefined);
+  media.ingestChrome(2,0,null,2,"other");
+  assert.equal(media.currentMedia().artwork_data_url,updated.artwork_data_url);
+  assert.equal(media.currentMedia(tab).session_id,tab);
+  t.mock.timers.setTime(10000+media.CHROME_TTL); // No interval callback before the next command.
+  assert.equal(media.currentMedia(tab),null,"a cached command target cannot outlive its document");
+  assert.equal(media.currentMedia().artwork_data_url,native.artwork_data_url);
+});
+
+test("native updates replace both automatic and pinned results before notifying subscribers",async t=>{
+  const first={source:"windows",session_id:"player",title:"First",controls:{toggle:true}};
+  const next={...first,title:"Next",controls:{toggle:false}};
+  const media=await withNativeSnapshots({current:first,sessions:[first]},{current:next,sessions:[next]},{current:null,sessions:[]});
+  const results=[];
+  t.after(media.subscribeChanges(()=>{
+    const auto=media.currentMedia(),pinned=media.currentMedia("player");
+    results.push([auto?.title,pinned?.title,pinned?.controls.toggle]);
+  }));
+  t.after(media.startMediaPolling(assert.fail));
+  await Promise.resolve();
+  assert.deepEqual(results,[["First","First",true],["Next","Next",false],[undefined,undefined,undefined]]);
+  assert.equal(media.currentMedia("player"),null);
+});
+
 test("frame isolation, out-of-order rejection, explicit clear and expiry",()=>{
   assert.equal(state.ingestChrome(1,0,{title:"Music",artist:"A",playback_state:"playing"},20),true);
   state.ingestChrome(1,1,{title:""},21);
@@ -121,26 +202,33 @@ test('Chrome media target IDs survive ingestion and malformed IDs are not accept
  const media={title:'Track',browser_media:{element_type:'audio',target_id:'media-12'}};
  state.ingestChrome(21,0,media,1,'document');
  assert.equal(state.currentMedia('chrome:21:0:document').browser_media.target_id,'media-12');
+ state.ingestChrome(21,0,{...media,browser_media:{...media.browser_media,target_id:'media-13'}},2,'document');
+ assert.equal(state.currentMedia('chrome:21:0:document').browser_media.target_id,'media-13','the same page can replace its media element');
  for(const target_id of [undefined,null,12,'','x'.repeat(101),'https://private.test/media']) {
   assert.equal(validation.validateMedia({...media,browser_media:{...media.browser_media,target_id}},'chrome').browser_media.target_id,undefined);
  }
  assert.equal(validation.validateMedia(media,'windows').browser_media,undefined);
- state.ingestChrome(21,0,null,2,'document');
+ state.clearChromeSessions();
+ assert.equal(state.currentMedia('chrome:21:0:document'),null,'disconnect clears cached targets immediately');
 });
 
 test('subscriber failures are isolated and expiry checks avoid re-entrancy',()=>{
- let delivered=0,reentered=0,expired=false;
+ state.ingestChrome(35,0,{title:"Expiring"},1,"doc");
+ let delivered=0,changes=0,depth=0,maxDepth=0;
  const stopBad=state.subscribe(()=>{throw new Error('listener failed');});
  const stopGood=state.subscribe(()=>{delivered++;});
  const stopBadChange=state.subscribeChanges(()=>{throw new Error('change failed');});
  const stopReentrant=state.subscribeChanges(()=>{
-   reentered++;
-   if(!expired) {expired=true;state.chromeSessions(Date.now()+state.CHROME_TTL);}
+   changes++;
+   maxDepth=Math.max(maxDepth,++depth);
+   state.chromeSessions(Date.now()+state.CHROME_TTL);
+   depth--;
  });
  try {
    state.publish(true);
-   assert.equal(delivered,1);
-   assert.equal(reentered,1);
+   assert.equal(delivered,2);
+   assert.equal(changes,2,"expiry queues a second notification");
+   assert.equal(maxDepth,1,"the current notification finishes before the next one starts");
  } finally {
    stopBad();stopGood();stopBadChange();stopReentrant();
  }

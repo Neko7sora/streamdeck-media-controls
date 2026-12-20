@@ -5,13 +5,37 @@ import { t } from "../localization.js";
 
 sharp.cache({memory:8, files:0, items:16});
 sharp.concurrency(1);
+
+type ImageField = "artwork_data_url" | "fallback_artwork_data_url" | "favicon_data_url" | "app_icon_data_url";
+type ImageSource = {data:string; hash:string};
+// Share validation and hashing across sizes without keeping a snapshot alive.
+const sources = new WeakMap<MediaItem, Partial<Record<ImageField, ImageSource>>>();
+
+function checkedSource(data:unknown): ImageSource | undefined {
+  const safe = safeImage(data);
+  if (safe) return {data:safe, hash:createHash("sha256").update(safe).digest("hex")};
+}
+
+function mediaImage(media:MediaItem|null, field:ImageField, size:number, height?:number) {
+  if (!media) return;
+  const data = media[field];
+  let fields = sources.get(media);
+  if (!data) {
+    if (fields) delete fields[field];
+    return;
+  }
+  if (!fields) {fields = {}; sources.set(media,fields);}
+  if (fields[field]?.data !== data) fields[field] = checkedSource(data);
+  return resizedArtwork(fields[field],size,height);
+}
+
 /** A broken favicon must not hide a working application icon. */
 export async function applicationIcon(media: MediaItem | null, size = 32): Promise<string | undefined> {
-  return (await artwork(media?.favicon_data_url,size,size)) ?? (await artwork(media?.app_icon_data_url,size,size));
+  return (await mediaImage(media,"favicon_data_url",size,size)) ?? (await mediaImage(media,"app_icon_data_url",size,size));
 }
 
 export async function sessionArtwork(media:MediaItem|null,size=144, height?:number):Promise<string|undefined> {
-  return (await artwork(media?.artwork_data_url,size,height)) ?? (await artwork(media?.fallback_artwork_data_url,size,height))
+  return (await mediaImage(media,"artwork_data_url",size,height)) ?? (await mediaImage(media,"fallback_artwork_data_url",size,height))
     ?? (media?.artwork_loading?await artworkLoadingImage(t("artwork.loading"),height ?? size):undefined);
 }
 const loadingImages = new Map<string, Promise<string>>();
@@ -39,11 +63,15 @@ async function fittedArtwork(image: ReturnType<typeof sharp>, width: number, hei
   return sharp(fitted.data).extend({left:0,right:0,top:Math.floor(extra/2),bottom:Math.ceil(extra/2),background:"#00000000"}).png().toBuffer();
 }
 
+export function artwork(data: unknown, size = 144, height?: number): Promise<string | undefined> {
+  return resizedArtwork(checkedSource(data),size,height);
+}
+
 const cache = new Map<string, Promise<string | undefined>>();
 /** Decode before sending to Stream Deck; disallow SVG, animation and pixel bombs. */
-export async function artwork(data: unknown, size = 144, height?: number): Promise<string | undefined> {
-  const safe = safeImage(data); if (!safe) return undefined;
-  const key = `${height ?? "auto"}:${size}:${createHash("sha256").update(safe).digest("hex")}`;
+async function resizedArtwork(source: ImageSource | undefined, size:number, height?:number): Promise<string | undefined> {
+  if (!source) return undefined;
+  const key = `${height ?? "auto"}:${size}:${source.hash}`;
   const cached = cache.get(key);
   if (cached) {
     cache.delete(key);
@@ -52,7 +80,7 @@ export async function artwork(data: unknown, size = 144, height?: number): Promi
   }
   const result = (async () => {
     try {
-      const input = Buffer.from(safe.slice(safe.indexOf(",")+1),"base64");
+      const input = Buffer.from(source.data.slice(source.data.indexOf(",")+1),"base64");
       const png=input.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
       const jpeg=input[0]===255&&input[1]===216&&input[2]===255;
       const webp=input.toString("ascii",0,4)==="RIFF"&&input.toString("ascii",8,12)==="WEBP";

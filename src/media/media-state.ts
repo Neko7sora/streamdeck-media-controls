@@ -5,37 +5,51 @@ import {chromeFrameKey} from "../chrome/chrome-identity.js";
 
 let windows:MediaSnapshot={current:null,sessions:[]};
 let autoSession:string|undefined;
+// Share the merged item (including artwork) across displays for one provider snapshot.
+const resolvedMedia=new Map<string,MediaItem>();
 const chrome=new Map<string,{item:MediaItem;lastSeen:number;sequence:number}>();
-const listeners=new Set<()=>void>();
+export type MediaUpdate="change"|"tick";
+const listeners=new Set<(update:MediaUpdate)=>void>();
 const changeListeners=new Set<()=>void>();
 let notifyingChanges=false,changesPending=false;
 export const CHROME_TTL=15000;
-function notify(set:Set<()=>void>):void {
+function notify<Args extends unknown[]>(set:Set<(...args:Args)=>void>,...args:Args):void {
   for(const fn of set) {
-    try {fn();} catch { /* Isolate subscriber failures from polling and other listeners. */ }
+    try {fn(...args);} catch { /* Isolate subscriber failures from polling and other listeners. */ }
   }
 }
-function notifyChanges():void {
+export function publish(changed=true):void {
+  if(!changed) {notify(listeners,"tick");return;}
+  resolvedMedia.clear();
   if(notifyingChanges) {changesPending=true;return;}
   notifyingChanges=true;
   try {
     do {
       changesPending=false;
+      notify(listeners,"change");
       notify(changeListeners);
     } while(changesPending);
   } finally {
     notifyingChanges=false;
   }
 }
-export function chromeSessions(now=Date.now()):MediaItem[] {
+function expireChromeSessions(now:number):boolean {
   const count=chrome.size;
   for(const [id,v] of chrome) if(now-v.lastSeen>=CHROME_TTL) chrome.delete(id);
-  if(chrome.size!==count) notifyChanges();
+  return chrome.size!==count;
+}
+export function chromeSessions(now=Date.now()):MediaItem[] {
+  if(expireChromeSessions(now)) publish();
   return [...chrome.values()].map(v=>v.item);
 }
 export function currentMedia(selected="auto"):MediaItem|null {
-  const media=chooseCurrent(windows,chromeSessions(),selected,autoSession);
+  // Even a cached command target must pass expiry checks before the next poll.
+  const pages=chromeSessions();
+  const cached=resolvedMedia.get(selected);
+  if(cached) return cached;
+  const media=chooseCurrent(windows,pages,selected,autoSession);
   if(selected==="auto") autoSession=media?.session_id;
+  if(media) resolvedMedia.set(selected,media);
   return media;
 }
 export function availableSessions():MediaItem[] {return [...windows.sessions,...chromeSessions()];}
@@ -43,9 +57,8 @@ export function audioTarget(id="master"):AudioTarget|null {
   return id==="master" ? windows.audio?.master ?? null : windows.audio?.sessions.find(x=>x.id===id) ?? null;
 }
 export function audioTargets():AudioTarget[] {return [...(windows.audio?.master ? [windows.audio.master] : []),...(windows.audio?.sessions ?? [])];}
-export function subscribe(fn:()=>void):()=>void {listeners.add(fn);return ()=>{listeners.delete(fn);};}
+export function subscribe(fn:(update:MediaUpdate)=>void):()=>void {listeners.add(fn);return ()=>{listeners.delete(fn);};}
 export function subscribeChanges(fn:()=>void):()=>void {changeListeners.add(fn);return ()=>{changeListeners.delete(fn);};}
-export function publish(changed=true):void {notify(listeners);if(changed) notifyChanges();}
 export function clearChromeSessions():void {if(chrome.size) {chrome.clear();publish();}}
 export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0,documentId="",clientId=""):boolean {
   if(!Number.isSafeInteger(tabId)||tabId<0||!Number.isSafeInteger(frameId)||frameId<0) return false;
@@ -65,7 +78,7 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
 }
 export function startMediaPolling(onError:(s:string)=>void):()=>void {
   const stop=startNative(s=>{windows=s;publish();},onError);
-  const interval=setInterval(()=>{chromeSessions();publish(false);},250);
+  const interval=setInterval(()=>publish(expireChromeSessions(Date.now())),250);
   interval.unref?.();
   return ()=>{clearInterval(interval);stop();};
 }

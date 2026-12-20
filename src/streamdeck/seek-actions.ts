@@ -1,10 +1,10 @@
 import {action,type KeyDownEvent,type DidReceiveSettingsEvent,type WillDisappearEvent} from "@elgato/streamdeck";
 import {t} from "../localization.js";
-import {formatPlaybackTime,progress} from "../media/media-model.js";
+import {formatPlaybackTime} from "../media/media-model.js";
 import {type MediaSeeking,trackIdentity} from "../media/media-seek.js";
 import {currentMedia} from "../media/media-state.js";
 import {controlImage} from "../rendering/control-image.js";
-import {mediaTargetName} from "../rendering/control-display.js";
+import {mediaTargetName,playbackDisplay} from "../rendering/control-display.js";
 import {playbackTimeImage} from "../rendering/playback-time-image.js";
 import {UUID,seekStep,type Instance,type Settings} from "./action-settings.js";
 import {ConfiguredAction} from "./configured-action.js";
@@ -12,15 +12,15 @@ import {guarded,seek} from "./media-commands.js";
 
 @action({UUID:`${UUID}.playback-time`})
 export class PlaybackTime extends ConfiguredAction {
-  protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true):Promise<void> {
+  protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true):Promise<void|"tick"> {
     if(!a.isKey()||!isCurrent()) return;
-    const p=progress(currentMedia(s.mediaTarget));
+    const p=playbackDisplay(currentMedia(s.mediaTarget),s);
     const values=[
       ...(s.showPosition===false?[]:[{field:"elapsed",label:t("time.elapsed"),value:formatPlaybackTime(p.position)}]),
       ...(s.showDuration===false?[]:[{field:"duration",label:t("duration"),value:formatPlaybackTime(p.duration)}])
     ];
-    const percent=s.showProgress!==false&&p.percent!==null?Math.round(p.percent):undefined;
-    if(!this.changed(a,{values,percent,showTimeLabels:s.showTimeLabels!==false},"image")) return;
+    const percent=p.percent!==null?Math.round(p.percent):undefined;
+    if(!this.changed(a,{values,percent,showTimeLabels:s.showTimeLabels!==false},"image")) return p.next;
     const rows=await Promise.all(values.map(async ({field,label,value})=>{
       const [caption,time]=await Promise.all([
         s.showTimeLabels===false?undefined:this.scrolling.frame(a.id,`${field}-label`,label,{width:128,height:16,fontSize:14,scroll:false,align:"center"}),
@@ -30,6 +30,7 @@ export class PlaybackTime extends ConfiguredAction {
     }));
     const image=await playbackTimeImage(rows,percent);
     if(isCurrent()) await a.setImage(image);
+    return p.next;
   }
 }
 

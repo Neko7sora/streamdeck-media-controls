@@ -4,7 +4,7 @@ import {initializeChromeIntegration,stopChromeIntegration} from "./streamdeck/ch
 import {stopChromeRegistration} from "./chrome/chrome-registration.js";
 import {startMediaPolling,subscribe} from "./media/media-state.js";
 import {MediaSeeking} from "./media/media-seek.js";
-import {ANIMATION_INTERVAL_MS} from "./rendering/scrolling-text.js";
+import {DISPLAY_UPDATE_INTERVAL_MS} from "./rendering/display-guidelines.js";
 import {PlayPause,Previous,Next,Stop,Mute,VolumeUp,VolumeDown,VolumeDial} from "./streamdeck/control-actions.js";
 import {NowPlayingDial} from "./streamdeck/now-playing-actions.js";
 import {PlaybackTime,SeekBackward,SeekForward} from "./streamdeck/seek-actions.js";
@@ -23,12 +23,12 @@ const visualActions=[
 ];
 for(const instance of visualActions) streamDeck.actions.registerAction(instance);
 startPropertyInspector(integration);
-subscribe(()=>{
-  for(const action of visualActions) action.refresh();
+subscribe(update=>{
+  for(const action of visualActions) action.refresh(update);
   refreshInspectorConnection(integration);
 });
 const stop=startMediaPolling(msg=>streamDeck.logger.warn(msg));
-const animation=setInterval(()=>{for(const a of visualActions) a.animate();},ANIMATION_INTERVAL_MS);
+const animation=setInterval(()=>{for(const a of visualActions) a.animate();},DISPLAY_UPDATE_INTERVAL_MS);
 animation.unref();
 let stopped=false;
 let stopKeepalive=()=>{};

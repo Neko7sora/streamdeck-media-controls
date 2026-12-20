@@ -4,7 +4,8 @@ import {UUID,seekStep,type Settings,type Instance} from "./action-settings.js";
 import {ConfiguredAction} from "./configured-action.js";
 import {guarded,seek,volume,transport} from "./media-commands.js";
 import {currentMedia,audioTarget} from "../media/media-state.js";
-import {displayTitle,formatPlaybackTime,progress} from "../media/media-model.js";
+import {displayTitle,formatPlaybackTime} from "../media/media-model.js";
+import {playbackDisplay} from "../rendering/control-display.js";
 import type {WillDisappearEvent,DidReceiveSettingsEvent} from "@elgato/streamdeck";
 import {availableSessions} from "../media/media-state.js";
 import {sessionArtwork,applicationIcon} from "../rendering/artwork.js";
@@ -25,9 +26,9 @@ export class NowPlayingDial extends ConfiguredAction {
     super.onWillDisappear(ev);
   }
   override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {this.seeking.clear(ev.action.id);super.onDidReceiveSettings(ev);}
-  protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true,isVisible:()=>boolean=isCurrent):Promise<void> {
+  protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true,isVisible:()=>boolean=isCurrent):Promise<void|"tick"> {
     if(!a.isDial()) return;
-    const m=currentMedia(s.mediaTarget), p=progress(m), v=audioTarget(s.audioTarget);
+    const m=currentMedia(s.mediaTarget), p=playbackDisplay(m,s), v=audioTarget(s.audioTarget);
     const identity=m?trackIdentity(m):"unavailable";
     const artwork = s.showArtwork===false ? EMPTY_ICON : (await sessionArtwork(m,72,40)) ?? "imgs/actions/play-pause.png";
     if (!isCurrent()) return;
@@ -44,7 +45,7 @@ export class NowPlayingDial extends ConfiguredAction {
       status:[s.showPiP!==false&&m?.browser_media?.picture_in_picture?"PiP":"",s.showStatus===false?"":playbackLabel(m?.playback_state)].filter(Boolean).join(" · "),
       appIcon:s.showAppIcon===false?EMPTY_ICON:(await applicationIcon(m,18))??EMPTY_ICON,
       position:[s.showPosition===false?"":formatPlaybackTime(p.position),s.showDuration===false?"":formatPlaybackTime(p.duration)].filter(Boolean).join(" / "),
-      indicator:{value:p.percent??0,enabled:s.showProgress!==false&&p.percent!==null},
+      indicator:{value:p.percent??0,enabled:p.percent!==null},
       volume:s.showDialInfo===false?"":s.dialMode!=="volume"?t("dial.seekStep",{seconds:seekStep(s)}):v?.volume==null?t("dial.volumeUnavailable"):t(v.muted?"dial.muted":"dial.volume",{volume:Math.round(v.volume*100)}),
       artwork
     };
@@ -64,6 +65,7 @@ export class NowPlayingDial extends ConfiguredAction {
     if(payload.indicator.enabled&&p.duration!==null) {
       this.displayedTimelines.set(a.id,{track:identity,start:m?.timeline?.start_sec??0,duration:p.duration});
     } else this.displayedTimelines.delete(a.id);
+    return p.next;
   }
   override async onDialRotate(ev:DialRotateEvent<Settings>):Promise<void> {
     if(!ev.payload.ticks) return;

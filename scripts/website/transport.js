@@ -22,7 +22,7 @@ export function openPanel() {
   ];
   registerActions(deck, actions);
   startPropertyInspector();
-  subscribe(() => actions.forEach(action => action.refresh()));
+  subscribe(update => actions.forEach(action => action.refresh(update)));
   startMediaPolling(console.warn);
   setInterval(() => actions.forEach(action => action.animate()), DISPLAY_UPDATE_INTERVAL_MS);
 

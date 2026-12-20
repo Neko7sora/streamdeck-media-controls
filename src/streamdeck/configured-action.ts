@@ -1,30 +1,40 @@
 import streamDeck,{SingletonAction,type WillAppearEvent,type WillDisappearEvent,type DidReceiveSettingsEvent} from "@elgato/streamdeck";
 import type {Instance,Settings} from "./action-settings.js";
+import type {MediaUpdate} from "../media/media-state.js";
 import {ScrollingText} from "../rendering/scrolling-text.js";
 import {DISPLAY_UPDATE_INTERVAL_MS} from "../rendering/display-guidelines.js";
 import {notifySettingsChanged} from "./property-inspector.js";
 
-type Appearance={settings:Settings;inspectorRevision:number;writes:Promise<void>};
+type Appearance={
+  instance:Instance;
+  settings:Settings;
+  inspectorRevision:number;
+  writes:Promise<void>;
+  dirty:boolean;
+  renderedAt?:number;
+  needsTick?:boolean;
+};
 
 export abstract class ConfiguredAction extends SingletonAction<Settings> {
   // A reused action ID must not accept asynchronous work from its previous appearance.
   private readonly appearances=new Map<string,Appearance>();
+  private readonly refreshes=new Map<string,Promise<void>>();
   private readonly hashes=new Map<string,Map<string,string>>();
-  private readonly renderedAt=new Map<string,number>();
   protected readonly scrolling=new ScrollingText();
   private readonly displayedSessions=new Map<string,string>();
   private readonly displayedRouting=new Map<string,Pick<Settings,"audioTarget"|"globalKeys"|"dialMode"|"seekStep"|"showProgress">>();
-  private refreshing=false;
-  private dirty=false;
-  override async onWillAppear(ev:WillAppearEvent<Settings>):Promise<void> {
-    const id=ev.action.id;
-    this.appearances.set(id,{settings:ev.payload.settings,inspectorRevision:0,writes:Promise.resolve()});
+  override onWillAppear(ev:WillAppearEvent<Settings>):void {
+    const instance=ev.action;
+    if(!instance.isKey()&&!instance.isDial()) return;
+    const {id}=instance;
+    const appearance={instance,settings:ev.payload.settings,inspectorRevision:0,writes:Promise.resolve(),dirty:false};
+    this.appearances.set(id,appearance);
     this.hashes.delete(id);this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
-    this.refresh();
+    this.requestRefresh(appearance);
   }
   override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
     const id=ev.action.id;
-    this.appearances.delete(id);this.hashes.delete(id);this.renderedAt.delete(id);
+    this.appearances.delete(id);this.hashes.delete(id);
     this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
   }
   override onDidReceiveSettings(ev:DidReceiveSettingsEvent<Settings>):void {
@@ -33,9 +43,10 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
     appearance.inspectorRevision++;
     appearance.settings=ev.payload.settings;
     this.hashes.delete(ev.action.id);
-    this.refresh();
+    this.requestRefresh(appearance);
   }
-  protected async render(_instance:Instance,_settings:Settings,_isCurrent:()=>boolean=()=>true,_isVisible:()=>boolean=_isCurrent):Promise<unknown> {return null;}
+  // Only displays with advancing playback time need the next interpolation tick.
+  protected abstract render(instance:Instance,settings:Settings,isCurrent:()=>boolean,isVisible:()=>boolean):Promise<void|"tick">;
   protected displaySession(instance:Instance,session:string|undefined):void {this.displayedSessions.set(instance.id,session||"unavailable");}
   protected displayRouting(instance:Instance,settings:Settings):void {
     const {audioTarget,globalKeys,dialMode,seekStep,showProgress}=settings;
@@ -60,7 +71,7 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
       if(!isCurrent()) return;
       appearance.settings=settings;
       this.hashes.delete(instance.id);
-      this.refresh();
+      this.requestRefresh(appearance);
       await notifySettingsChanged(instance,settings);
     });
     appearance.writes=write.catch(()=>{});
@@ -72,34 +83,51 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
     const hash=JSON.stringify(payload)??"undefined";if(hashes.get(part)===hash) return false;
     hashes.set(part,hash);return true;
   }
-  animate():void {if(this.scrolling.active&&!this.refreshing) this.refresh();}
-  private async refreshInstance(instance:Instance):Promise<void> {
-    const appearance=this.appearances.get(instance.id);
-    if(!appearance) return;
-    // State events and settings changes share the animation budget. Keep the
-    // latest settings while waiting, and recheck visibility before rendering.
-    const previous=this.renderedAt.get(instance.id);
-    if(previous!==undefined) {
-      let delay=previous+DISPLAY_UPDATE_INTERVAL_MS-performance.now();
-      while(delay>0) {
-        await new Promise(resolve=>setTimeout(resolve,Math.ceil(delay)));
-        delay=previous+DISPLAY_UPDATE_INTERVAL_MS-performance.now();
-      }
+  animate():void {
+    if(!this.scrolling.active) return;
+    for(const [id,appearance] of this.appearances) {
+      if(!this.refreshes.has(id)&&this.scrolling.needsFrame(id)) this.requestRefresh(appearance);
     }
-    if(this.appearances.get(instance.id)!==appearance) return;
-    const settings=appearance.settings;
-    // A completed send still determines the visible target if settings changed
-    // in flight. Only a different appearance invalidates that successful send.
-    const isVisible=()=>this.appearances.get(instance.id)===appearance;
-    try {await this.render(instance,settings??{},()=>isVisible()&&appearance.settings===settings,isVisible);}
-    catch(e) {this.hashes.delete(instance.id);streamDeck.logger.warn(`Display update: ${String(e)}`);}
-    if(this.appearances.get(instance.id)===appearance) this.renderedAt.set(instance.id,performance.now());
   }
-  refresh():void {
-    this.dirty=true;if(this.refreshing) return;this.refreshing=true;
-    void (async()=>{try {while(this.dirty) {
-      this.dirty=false;
-      await Promise.all([...this.actions].map(instance=>(instance.isKey()||instance.isDial())?this.refreshInstance(instance):undefined));
-    }} finally {this.refreshing=false;}})();
+  refresh(update:MediaUpdate="change"):void {
+    for(const [id,appearance] of this.appearances) {
+      if(update==="change"||(appearance.needsTick&&!this.refreshes.has(id))) this.requestRefresh(appearance);
+    }
+  }
+  private requestRefresh(appearance:Appearance):void {
+    const {id}=appearance.instance;
+    appearance.dirty=true;
+    // Serialize sends to one context even across reappearance. Other keys and
+    // dials never have to wait for its artwork, rate limit or SDK connection.
+    if(!this.refreshes.has(id)) this.refreshes.set(id,Promise.resolve().then(()=>this.refreshInstance(id)));
+  }
+  private async refreshInstance(id:string):Promise<void> {
+    try {
+      for(;;) {
+        const appearance=this.appearances.get(id);
+        if(!appearance?.dirty) return;
+        if(appearance.renderedAt!==undefined) {
+          const delay=appearance.renderedAt+DISPLAY_UPDATE_INTERVAL_MS-performance.now();
+          if(delay>0) {
+            await new Promise(resolve=>setTimeout(resolve,Math.ceil(delay)));
+            continue;
+          }
+        }
+        // This frame covers every update received while waiting. Only changes
+        // during the actual render need a subsequent frame.
+        appearance.dirty=false;
+        const {instance,settings}=appearance;
+        const isVisible=()=>this.appearances.get(id)===appearance;
+        const isCurrent=()=>isVisible()&&appearance.settings===settings;
+        try {
+          appearance.needsTick=await this.render(instance,settings??{},isCurrent,isVisible)==="tick";
+        } catch(e) {
+          if(isVisible()) this.hashes.delete(id);
+          appearance.needsTick=true; // Retry even a static display on the next poll.
+          streamDeck.logger.warn(`Display update: ${String(e)}`);
+        }
+        appearance.renderedAt=performance.now();
+      }
+    } finally {this.refreshes.delete(id);}
   }
 }

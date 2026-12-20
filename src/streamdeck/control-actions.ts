@@ -99,7 +99,8 @@ export class VolumeDial extends ConfiguredAction {
     if(!isCurrent()) return;
     const payload={scope:scope.image,targetName:targetName.image,status:status.image,
       value:s.showVolume===false?"":v?.volume==null?"--%":`${Math.round(v.volume*100)}%`,
-      indicator:{value:v?.volume==null?0:v.volume*100,enabled:s.showVolumeBar!==false&&v?.volume!=null,bar_fill_c:v?.muted?"#ffc46b":"#55ce91"}};
+      indicator:s.showVolumeBar===false||v?.volume==null?{value:0,enabled:false}:
+        {value:v.volume*100,enabled:true,bar_fill_c:v.muted?"#ffc46b":"#55ce91"}};
     const changes=Object.fromEntries(Object.entries(payload).filter(([key,value])=>this.changed(a,value,`feedback:${key}`)));
     if(Object.keys(changes).length) await a.setFeedback(changes);
     if(isVisible()) this.displayRouting(a,s);

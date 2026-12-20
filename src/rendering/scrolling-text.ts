@@ -1,14 +1,11 @@
 import sharp from "sharp";
 import {displayFont} from "./display-font.js";
-import {DISPLAY_UPDATE_INTERVAL_MS} from "./display-guidelines.js";
+import {scrollOffsetAt} from "./display-guidelines.js";
 
-export const SCROLL_HOLD_MS = 1500;
-export const SCROLL_PIXELS_PER_SECOND = 30;
-export const ANIMATION_INTERVAL_MS = DISPLAY_UPDATE_INTERVAL_MS;
 export type TextStyle = {width:number; height:number; fontSize:number; bold?:boolean; scale?:number; scroll?:boolean; align?:"left"|"center"};
 export type TextFrame = {image:string; offset:number; distance:number};
 type Strip = {data:Buffer; width:number; height:number};
-type Line = {key:string; strip:Promise<Strip>; started?:number; offset?:number; image?:string};
+type Line = {key:string; strip:Promise<Strip>; offsetAt?:(now:number)=>number; offset?:number; image?:string};
 const escape = (s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
 /** Shape the entire line once, then move a pixel viewport over those same glyphs. */
@@ -16,6 +13,13 @@ export class ScrollingText {
   private readonly instances = new Map<string,Map<string,Line>>();
   private readonly moving = new Set<Line>();
   get active():boolean {return this.moving.size>0;}
+
+  needsFrame(id:string,now=performance.now()):boolean {
+    for(const line of this.instances.get(id)?.values()??[]) {
+      if(line.offsetAt&&line.offsetAt(now)!==line.offset) return true;
+    }
+    return false;
+  }
 
   clear(id:string):void {
     for(const line of this.instances.get(id)?.values()??[]) this.moving.delete(line);
@@ -61,14 +65,13 @@ export class ScrollingText {
       throw error;
     }
     const tick=now??performance.now();
-    line.started??=tick;
     const distance=Math.max(0,strip.width-style.width);
-    // Ignore a raster that finished after its action disappeared or changed tracks.
-    if(lines.get(field)===line&&this.instances.get(id)===lines&&distance>0&&style.scroll!==false) this.moving.add(line);
-    const speed=SCROLL_PIXELS_PER_SECOND*(style.scale??1);
-    const travel=distance/speed*1000;
-    const phase=Math.max(0,tick-line.started)%(SCROLL_HOLD_MS*2+travel);
-    const offset=style.scroll===false?0:Math.min(distance,Math.max(0,Math.round((phase-SCROLL_HOLD_MS)/1000*speed)));
+    if(!line.offsetAt&&distance>0&&style.scroll!==false) {
+      line.offsetAt=scrollOffsetAt(tick,distance,style.scale);
+      // Ignore a raster that finished after its action disappeared or changed tracks.
+      if(lines.get(field)===line&&this.instances.get(id)===lines) this.moving.add(line);
+    }
+    const offset=line.offsetAt?.(tick)??0;
     if(line.offset!==offset||line.image===undefined) {
       const height=Math.min(strip.height,style.height);
       const crop=await sharp(strip.data,{raw:{width:strip.width,height:strip.height,channels:4}})

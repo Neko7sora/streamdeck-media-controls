@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {load} from '../support/load.mjs';
-const {ScrollingText,SCROLL_HOLD_MS:HOLD,SCROLL_PIXELS_PER_SECOND:SPEED,ANIMATION_INTERVAL_MS:INTERVAL}=await load('rendering/scrolling-text');
+const {ScrollingText}=await load('rendering/scrolling-text');
+const {SCROLL_HOLD_MS:HOLD,SCROLL_PIXELS_PER_SECOND:SPEED,DISPLAY_UPDATE_INTERVAL_MS:INTERVAL}=await load('rendering/display-guidelines');
 const {controlImage}=await load('rendering/control-image');
 const style={width:60,height:22,fontSize:14};
 const text='春夏秋冬東西南北朝昼夕夜';
@@ -29,6 +30,27 @@ test('long text holds both ends and reaches the entire suffix before looping',as
  assert.equal(last.offset,first.distance);
  assert.equal((await frame(end+HOLD-1)).image,last.image);
  assert.equal((await frame(end+HOLD+1)).image,first.image);
+});
+
+test('animation wakes only the display whose next pixel offset changed, including after a hold',async()=>{
+ const scrolling=new ScrollingText();
+ const frame=now=>scrolling.frame('dial','title',text,style,'A',now);
+ const first=await frame(0);
+ await scrolling.frame('static','title',text,{...style,scroll:false},'A',0);
+ const end=HOLD+first.distance/SPEED*1000;
+ for(let now=0;now<=HOLD;now+=INTERVAL) assert.equal(scrolling.needsFrame('dial',now),false);
+ assert.equal(scrolling.needsFrame('static',HOLD+INTERVAL),false);
+ assert.equal(scrolling.needsFrame('dial',HOLD+INTERVAL),true);
+ await frame(HOLD+INTERVAL);
+ assert.equal(scrolling.needsFrame('dial',HOLD+INTERVAL+1),false);
+ assert.equal(scrolling.needsFrame('dial',end),true);
+ await frame(end);
+ assert.equal(scrolling.needsFrame('dial',end+HOLD-1),false);
+ assert.equal(scrolling.needsFrame('dial',end+HOLD+1),true);
+ await frame(end+HOLD+1);
+ assert.equal(scrolling.needsFrame('dial',end+HOLD+INTERVAL),false);
+ scrolling.clear('dial');
+ assert.equal(scrolling.needsFrame('dial',end+HOLD*2+INTERVAL),false);
 });
 
 test('turning scrolling off fixes long text at the start and on restarts its hold independently per action',async()=>{

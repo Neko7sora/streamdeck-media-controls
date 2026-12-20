@@ -1,8 +1,47 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {Hash} from "node:crypto";
 import sharp from "sharp";
 import {load} from "../support/load.mjs";
-const {artwork,applicationIcon}=await load("rendering/artwork");
+const {artwork,applicationIcon,sessionArtwork}=await load("rendering/artwork");
+
+test("key and dial share source checks while keeping independent image dimensions",async t=>{
+  const image=async color=>"data:image/png;base64,"+(await sharp({create:{width:180,height:120,channels:3,background:color}}).png().toBuffer()).toString("base64");
+  const cover=await image("green"),icon=await image("purple");
+  const media=Object.freeze({source:"windows",title:"Track",artwork_data_url:cover,app_icon_data_url:icon});
+  const update=t.mock.method(Hash.prototype,"update");
+  const read=()=>Promise.all([sessionArtwork(media),sessionArtwork(media,72,40),applicationIcon(media,28),applicationIcon(media,18)]);
+  const [first,second]=await Promise.all([read(),read()]);
+  assert.deepEqual(first,second);
+  const dimensions=await Promise.all(first.map(async url=>{
+    const {width,height}=await sharp(Buffer.from(url.split(",")[1],"base64")).metadata();
+    return [width,height];
+  }));
+  assert.deepEqual(dimensions,[[144,96],[60,40],[28,28],[18,18]]);
+  for(const input of [cover,icon]) {
+    assert.equal(update.mock.calls.filter(call=>call.arguments[0]===input).length,1);
+  }
+});
+
+test("changing artwork, fallback and icon fields on the same session invalidates only the old sources",async()=>{
+  const image=async color=>"data:image/png;base64,"+(await sharp({create:{width:32,height:32,channels:3,background:color}}).png().toBuffer()).toString("base64");
+  const a=await image("blue"),b=await image("red");
+  const media={source:"chrome",session_id:"same",title:"Track",artwork_data_url:a,fallback_artwork_data_url:b,app_icon_data_url:b};
+  assert.equal(await sessionArtwork(media),await artwork(a));
+  assert.equal(await applicationIcon(media),await artwork(b,32,32));
+  media.artwork_data_url="data:image/png;base64,AAAA";
+  media.favicon_data_url=a;
+  assert.equal(await sessionArtwork(media),await artwork(b));
+  assert.equal(await applicationIcon(media),await artwork(a,32,32));
+  media.artwork_data_url="https://example.com/invalid";
+  media.fallback_artwork_data_url=null;
+  media.favicon_data_url="data:image/png;base64,"+"A".repeat(1_500_001);
+  media.app_icon_data_url=null;
+  assert.equal(await sessionArtwork(media),undefined);
+  assert.equal(await applicationIcon(media),undefined);
+  media.artwork_data_url=b;
+  assert.equal(await sessionArtwork(media),await artwork(b));
+});
 test("landscape key artwork keeps both edges and its original aspect ratio",async()=>{
   const png=await sharp({create:{width:200,height:100,channels:3,background:"red"}}).composite([
     {input:{create:{width:24,height:100,channels:3,background:"blue"}},left:0,top:0},

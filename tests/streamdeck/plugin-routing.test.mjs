@@ -28,6 +28,7 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.equal(driver.icueConnectionsClosed,true);
   assert.equal(driver.registrations??0,0,"startup must not register a Chrome host");
   const nextTurn=()=>new Promise(resolve=>setImmediate(resolve));
+  const waitForDisplay=visual=>Promise.all(visual.refreshes.values());
   const setupId='a'.repeat(32);
   const setupUrl={href:`/chrome/setup?extensionId=${setupId}`,path:'/chrome/setup',fragment:'',queryParameters:new URLSearchParams({extensionId:setupId})};
   driver.onDeepLink({url:setupUrl});
@@ -119,7 +120,7 @@ test("Playback actions operate the session last sent to the display and reject r
   let alerts=0;
   const key={id:"key",isKey:()=>true,isDial:()=>false,async setImage(){},async setTitle(){},async showAlert(){alerts++;}};
   action.actions.push(key);await action.onWillAppear({action:key,payload:{settings:{}}});
-  while(action.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+  await waitForDisplay(action);
   driver.current=b;
   await action.onKeyDown({action:key,payload:{settings:{}}});
   assert.equal(driver.commands.at(-1).session_id,"A");
@@ -267,6 +268,12 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.equal(volumeUpdates.at(-1).value,"");
   assert.equal(volumeUpdates.at(-1).indicator.enabled,false);
   assert.equal(volume.scrolling.active,false,"hidden targets must stop scrolling");
+  const beforeHiddenVolume=volumeUpdates.length;
+  const savedAudio=driver.audio;
+  driver.audio={...savedAudio,volume:0.7,muted:false};
+  await volume.render(volumeDial,hiddenVolume);
+  assert.equal(volumeUpdates.length,beforeHiddenVolume,"hidden volume and mute changes must not send feedback");
+  driver.audio=savedAudio;
   await volume.onDialRotate({action:volumeDial,payload:{settings:hiddenVolume,ticks:1}});
   assert.deepEqual(driver.commands.at(-1),{command:'volume',target:'per-app',delta:0.02});
   await volume.onDialDown({action:volumeDial,payload:{settings:hiddenVolume}});
@@ -357,7 +364,7 @@ test("Playback actions operate the session last sent to the display and reject r
       async setImage(){await send();},async setTitle(){await send();},async setFeedback(){await send();},async showAlert(){alerts++;}};
     async function send(){if(fail) throw Error("Display disconnected");if(pending) await pending;}
     const press=()=>visual[dial?"onDialDown":"onKeyDown"]({action:instance,payload:{settings:{}}});
-    const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(visual);
     visual.actions.push(instance);
     driver.current=a;
     await visual.onWillAppear({action:instance,payload:{settings:{}}});await settle();
@@ -398,7 +405,7 @@ test("Playback actions operate the session last sent to the display and reject r
     const invoke=async settings=>{
       for(const handler of handlers) await visual[handler]({action:instance,payload:{settings,ticks:1,tapPos:[0,0],hold:false}});
     };
-    const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(visual);
     const expectAudio=async(settings,target,stage)=>{
       const commands=driver.commands.length,keys=driver.mediaKeys.length;
       await invoke(settings);
@@ -476,7 +483,7 @@ test("Playback actions operate the session last sent to the display and reject r
         }
       }};
     const first={audioTarget:"old-app",mediaTarget:"A"},second={audioTarget:"new-app",mediaTarget:"B"};
-    const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(visual);
     driver.sessions=[routingMedia,{...b,title:"Replacement track"}];
     visual.actions.push(instance);
     await visual.onWillAppear({action:instance,payload:{settings:first}});await settle();
@@ -504,7 +511,7 @@ test("Playback actions operate the session last sent to the display and reject r
     async function send(){if(fail) throw Error("Display disconnected");if(pending) {started();await pending;}frames++;}
     const instance={id:`sending-settings-${name}`,isKey:()=>!dial,isDial:()=>dial,
       async setImage(){await send();},async setFeedback(){await send();},async setTitle(){},async setFeedbackLayout(){},async showAlert(){alerts++;}};
-    const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(visual);
     const block=()=>{
       let release;
       const sending=new Promise(resolve=>{started=resolve;});
@@ -552,7 +559,7 @@ test("Playback actions operate the session last sent to the display and reject r
     const instance={id:"displayed-seek-settings",isKey:()=>false,isDial:()=>true,
       async setFeedback(){if(fail) throw Error("Display disconnected");if(pending) {started();await pending;}},async showAlert(){alerts++;}};
     const initial={seekStep:5,showProgress:true},updated={seekStep:10,showProgress:false};
-    const settle=async()=>{while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(visual);
     const expectOperations=async(step,progressVisible,stage)=>{
       const before=driver.commands.length;
       visual.seeking.clear(instance.id);
@@ -590,7 +597,7 @@ test("Playback actions operate the session last sent to the display and reject r
     const instance={id:"cycling",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;},
       async setSettings(settings){writes.push(settings);await gate.promise;}};
     const hold=()=>seeking.onTouchTap({action:instance,payload:{settings:initial,tapPos:[100,30],hold:true}});
-    const settle=async()=>{while(seeking.refreshing) await new Promise(resolve=>setTimeout(resolve,1));};
+    const settle=()=>waitForDisplay(seeking);
     driver.current=a;driver.sessions=[a,b];
     seeking.actions.push(instance);
     await seeking.onWillAppear({action:instance,payload:{settings:initial}});await settle();
@@ -791,12 +798,17 @@ test("Playback actions operate the session last sent to the display and reject r
   for(const field of ['status','position','volume']) assert.equal(feedback.at(-1)[field],'');
   assert.equal(feedback.at(-1).indicator.enabled,false);
   assert.equal(action.scrolling.active,false);assert.equal(seeking.scrolling.active,false);
+  const beforeHiddenProgress=updates.length;
+  driver.current.timeline.position_sec=30.5;
+  await seeking.render(scrollDial,hiddenSettings);
+  assert.equal(updates.length,beforeHiddenProgress,"hidden progress must not send feedback on a new sample");
   await seeking.onTouchTap({action:scrollDial,payload:{settings:hiddenSettings,tapPos:[100,90],hold:false}});
   assert.equal(driver.commands.at(-1).command,'play-pause','a hidden progress bar must not keep an invisible seek target');
   await seeking.render(scrollDial,{showPosition:false});
   assert.equal(feedback.at(-1).position,'2:00');
   assert.equal(feedback.at(-1).status,'Paused');
   assert.equal(feedback.at(-1).indicator.enabled,true);
+  assert.equal(feedback.at(-1).indicator.value,30.5/120*100,"showing progress restores the latest position");
   assert.equal(feedback.at(-1).volume,'±5s');
   await seeking.render(scrollDial,{showDuration:false});assert.equal(feedback.at(-1).position,'0:30');
   await seeking.render(scrollDial,{});assert.equal(feedback.at(-1).position,'0:30 / 2:00');
@@ -825,16 +837,16 @@ test("Playback actions operate the session last sent to the display and reject r
     await artworkStarted;
     visual.onWillDisappear({action:hidden});
     releaseArtwork();
-    while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+    await waitForDisplay(visual);
     assert.equal(sent.length,0,`${name}: disappearing actions must not receive late images`);
     assert.equal(visual.displayedSessions.has(hidden.id),false,`${name}: late renders must not restore a removed target`);
     assert.equal(visual.scrolling.instances.has(hidden.id),false,`${name}: late renders must not restart hidden text animations`);
     // The SDK action list can briefly still contain a disappearing action.
     visual.refresh();
-    while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+    await waitForDisplay(visual);
     assert.equal(sent.length,0,`${name}: refresh must skip a disappearing action`);
     await visual.onWillAppear({action:hidden,payload:{settings:{}}});
-    while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+    await waitForDisplay(visual);
     assert.equal(sent.length,1,`${name}: reappearing actions must receive a fresh image`);
     assert.equal(visual.displayedSessions.get(hidden.id),'A');
     const nextArtworkStarted=new Promise(resolve=>{startedArtwork=resolve;});
@@ -845,7 +857,7 @@ test("Playback actions operate the session last sent to the display and reject r
     driver.current=replacement;driver.sessions=[long,replacement];
     await visual.onWillAppear({action:hidden,payload:{settings:{mediaTarget:'B'}}});
     releaseArtwork();
-    while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+    await waitForDisplay(visual);
     assert.equal(sent.length,2,`${name}: reusing the same action ID must discard its previous render`);
     assert.equal(visual.displayedSessions.get(hidden.id),'B');
     const settingsArtworkStarted=new Promise(resolve=>{startedArtwork=resolve;});
@@ -853,7 +865,7 @@ test("Playback actions operate the session last sent to the display and reject r
     visual.refresh();await settingsArtworkStarted;
     visual.onDidReceiveSettings({action:hidden,payload:{settings:{...hiddenSettings,mediaTarget:'B'}}});
     releaseArtwork();
-    while(visual.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+    await waitForDisplay(visual);
     assert.equal(sent.length,3,`${name}: settings changed during rendering must discard the earlier frame`);
     if(isDial) {
       assert.equal(sent.at(-1).status,'');assert.equal(sent.at(-1).position,'');
@@ -870,16 +882,16 @@ test("Playback actions operate the session last sent to the display and reject r
   volume.actions=[throttled];
   volume.render=async (_action,settings)=>{rendered.push({at:performance.now(),settings});};
   await volume.onWillAppear({action:throttled,payload:{settings:{audioTarget:'first'}}});
-  while(volume.refreshing) await nextTurn();
+  await waitForDisplay(volume);
   volume.refresh();
   for(let i=0;i<30;i++) volume.onDidReceiveSettings({action:throttled,payload:{settings:{audioTarget:`latest-${i}`}}});
-  while(volume.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+  await waitForDisplay(volume);
   assert.ok(rendered.length>=2&&rendered.length<=3,'a burst is collected while rendering and does not produce a frame per notification');
   assert.equal(rendered.at(-1).settings.audioTarget,'latest-29');
   for(let i=1;i<rendered.length;i++) assert.ok(rendered[i].at-rendered[i-1].at>=100,'all render triggers share the 10 Hz limit');
   const beforeDisappear=rendered.length;
   volume.refresh();volume.onWillDisappear({action:throttled});
-  while(volume.refreshing) await new Promise(resolve=>setTimeout(resolve,1));
+  await waitForDisplay(volume);
   assert.equal(rendered.length,beforeDisappear,'a hidden action must not render after waiting');
   volume.render=originalRender;volume.actions=originalActions;
 

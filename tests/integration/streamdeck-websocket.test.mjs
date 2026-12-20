@@ -106,6 +106,22 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
   assert.ok(!frames.some(f => f.message.event === "showAlert"));
 });
 
+test("playback time and the active dial keep advancing between provider samples", async t => {
+  const {frames, wait, send, context} = await openDeck(t);
+  const dial = "now-playing-dial", radio = "now-playing-dial #3", time = "playback-time";
+  const initial = await wait("setFeedback", dial);
+  const initialTime = await wait("setImage", time);
+  await wait("setFeedback", radio);
+  const start = send("dialDown", {context:context(dial)});
+  send("dialUp", {context:context(dial)});
+  await wait("setFeedback", dial, m => m.payload.status === "Playing", start);
+  // The simulator sends no further snapshots while playing. Several timer
+  // ticks can leave the same whole second and rounded progress on the key.
+  await wait("setFeedback", dial, m => m.payload.position && m.payload.position !== initial.payload.position, start);
+  await wait("setImage", time, m => m.payload.image !== initialTime.payload.image, start);
+  assert.ok(!frames.slice(start).some(f => f.target === radio && f.message.event === "setFeedback"));
+});
+
 test("alternating the dial and seek keys moves one step from the last paused position", async t => {
   const {wait, send, context} = await openDeck(t);
   const dial = "now-playing-dial";
