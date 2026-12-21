@@ -40,7 +40,7 @@ node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
 | 変更範囲 | 関連テスト・追加手順 |
 |---|---|
 | シミュレーター | `npm run test:streamdeck`、`npm run test:streamdeck:e2e`。[検証範囲と自動テスト](simulator.md#検証範囲と自動テスト) |
-| 紹介サイト | `npm run test:website` で再生成とブラウザ検査。[編集元と配布方法](../website/README.md#開発と配布) |
+| 紹介サイト | `npm run test:website` で再生成とブラウザ検査。[編集元と配布方法](website.md#開発と配布) |
 | アクション・対象選択 | `tests/streamdeck/plugin-routing.test.mjs`、`tests/media/media-model.test.mjs`、`tests/media/media-state.test.mjs` |
 | シーク | `tests/media/media-seek.test.mjs`、`tests/streamdeck/plugin-routing.test.mjs` |
 | 設定画面 | `tests/streamdeck/settings.test.mjs`、`tests/streamdeck/localization.test.mjs`。実ブラウザでの接続解除・再設定・日本語／英語レイアウトは `node tests/streamdeck/settings-e2e.mjs`（初回は `npm run test:chrome:install`） |

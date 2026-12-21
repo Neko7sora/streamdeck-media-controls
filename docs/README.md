@@ -5,7 +5,7 @@
 | やりたいこと | ガイド |
 |---|---|
 | 公開版をインストールする | [プロジェクト README](../README.md)、[Setup guide in English](marketplace/setup.md) |
-| 実機なしで操作を試す | [紹介サイト](../website/index.html) をダウンロード後にブラウザで開く |
+| 実機なしで操作を試す | [紹介サイト](website.md) を生成してからブラウザで開く |
 | 対象を選ぶ、ダイヤルを使う、表示を調整する | [よくある質問](faq.ja.md) |
 | Chrome 連携を登録・再接続する | [Chrome 連携の設定](faq.ja.md#chrome-連携) |
 | 取得できる情報と操作を調べる | [メディア情報と操作の仕様](media-reference.md) |
@@ -21,7 +21,7 @@
 | 編集先と実装の責務を調べる | [ソース構成](source-structure.md)、[AGENTS.md](../AGENTS.md) |
 | 日常の検証と環境のトラブル対応 | [開発と検証](development.md) |
 | 変更に応じたテストを選ぶ | [変更に応じた追加検査](development.md#変更に応じた追加検査) |
-| 紹介サイトを編集・配布する | [静的サイトの開発と配布](../website/README.md#開発と配布) |
+| 紹介サイトを編集・配布する | [静的サイトの開発と配布](website.md#開発と配布) |
 | 実機や Stream Deck アプリなしで WebSocket 通信を試す | [Stream Deck シミュレーター](simulator.md) |
 | Windows / macOS のパッケージを作る | [ビルドと配布](build.md) |
 | 通信方式・接続保護・復旧を調べる | [通信設計と最適化の記録](../COMMUNICATION.md) |

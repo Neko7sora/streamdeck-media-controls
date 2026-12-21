@@ -1,6 +1,6 @@
 # Stream Deck シミュレーター
 
-Stream Deck + と Stream Deck + XL の操作をブラウザで試し、公式 SDK を使ったプラグインの WebSocket 通信を確認できます。テスト用データで画面操作だけを試す場合は、ダウンロードした[紹介サイト](../website/index.html) をブラウザで直接開けます。
+Stream Deck + と Stream Deck + XL の操作をブラウザで試し、公式 SDK を使ったプラグインの WebSocket 通信を確認できます。テスト用データで画面操作だけを試す場合は、[紹介サイト](website.md) を生成して `website/index.html` をブラウザで直接開けます。
 
 ## 起動する
 

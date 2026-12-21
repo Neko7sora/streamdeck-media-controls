@@ -18,7 +18,7 @@ function replace(text, before, after) {
   return text.replace(before, () => after);
 }
 
-// Astro cleans its output directory. Keep hand-maintained site assets outside it.
+// Keep source styles outside Astro’s output directory.
 await buildAstro({
   root: import.meta.dirname,
   srcDir: ".",
@@ -31,7 +31,7 @@ await buildAstro({
 async function minify(source, loader) {
   return (await transform(source, {loader, minify:true, target:"es2022"})).code;
 }
-await writeFile(join(pages, "site.css"), await minify(await read(join(site, "site.css")), "css"));
+await writeFile(join(pages, "site.css"), await minify(await read(join(import.meta.dirname, "site.css")), "css"));
 await mkdir(output, {recursive:true});
 const dataUrl = async (file, type) => "data:" + type + ";base64," + (await readFile(file)).toString("base64");
 const artwork = await dataUrl(join(plugin, "imgs/actions/play-pause.png"), "image/png");
@@ -113,6 +113,8 @@ const setup = "const simulatorDocument = " + JSON.stringify(panel).replaceAll("<
 document = replace(document, "</body>", script(setup + await read(join(output, "app.js"))) + "</body>");
 await writeFile(standalone, document);
 // Keep the repository's directly openable copy in sync with the clean Astro build.
+await mkdir(site, {recursive:true});
+await copyFile(join(pages, "site.css"), join(site, "site.css"));
 await cp(output, join(site, "static"), {recursive:true});
 await copyFile(join(pages, "index.html"), join(site, "index.html"));
 console.log("Static site ready in dist/astro-site/, website/ and dist/media-controls.html");
