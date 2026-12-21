@@ -15,3 +15,5 @@ icue-bridge-*.zip
 /scripts/website/.astro/
 
 /.cloudflare/
+
+website/

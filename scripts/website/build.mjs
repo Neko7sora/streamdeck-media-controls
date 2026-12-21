@@ -1,5 +1,6 @@
 import {readFile, writeFile, mkdir, copyFile, cp} from "node:fs/promises";
 import {resolve, join} from "node:path";
+import {transform} from "esbuild";
 import {buildUI} from "../streamdeck-simulator/build-ui.mjs";
 import {build as buildAstro} from "astro";
 
@@ -23,19 +24,22 @@ await buildAstro({
   srcDir: ".",
   outDir: pages,
   output: "static",
-  compressHTML: false,
+  compressHTML: true,
   configFile: false,
   vite: {build: {emptyOutDir: true}}
 });
-await copyFile(join(site, "site.css"), join(pages, "site.css"));
+async function minify(source, loader) {
+  return (await transform(source, {loader, minify:true, target:"es2022"})).code;
+}
+await writeFile(join(pages, "site.css"), await minify(await read(join(site, "site.css")), "css"));
 await mkdir(output, {recursive:true});
 const dataUrl = async (file, type) => "data:" + type + ";base64," + (await readFile(file)).toString("base64");
 const artwork = await dataUrl(join(plugin, "imgs/actions/play-pause.png"), "image/png");
 await copyFile(join(simulator, "plus.webp"), join(output, "plus.webp"));
 const mesh = await readFile(join(simulator, "plus.mesh.gz"));
 await emit("mesh.js", generated + 'window.deckMesh = "' + mesh.toString("base64") + '";\n');
-await emit("panel.css", await read(join(simulator, "panel.css")) + "\n" +
-  await read(join(import.meta.dirname, "compact.css")));
+await emit("panel.css", await minify(await read(join(simulator, "panel.css")) + "\n" +
+  await read(join(import.meta.dirname, "compact.css")), "css"));
 
 await buildUI(join(import.meta.dirname, "app.jsx"), join(output, "app.js"), {banner:generated});
 let panel = await read(join(simulator, "index.html"));
@@ -58,9 +62,9 @@ function script(source) {
   return "<script>" + source.replaceAll(/<\/script/gi, "<\\/script") + "</script>";
 }
 inspectorHtml = replace(inspectorHtml, '<link rel="stylesheet" href="settings.css">',
-  "<style>" + await read(join(ui, "settings.css")) + "</style>");
-inspectorHtml = replace(inspectorHtml, '<script src="localization.js"></script>', script(await read(join(ui, "localization.js"))));
-inspectorHtml = replace(inspectorHtml, '<script src="settings.js"></script>', script(inspector));
+  "<style>" + await minify(await read(join(ui, "settings.css")), "css") + "</style>");
+inspectorHtml = replace(inspectorHtml, '<script src="localization.js"></script>', script(await minify(await read(join(ui, "localization.js")), "js")));
+inspectorHtml = replace(inspectorHtml, '<script src="settings.js"></script>', script(await minify(inspector, "js")));
 
 const icons = {};
 for (const key of ["previous", "play-pause", "next", "stop", "seek-backward", "seek-forward", "mute", "volume-down", "volume-up"]) {
