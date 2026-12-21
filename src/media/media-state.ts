@@ -1,4 +1,4 @@
-import {chooseCurrent, type MediaItem, type MediaSnapshot, type AudioTarget} from "./media-model.js";
+import {chooseCurrent, PLAYBACK_TICK_MS, type MediaItem, type MediaSnapshot, type AudioTarget} from "./media-model.js";
 import {validateMedia} from "./media-validation.js";
 import {startNative} from "../native/native-client.js";
 import {chromeFrameKey} from "../chrome/chrome-identity.js";
@@ -78,7 +78,7 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
 }
 export function startMediaPolling(onError:(s:string)=>void):()=>void {
   const stop=startNative(s=>{windows=s;publish();},onError);
-  const interval=setInterval(()=>publish(expireChromeSessions(Date.now())),250);
+  const interval=setInterval(()=>publish(expireChromeSessions(Date.now())),PLAYBACK_TICK_MS);
   interval.unref?.();
   return ()=>{clearInterval(interval);stop();};
 }

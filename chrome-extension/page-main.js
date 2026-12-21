@@ -24,6 +24,27 @@
     }
     return currentTarget.id;
   }
+  // A player can replace its Media Session metadata without a media event
+  // (e.g. a paused video in the same tab). Read the final state of this turn.
+  try {
+    const session=navigator.mediaSession;
+    if(session && !Object.hasOwn(session,"metadata")) {
+      const descriptor=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(session),"metadata");
+      if(descriptor?.get && descriptor.set && descriptor.configurable) {
+        const enqueue=queueMicrotask;
+        let scheduled=false;
+        Object.defineProperty(session,"metadata",{
+          ...descriptor,
+          set(value) {
+            Reflect.apply(descriptor.set,this,[value]);
+            if(this!==session || scheduled) return;
+            scheduled=true;
+            enqueue(()=>{scheduled=false;send();});
+          }
+        });
+      }
+    }
+  } catch { /* Managed APIs still use the regular discovery check. */ }
   try {
     const session = navigator.mediaSession;
     if(session && typeof session.setPositionState === "function") {

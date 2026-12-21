@@ -110,6 +110,22 @@ try {
         document.dispatchEvent(new Event('play'));
       });
       await frame.waitForFunction(()=>bridgeMessages.at(-1).media.artwork_candidates[0]?.src==='https://media.test/next-cover.jpg');
+      // The posted snapshot must precede the next message from this page,
+      // even without a playback event or a discovery interval.
+      const title=await frame.evaluate(async()=>{
+        navigator.mediaSession.metadata=new MediaMetadata({title:'Changed while paused'});
+        await Promise.resolve();
+        return new Promise(resolve=>{
+          function receive(event) {
+            if(event.source!==window || event.data!=='metadata-check') return;
+            window.removeEventListener('message',receive);
+            resolve(bridgeMessages.at(-1).media.title);
+          }
+          window.addEventListener('message',receive);
+          window.postMessage('metadata-check',location.origin);
+        });
+      });
+      assert.equal(title,'Changed while paused');
     }
   }
   // Cover the old one-second timer as well as the initial send.

@@ -9,11 +9,11 @@ import {rasterWorkerHooks} from './raster-worker-harness.mjs';
 const {playbackPosition}=await load("media/media-model");
 const source=readFileSync(new URL("../../chrome-extension/page-main.js",import.meta.url),"utf8");
 function page(players=[],icons=[],modern=true,options={}) {
-  const messages=[],events=new Map(),session={metadata:null,playbackState:"none",setPositionState(){},setActionHandler:options.register??(()=>{})};
+  const messages=[],events=new Map(),session=options.session??{metadata:null,playbackState:"none",setPositionState(){},setActionHandler:options.register??(()=>{})};
   const address=new URL(options.url??'https://example.test');
   const window={origin:address.origin,postMessage(v,targetOrigin){assert.equal(targetOrigin,this.origin);messages.push(v);},addEventListener(name,fn){events.set(name,fn);}};
   let tick,now=10000;
-  const context={window,navigator:{mediaSession:session},document:{title:"Private page title",baseURI:options.baseURI??address.href,
+  const context={window,queueMicrotask,navigator:{mediaSession:session},document:{title:"Private page title",baseURI:options.baseURI??address.href,
     head:{querySelectorAll(selector){
       assert.equal(selector,'meta[property^="og:"]');
       return (options.og??[]).map(([property,content])=>({getAttribute:name=>({property,content})[name]}));
@@ -36,6 +36,42 @@ async function command(p,media,operation='play-pause',extra={}) {
     command:{id:'command',title:media.title,target_id:media.browser_media?.target_id,command:operation,...extra}}});
   return p.messages.at(-1).ok;
 }
+test("metadata assignments publish the latest track without a player event or discovery tick",async()=>{
+  class Session {
+    #metadata=null;
+    get metadata(){return this.#metadata;}
+    set metadata(value){if(value===false) throw TypeError("invalid metadata");this.#metadata=value;}
+  }
+  const session=new Session(),element=player();
+  element.paused=true;
+  const p=page([element],[],true,{session});
+  const original=p.messages.at(-1).media;
+  session.metadata={title:"Intermediate"};
+  const final={title:"Next",artist:"Artist"};
+  session.metadata=final;
+  await Promise.resolve();
+  assert.equal(session.metadata,final);
+  assert.equal(p.messages.length,2);
+  assert.equal(p.messages.at(-1).media.title,"Next");
+  assert.notEqual(p.messages.at(-1).media.browser_media.target_id,original.browser_media.target_id);
+  assert.throws(()=>{session.metadata=false;},/invalid metadata/);
+  session.metadata=final;
+  await Promise.resolve();
+  assert.equal(p.messages.length,2,"no duplicate or rejected assignment");
+  session.metadata=null;
+  await Promise.resolve();
+  assert.equal(p.messages.at(-1).media.title,"");
+});
+
+test("a managed Media Session keeps discovery when it cannot be wrapped",()=>{
+  let metadata=null;
+  const session=Object.preventExtensions(Object.create({get metadata(){return metadata;},set metadata(v){metadata=v;}}));
+  const p=page([],[],true,{session});
+  session.metadata={title:"Still observed"};
+  p.tick();
+  assert.equal(p.messages.at(-1).media.title,"Still observed");
+});
+
 test("empty pages do not invent track titles; setPositionState reset clears stale position",()=>{
   const p=page();assert.equal(p.messages.at(-1).media.title,"");
   p.session.metadata={title:"Track",artist:"Artist",artwork:[]};

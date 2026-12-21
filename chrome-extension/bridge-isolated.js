@@ -3,11 +3,21 @@
   const origin=window.origin;
   if(!origin || origin==="null" || origin!==location.origin) return;
   const tag="__streamdeck_media_metadata_v1__",pending=new Map();
-  let lastSent=-Infinity,latestMedia,updateTimer;
+  let lastSent=-Infinity,lastMedia,latestMedia,updateTimer,scheduledAt=Infinity;
+  const buffering=player=>Number.isInteger(player?.ready_state)&&player.ready_state<3;
+  function playbackChanged(a,b) {
+    const x=a?.browser_media,y=b?.browser_media;
+    return a?.title!==b?.title || a?.artist!==b?.artist || a?.album!==b?.album ||
+      x?.target_id!==y?.target_id || a?.playback_state!==b?.playback_state || a?.playback_rate!==b?.playback_rate ||
+      x?.seeking!==y?.seeking || x?.ended!==y?.ended || buffering(x)!==buffering(y) ||
+      Number.isFinite(a?.timeline?.position_sec)!==Number.isFinite(b?.timeline?.position_sec);
+  }
   async function sendLatest() {
     updateTimer=undefined;
+    scheduledAt=Infinity;
     lastSent=Date.now();
-    const media=latestMedia;latestMedia=undefined;
+    const media=latestMedia;
+    lastMedia=media;latestMedia=undefined;
     // Reloading/disabling the extension can invalidate scripts in existing tabs.
     // sendMessage may throw synchronously, before it returns a Promise.
     try {
@@ -24,13 +34,18 @@
     // A page may forge MAIN-world messages. Treat every field as untrusted.
     try {if(JSON.stringify(event.data.media).length>64000) return;} catch {return;}
     latestMedia=event.data.media;
-    const delay=250-(Date.now()-lastSent);
-    if(delay<=0) {
+    // Forward track changes and playback transitions at the display cadence.
+    // Buffering/range updates keep the slower rate. A later sample replaces
+    // the pending payload, but cannot postpone an already scheduled update.
+    const due=Math.min(scheduledAt,lastSent+(playbackChanged(lastMedia,latestMedia)?100:250));
+    const now=Date.now();
+    if(now>=due || now<lastSent) {
       if(updateTimer!==undefined) clearTimeout(updateTimer);
       await sendLatest();
-    } else if(updateTimer===undefined) {
-      // Preserve the final pause/seek update in a burst instead of waiting for a heartbeat.
-      updateTimer=setTimeout(sendLatest,delay);
+    } else if(due<scheduledAt) {
+      if(updateTimer!==undefined) clearTimeout(updateTimer);
+      scheduledAt=due;
+      updateTimer=setTimeout(sendLatest,due-now);
     }
   });
   chrome.runtime.onMessage.addListener((message,_sender,reply)=>{

@@ -15,7 +15,7 @@ const {ConfiguredAction}=await load("streamdeck/configured-action",[ports]);
 
 function setup(t,render) {
   let now=0;
-  t.mock.timers.enable({apis:["setTimeout"]});
+  t.mock.timers.enable({apis:["setTimeout","Date"],now:10000});
   t.mock.method(performance,"now",()=>now);
   const visual=new ConfiguredAction();
   visual.render=render;
@@ -102,7 +102,7 @@ test("interpolation ticks skip static displays but retry failed sends",async t=>
   const {visual,appear,advance}=setup(t,async({id})=>{
     renders.push(id);
     if(id==="retry" && renders.filter(value=>value===id).length===1) throw Error("disconnected");
-    if(id==="playing") return "tick";
+    if(id==="playing") return {sent:true,next:"tick"};
   });
   await appear("static");
   await appear("retry");
@@ -117,4 +117,51 @@ test("interpolation ticks skip static displays but retry failed sends",async t=>
   visual.refresh();
   await advance(250);
   assert.deepEqual(renders.slice(-3),["static","retry","playing"]);
+});
+
+test("a second boundary takes priority over an interpolation tick without delaying after a no-op",async t=>{
+  const renders=[];
+  const {visual,appear,advance}=setup(t,async()=>{
+    renders.push(Date.now());
+    if(renders.length===1) return {sent:true,next:"tick"};
+    if(renders.length===2) return {sent:false,next:10300};
+    if(renders.length===3) return {sent:true,next:10330};
+    return {sent:true};
+  });
+  await appear("time");
+  await advance(250);
+  visual.refresh("tick");
+  await advance(25);
+  visual.refresh("tick");
+  await advance(24);
+  assert.deepEqual(renders,[10000,10250]);
+  await advance(1);
+  assert.deepEqual(renders,[10000,10250,10300],"do not wait for the next 250 ms poll");
+  await advance(30);
+  await advance(69);
+  assert.equal(renders.length,3,"actual sends still respect the 100 ms limit");
+  await advance(1);
+  assert.equal(renders.at(-1),10400);
+});
+
+test("pausing, disappearing and reusing a context cancel its pending second",async t=>{
+  const renders=[];
+  let playing=true;
+  const {visual,appear,advance}=setup(t,async({id})=>{
+    renders.push(id);
+    return {sent:true,next:playing?Date.now()+200:undefined};
+  });
+  await appear("pause");
+  const removed=await appear("removed");
+  const replaced=await appear("reused");
+  await advance(120);
+  playing=false;
+  visual.onWillDisappear({action:removed});
+  visual.onWillDisappear({action:replaced});
+  visual.refresh();
+  await appear("reused");
+  await advance(300);
+  visual.refresh("tick");
+  await advance(300);
+  assert.deepEqual(renders,["pause","removed","reused","pause","reused"]);
 });

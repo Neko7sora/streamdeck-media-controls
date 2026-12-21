@@ -812,6 +812,13 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.equal(feedback.at(-1).volume,'±5s');
   await seeking.render(scrollDial,{showDuration:false});assert.equal(feedback.at(-1).position,'0:30');
   await seeking.render(scrollDial,{});assert.equal(feedback.at(-1).position,'0:30 / 2:00');
+  const beforeFraction=updates.length;
+  driver.current.timeline.position_sec=30.51;
+  assert.equal((await seeking.render(scrollDial,{})).sent,false,"a fraction of a bar pixel needs no feedback");
+  assert.equal(updates.length,beforeFraction);
+  driver.current.timeline.position_sec=30;
+  assert.equal((await seeking.render(scrollDial,{})).sent,true);
+  assert.deepEqual(updates.at(-1),{indicator:{value:25,enabled:true}});
   for(const [setting,field,expected] of [['showStatus','status',''],['showDialInfo','volume',''],['showArtwork','artwork',null],['showAppIcon','appIcon',null]]) {
     await seeking.render(scrollDial,{[setting]:false});
     if(expected===null) await transparent(feedback.at(-1)[field]);else assert.equal(feedback.at(-1)[field],expected);
@@ -873,6 +880,25 @@ test("Playback actions operate the session last sent to the display and reject r
     } else assert.ok((await raw(sent.at(-1))).every((value,index)=>value===[16,16,24,255][index%4]));
     visual.onWillDisappear({action:hidden});
     visual.actions=originalActions;
+  }
+  // A Chrome tab can change tracks while a previous cover is being resized.
+  for(const name of ['PlayPause','NowPlayingDial']) {
+    const visual=driver.instances.find(x=>x.constructor.name===name);
+    const isDial=name==='NowPlayingDial',sent=[],started=Promise.withResolvers(),gate=Promise.withResolvers();
+    const instance={id:'track-change-'+name,isKey:()=>!isDial,isDial:()=>isDial,
+      async setImage(image){sent.push(image);},async setTitle(){},async setFeedback(value){sent.push(value);}};
+    const chrome={source:'chrome',session_id:'chrome:1:0:doc',title:'Old',browser_media:{target_id:'first'}};
+    driver.current=chrome;
+    driver.artwork=()=>{driver.artwork=undefined;started.resolve();return gate.promise;};
+    visual.onWillAppear({action:instance,payload:{settings:{}}});
+    await started.promise;
+    driver.current={...chrome,title:'Latest',browser_media:{target_id:'second'}};
+    visual.refresh();
+    gate.resolve();
+    await waitForDisplay(visual);
+    assert.equal(sent.length,1,`${name}: a superseded cover must not put the old title on screen`);
+    assert.equal(visual.displayedSessions.get(instance.id),chrome.session_id);
+    visual.onWillDisappear({action:instance});
   }
   // Burst notifications must coalesce and retain the latest settings. Exercise
   // the real refresh loop without the cost of font/artwork rendering.

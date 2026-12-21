@@ -1,9 +1,15 @@
 import streamDeck,{SingletonAction,type WillAppearEvent,type WillDisappearEvent,type DidReceiveSettingsEvent} from "@elgato/streamdeck";
 import type {Instance,Settings} from "./action-settings.js";
-import type {MediaUpdate} from "../media/media-state.js";
+import {currentMedia,type MediaUpdate} from "../media/media-state.js";
+import {trackIdentity} from "../media/media-seek.js";
+import type {MediaItem} from "../media/media-model.js";
 import {ScrollingText} from "../rendering/scrolling-text.js";
 import {DISPLAY_UPDATE_INTERVAL_MS} from "../rendering/display-guidelines.js";
 import {notifySettingsChanged} from "./property-inspector.js";
+
+// Use a provider-clock deadline for a visible second, or the shared tick for progress.
+export type DisplayUpdate={sent:boolean;next?:"tick"|number};
+export type FrameCheck=(media?:MediaItem|null)=>boolean;
 
 type Appearance={
   instance:Instance;
@@ -13,6 +19,7 @@ type Appearance={
   dirty:boolean;
   renderedAt?:number;
   needsTick?:boolean;
+  playbackTimer?:ReturnType<typeof setTimeout>;
 };
 
 export abstract class ConfiguredAction extends SingletonAction<Settings> {
@@ -28,12 +35,14 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
     if(!instance.isKey()&&!instance.isDial()) return;
     const {id}=instance;
     const appearance={instance,settings:ev.payload.settings,inspectorRevision:0,writes:Promise.resolve(),dirty:false};
+    clearTimeout(this.appearances.get(id)?.playbackTimer);
     this.appearances.set(id,appearance);
     this.hashes.delete(id);this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
     this.requestRefresh(appearance);
   }
   override onWillDisappear(ev:WillDisappearEvent<Settings>):void {
     const id=ev.action.id;
+    clearTimeout(this.appearances.get(id)?.playbackTimer);
     this.appearances.delete(id);this.hashes.delete(id);
     this.displayedSessions.delete(id);this.displayedRouting.delete(id);this.scrolling.clear(id);
   }
@@ -46,7 +55,7 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
     this.requestRefresh(appearance);
   }
   // Only displays with advancing playback time need the next interpolation tick.
-  protected abstract render(instance:Instance,settings:Settings,isCurrent:()=>boolean,isVisible:()=>boolean):Promise<void|"tick">;
+  protected abstract render(instance:Instance,settings:Settings,isCurrent:FrameCheck,isVisible:()=>boolean):Promise<void|DisplayUpdate>;
   protected displaySession(instance:Instance,session:string|undefined):void {this.displayedSessions.set(instance.id,session||"unavailable");}
   protected displayRouting(instance:Instance,settings:Settings):void {
     const {audioTarget,globalKeys,dialMode,seekStep,showProgress}=settings;
@@ -96,6 +105,8 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
   }
   private requestRefresh(appearance:Appearance):void {
     const {id}=appearance.instance;
+    clearTimeout(appearance.playbackTimer);
+    appearance.playbackTimer=undefined;
     appearance.dirty=true;
     // Serialize sends to one context even across reappearance. Other keys and
     // dials never have to wait for its artwork, rate limit or SDK connection.
@@ -118,15 +129,32 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
         appearance.dirty=false;
         const {instance,settings}=appearance;
         const isVisible=()=>this.appearances.get(id)===appearance;
-        const isCurrent=()=>isVisible()&&appearance.settings===settings;
+        const isCurrent:FrameCheck=media=>{
+          if(!isVisible()||appearance.settings!==settings) return false;
+          if(!appearance.dirty||media===undefined) return true;
+          // A new sample during image work may supersede the entire track.
+          // Routine clock and buffer samples must not starve a slow display.
+          const latest=currentMedia(settings?.mediaTarget);
+          if(latest===media || (media&&latest&&trackIdentity(media)===trackIdentity(latest)
+            &&media.playback_state===latest.playback_state&&(media.title||media.page_title===latest.page_title))) return true;
+          this.hashes.delete(id); // changed() may already have staged an unsent image.
+          return false;
+        };
         try {
-          appearance.needsTick=await this.render(instance,settings??{},isCurrent,isVisible)==="tick";
+          const result=await this.render(instance,settings??{},isCurrent,isVisible);
+          // A sample that changed no pixels must not delay the next visible update.
+          if(result?.sent!==false) appearance.renderedAt=performance.now();
+          appearance.needsTick=result?.next==="tick";
+          if(typeof result?.next==="number"&&!appearance.dirty&&isCurrent()) {
+            appearance.playbackTimer=setTimeout(()=>this.requestRefresh(appearance),Math.max(0,result.next-Date.now()));
+            appearance.playbackTimer.unref?.();
+          }
         } catch(e) {
           if(isVisible()) this.hashes.delete(id);
+          appearance.renderedAt=performance.now();
           appearance.needsTick=true; // Retry even a static display on the next poll.
           streamDeck.logger.warn(`Display update: ${String(e)}`);
         }
-        appearance.renderedAt=performance.now();
       }
     } finally {this.refreshes.delete(id);}
   }

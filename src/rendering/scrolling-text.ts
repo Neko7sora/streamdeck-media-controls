@@ -73,11 +73,14 @@ export class ScrollingText {
     }
     const offset=line.offsetAt?.(tick)??0;
     if(line.offset!==offset||line.image===undefined) {
-      const height=Math.min(strip.height,style.height);
-      const crop=await sharp(strip.data,{raw:{width:strip.width,height:strip.height,channels:4}})
-        .extract({left:offset,top:Math.max(0,Math.floor((strip.height-style.height)/2)),width:Math.min(style.width,strip.width),height}).png().toBuffer();
-      const bytes=await sharp({create:{width:style.width,height:style.height,channels:4,background:{r:0,g:0,b:0,alpha:0}}})
-        .composite([{input:crop,left:style.align==="center"?Math.max(0,Math.floor((style.width-strip.width)/2)):0,top:Math.floor((style.height-height)/2)}]).png({compressionLevel:1}).toBuffer();
+      const width=Math.min(strip.width,style.width),height=Math.min(strip.height,style.height);
+      const left=style.align==="center"?Math.floor((style.width-width)/2):0;
+      const top=Math.floor((style.height-height)/2);
+      // Crop and pad the raw strip in one pipeline, encoding only the final viewport.
+      const bytes=await sharp(strip.data,{raw:{width:strip.width,height:strip.height,channels:4}})
+        .extract({left:offset,top:Math.floor((strip.height-height)/2),width,height})
+        .extend({left,top,right:style.width-width-left,bottom:style.height-height-top,background:"#00000000"})
+        .png({compressionLevel:1}).toBuffer();
       line.offset=offset;line.image=`data:image/png;base64,${bytes.toString("base64")}`;
     }
     return {image:line.image,offset,distance};

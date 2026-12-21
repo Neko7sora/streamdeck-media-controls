@@ -46,22 +46,73 @@ test("isolated bridge handles rejected runtime messages",async()=>{
   await assert.doesNotReject(()=>send({title:"Track"}));
 });
 
-test("isolated bridge delivers the latest pause and seek state at the throttle boundary",async()=>{
+test("a pause and seek share the next fast update, superseding an ordinary sample",async()=>{
   const sent=[];
   const send=bridge(message=>{sent.push(message);return Promise.resolve();});
   await send({title:"Track",playback_state:"playing",timeline:{position_sec:10}});
+  await send({title:"Track",playback_state:"playing",timeline:{position_sec:10.01}});
   await send.advance(50);
   await send({title:"Track",playback_state:"paused",timeline:{position_sec:10}});
-  await send.advance(50);
+  await send.advance(40);
   const latest={title:"Track",playback_state:"paused",timeline:{position_sec:40}};
   await send(latest);
-  await send.advance(149);
+  await send.advance(9);
   assert.equal(sent.length,1);
   await send.advance(1);
   assert.equal(sent.length,2);
   assert.equal(sent[1].media,latest);
   await send.advance(1000);
   assert.equal(sent.length,2);
+});
+
+test("track changes and the end of a seek can overtake queued buffering data",async()=>{
+  const sent=[];
+  const send=bridge(message=>{sent.push(message.media);return Promise.resolve();});
+  const a={title:"A",artist:"Artist",browser_media:{target_id:"media-1",seeking:false}};
+  await send(a);
+  await send.advance(120);
+  await send({...a,browser_media:{...a.browser_media,buffered_ranges:[[0,20]]}});
+  assert.equal(sent.length,1);
+  const b={...a,title:"B",browser_media:{target_id:"media-2",seeking:true}};
+  await send(b);
+  assert.deepEqual(sent,[a,b]);
+  const done={...b,browser_media:{...b.browser_media,seeking:false},timeline:{position_sec:42}};
+  await send(done);
+  await send.advance(100);
+  assert.deepEqual(sent,[a,b,done]);
+  await send.advance(250);
+  assert.equal(sent.length,3,"the superseded timer must not replay stale data");
+});
+
+test("ordinary samples still coalesce for 250 ms and forged title bursts are bounded",async()=>{
+  const sent=[];
+  const send=bridge(message=>{sent.push(message.media);return Promise.resolve();});
+  await send({title:"Track",timeline:{position_sec:0}});
+  for(let i=0;i<20;i++) await send({title:"Track",timeline:{position_sec:i}});
+  await send.advance(249);
+  assert.equal(sent.length,1);
+  await send.advance(1);
+  assert.equal(sent.at(-1).timeline.position_sec,19);
+  for(let i=0;i<100;i++) {await send({title:String(i)});await send.advance(10);}
+  assert.equal(sent.length,12);
+  assert.equal(sent.at(-1).title,"99");
+});
+
+test("the first known position and recovery from buffering get a fast update",async()=>{
+  const sent=[];
+  const send=bridge(message=>{sent.push(message.media);return Promise.resolve();});
+  const track={title:"Track",browser_media:{ready_state:2}};
+  await send(track);
+  const timed={...track,timeline:{position_sec:0}};
+  await send(timed);
+  await send.advance(100);
+  const ready={...timed,browser_media:{ready_state:3}};
+  await send(ready);
+  await send.advance(100);
+  assert.deepEqual(sent,[track,timed,ready]);
+  await send({...ready,browser_media:{ready_state:4}});
+  await send.advance(100);
+  assert.equal(sent.length,3,"playing at readyState 3 or 4 uses the same clock");
 });
 
 test("invalid updates do not replace a pending valid media update",async()=>{

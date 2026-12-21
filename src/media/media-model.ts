@@ -1,4 +1,5 @@
 import {t} from "../localization.js";
+export const PLAYBACK_TICK_MS=250;
 export interface MediaTimeline {
   updated_at?:number|null;
   start_sec?: number | null;
