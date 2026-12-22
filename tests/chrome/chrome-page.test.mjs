@@ -289,7 +289,7 @@ test('queued commands cannot operate a different track with the same title',asyn
   p.session.metadata={...p.session.metadata,[field]:'Changed'};
   assert.equal(await command(p,previous),false,field);
   assert.equal(element.paused,false,`${field}: stale command must not pause the new track`);
-  p.tick();const fresh=p.messages.at(-1).media;
+  const fresh=p.messages.findLast(message=>message.media).media;
   assert.notEqual(fresh.browser_media.target_id,previous.browser_media.target_id,field);
   assert.equal(await command(p,fresh),true,`${field}: fresh commands remain available`);
  }
@@ -305,7 +305,7 @@ test('same-title and untitled source replacements invalidate queued commands',as
   else players[0].srcObject={};
   assert.equal(await command(p,previous),false,`${titled}/${replace}`);
   assert.equal(players[0].paused,false);
-  p.tick();const fresh=p.messages.at(-1).media;
+  const fresh=p.messages.findLast(message=>message.media).media;
   assert.notEqual(fresh.browser_media.target_id,previous.browser_media.target_id);
   assert.equal(await command(p,fresh),true);
  }
@@ -347,14 +347,17 @@ test("track commands follow successful Media Session registrations and the displ
   const latest=()=>p.messages.findLast(m=>m.media).media;
   assert.equal(latest().controls.next,false);
   p.session.setActionHandler("nexttrack",({action})=>calls.push(action));
+  await Promise.resolve();
   assert.equal(latest().controls.next,true);
   assert.equal(latest().controls.previous,false);
   assert.throws(()=>p.session.setActionHandler("nexttrack",false));
   assert.equal(await command(p,latest(),"next"),true);
   p.session.setActionHandler("previoustrack",({action})=>calls.push(action));
+  await Promise.resolve();
   assert.equal(await command(p,latest(),"previous"),true);
   const old=latest();
   p.session.setActionHandler("nexttrack",null);
+  await Promise.resolve();
   assert.equal(latest().controls.next,false);
   assert.equal(await command(p,old,"next"),false);
   audio.currentSrc="https://media.test/new";
@@ -362,5 +365,47 @@ test("track commands follow successful Media Session registrations and the displ
   assert.deepEqual(calls,["nexttrack","previoustrack"]);
   const ambiguous=page([player(),player()]);
   ambiguous.session.setActionHandler("nexttrack",()=>assert.fail());
+  await Promise.resolve();
   assert.equal(ambiguous.messages.at(-1).media.controls?.next??false,false);
+});
+
+test("replacing a track handler in one turn never publishes a temporary loss of controls",async()=>{
+  const audio=player(),calls=[],p=page([audio]);
+  p.session.setActionHandler("nexttrack",()=>calls.push("old"));
+  await Promise.resolve();
+  const displayed=p.messages.at(-1).media;
+  const before=p.messages.length;
+  p.session.setActionHandler("nexttrack",null);
+  p.session.setPositionState({duration:100,position:10});
+  p.session.setActionHandler("nexttrack",()=>calls.push("new"));
+  await Promise.resolve();
+  assert.equal(p.messages.length,before,"no change to the published controls");
+  assert.equal(await command(p,displayed,"next"),true);
+  assert.deepEqual(calls,["new"]);
+  assert.equal(audio.paused,false);
+});
+
+test("prototype registration and removal affect only the current Media Session",async()=>{
+  class Session {
+    setActionHandler(action,handler) {
+      if(handler===false) throw new TypeError();
+      return action;
+    }
+  }
+  const session=new Session(),other=new Session(),calls=[];
+  const p=page([player()],[],true,{session});
+  const register=Session.prototype.setActionHandler;
+  const latest=()=>p.messages.findLast(m=>m.media).media;
+  assert.equal(register.call(session,"nexttrack",({action})=>calls.push(action)),"nexttrack");
+  register.call(other,"nexttrack",null);
+  assert.throws(()=>session.setActionHandler("nexttrack",false),TypeError);
+  await Promise.resolve();
+  assert.equal(latest().controls.next,true);
+  assert.equal(await command(p,latest(),"next"),true);
+  const old=latest();
+  register.call(session,"nexttrack",null);
+  await Promise.resolve();
+  assert.equal(latest().controls.next,false);
+  assert.equal(await command(p,old,"next"),false);
+  assert.deepEqual(calls,["nexttrack"]);
 });

@@ -8,6 +8,7 @@
   function playbackChanged(a,b) {
     const x=a?.browser_media,y=b?.browser_media;
     return a?.title!==b?.title || a?.artist!==b?.artist || a?.album!==b?.album ||
+      a?.controls?.next!==b?.controls?.next || a?.controls?.previous!==b?.controls?.previous ||
       x?.target_id!==y?.target_id || a?.playback_state!==b?.playback_state || a?.playback_rate!==b?.playback_rate ||
       x?.seeking!==y?.seeking || x?.ended!==y?.ended || buffering(x)!==buffering(y) ||
       Number.isFinite(a?.timeline?.position_sec)!==Number.isFinite(b?.timeline?.position_sec);
@@ -34,7 +35,7 @@
     // A page may forge MAIN-world messages. Treat every field as untrusted.
     try {if(JSON.stringify(event.data.media).length>64000) return;} catch {return;}
     latestMedia=event.data.media;
-    // Forward track changes and playback transitions at the display cadence.
+    // Forward track changes, action availability and playback transitions at the display cadence.
     // Buffering/range updates keep the slower rate. A later sample replaces
     // the pending payload, but cannot postpone an already scheduled update.
     const due=Math.min(scheduledAt,lastSent+(playbackChanged(lastMedia,latestMedia)?100:250));

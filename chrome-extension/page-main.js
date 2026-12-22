@@ -24,22 +24,25 @@
     }
     return currentTarget.id;
   }
-  // A player can replace its Media Session metadata without a media event
-  // (e.g. a paused video in the same tab). Read the final state of this turn.
+  // Players can replace metadata and clear/re-register actions together.
+  // Publish the final state instead of briefly disabling track controls.
+  const enqueue=queueMicrotask;
+  let sessionUpdatePending=false;
+  function scheduleSessionUpdate() {
+    if(sessionUpdatePending) return;
+    sessionUpdatePending=true;
+    enqueue(()=>{sessionUpdatePending=false;send();});
+  }
   try {
     const session=navigator.mediaSession;
     if(session && !Object.hasOwn(session,"metadata")) {
       const descriptor=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(session),"metadata");
       if(descriptor?.get && descriptor.set && descriptor.configurable) {
-        const enqueue=queueMicrotask;
-        let scheduled=false;
         Object.defineProperty(session,"metadata",{
           ...descriptor,
           set(value) {
             Reflect.apply(descriptor.set,this,[value]);
-            if(this!==session || scheduled) return;
-            scheduled=true;
-            enqueue(()=>{scheduled=false;send();});
+            if(this===session) scheduleSessionUpdate();
           }
         });
       }
@@ -71,14 +74,16 @@
   const trackHandlers=new Map();
   try {
     const session=navigator.mediaSession;
-    const register=session?.setActionHandler;
+    // Wrap the method where it is defined so prototype calls also reach us.
+    const owner=session && (Object.hasOwn(session,"setActionHandler") ? session : Object.getPrototypeOf(session));
+    const register=owner && Object.getOwnPropertyDescriptor(owner,"setActionHandler")?.value;
     if(typeof register==="function") {
-      session.setActionHandler=function(action,handler) {
+      owner.setActionHandler=function setActionHandler(action,handler) {
         const result=Reflect.apply(register,this,arguments);
         if(this===session && (action==="nexttrack" || action==="previoustrack")) {
           if(typeof handler==="function") trackHandlers.set(action,handler);
           else trackHandlers.delete(action);
-          send();
+          scheduleSessionUpdate();
         }
         return result;
       };
@@ -199,7 +204,11 @@
     let ok=false;
     try {
       const media=snapshot();
-      if(c.title!==media.title || !media.browser_media?.target_id || c.target_id!==media.browser_media.target_id) throw new Error("Media changed");
+      if(c.title!==media.title || !media.browser_media?.target_id || c.target_id!==media.browser_media.target_id) {
+        // Publish a changed target promptly, but never replay the rejected command.
+        send();
+        throw new Error("Media changed");
+      }
       const player=currentTarget?.player;
       if(!player) throw new Error("No accessible player");
       if(c.command==="play-pause") {if(player.paused) await player.play();else player.pause();}
@@ -218,6 +227,8 @@
   });
   let lastMedia,lastSignature,lastSent=0;
   function send(event) {
+    // A synchronous position update can land between clearing and restoring a handler.
+    if(sessionUpdatePending) return;
     try {
       const media=snapshot(),now=Date.now(),active=!!media.title||!!media.browser_media;
       const stable={...media,timeline:media.timeline?{...media.timeline,updated_at:undefined,position_sec:undefined}:undefined};

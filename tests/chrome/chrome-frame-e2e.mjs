@@ -85,10 +85,20 @@ try {
       assert.equal(await frame.evaluate(()=>bridgeTransports.every(origin=>origin===location.origin)),true);
       await frame.evaluate(()=>{
         window.trackCalls=[];
-        for(const action of ['nexttrack','previoustrack'])
-          navigator.mediaSession.setActionHandler(action,details=>trackCalls.push(details.action));
+        navigator.mediaSession.setActionHandler('nexttrack',()=>trackCalls.push('old'));
+      });
+      await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.next);
+      const beforeReplacement=await frame.evaluate(()=>{
+        const start=bridgeMessages.length;
+        const session=navigator.mediaSession;
+        session.setActionHandler('nexttrack',null);
+        session.setPositionState({duration:60,position:3});
+        MediaSession.prototype.setActionHandler.call(session,'nexttrack',details=>trackCalls.push(details.action));
+        session.setActionHandler('previoustrack',details=>trackCalls.push(details.action));
+        return start;
       });
       await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.previous);
+      assert.equal(await frame.evaluate(start=>bridgeMessages.slice(start).every(m=>m.media.controls?.next),beforeReplacement),true);
       await frame.evaluate(()=>{
         const {title,browser_media}=bridgeMessages.at(-1).media;
         for(const command of ['next','previous'])
@@ -97,6 +107,8 @@ try {
       });
       await frame.waitForFunction(()=>trackCalls.length===2);
       assert.deepEqual(await frame.evaluate(()=>trackCalls),['nexttrack','previoustrack']);
+      await frame.evaluate(()=>MediaSession.prototype.setActionHandler.call(navigator.mediaSession,'nexttrack',null));
+      await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.next===false);
       const artwork=await frame.evaluate(()=>bridgeMessages.at(-1).media.artwork_candidates);
       assert.deepEqual(artwork,[{src:'https://media.test/cover.jpg',sizes:'1280x720',type:'',source:'opengraph'}]);
       await frame.evaluate(()=>{

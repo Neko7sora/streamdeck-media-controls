@@ -84,6 +84,28 @@ test("track changes and the end of a seek can overtake queued buffering data",as
   assert.equal(sent.length,3,"the superseded timer must not replay stale data");
 });
 
+test("track controls becoming available or unavailable use the fast update interval",async()=>{
+  for(const command of ["next","previous"]) {
+    const sent=[];
+    const send=bridge(message=>{sent.push(message.media);return Promise.resolve();});
+    const unavailable={title:"Track",controls:{[command]:false}};
+    const available={...unavailable,controls:{[command]:true}};
+    await send(unavailable);
+    await send(unavailable);
+    await send.advance(50);
+    await send(available);
+    await send.advance(49);
+    assert.deepEqual(sent,[unavailable]);
+    await send.advance(1);
+    assert.deepEqual(sent,[unavailable,available]);
+    await send(unavailable);
+    await send.advance(100);
+    assert.deepEqual(sent,[unavailable,available,unavailable]);
+    await send.advance(250);
+    assert.equal(sent.length,3);
+  }
+});
+
 test("ordinary samples still coalesce for 250 ms and forged title bursts are bounded",async()=>{
   const sent=[];
   const send=bridge(message=>{sent.push(message.media);return Promise.resolve();});
