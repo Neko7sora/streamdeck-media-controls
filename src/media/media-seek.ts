@@ -1,3 +1,4 @@
+import {mediaCore} from "./media-core.js";
 import {playbackPosition, type MediaItem} from "./media-model.js";
 
 export function trackIdentity(media: MediaItem): string {
@@ -13,16 +14,11 @@ export function seekPosition(media: MediaItem | null, position: number): number 
       t.max_seek_sec <= t.min_seek_sec) throw new Error("Seek unavailable");
   const ranges = media.source === "chrome" && media.browser_media?.seekable_ranges?.length
     ? media.browser_media.seekable_ranges : [[t.min_seek_sec, t.max_seek_sec]];
-  let nearest: number | undefined;
+  let nearest = NaN;
   for (const [start, end] of ranges) {
-    if (start === undefined || end === undefined) continue;
-    const lower = Math.max(start, t.min_seek_sec);
-    const upper = Math.min(end, t.max_seek_sec);
-    if (lower > upper) continue;
-    const candidate = Math.max(lower, Math.min(upper, position));
-    if (nearest === undefined || Math.abs(position - candidate) < Math.abs(position - nearest)) nearest = candidate;
+    nearest = mediaCore.nearest(nearest, position, t.min_seek_sec, t.max_seek_sec, start, end);
   }
-  if (nearest === undefined) throw new Error("Seek unavailable");
+  if (!Number.isFinite(nearest)) throw new Error("Seek unavailable");
   return nearest;
 }
 
@@ -81,7 +77,7 @@ export class MediaSeeking {
     state.destination = destination;
     // Keep accumulated time inside a gap so small ticks can reach the next range.
     // Only the outer bounds discard overshoot, allowing an immediate reversal.
-    state.target = Math.max(media.timeline!.min_seek_sec!, Math.min(media.timeline!.max_seek_sec!, requested));
+    state.target = mediaCore.clamp(requested, media.timeline!.min_seek_sec!, media.timeline!.max_seek_sec!);
     state.touched = now;
     if (state.running) return state.running;
     if (state.sent === destination) return;

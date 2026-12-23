@@ -1,3 +1,4 @@
+import {mediaCore} from "./media-core.js";
 import {t} from "../localization.js";
 export const PLAYBACK_TICK_MS=250;
 export interface MediaTimeline {
@@ -154,27 +155,23 @@ export function chooseCurrent(windows: MediaSnapshot, chrome: MediaItem[], selec
     ...windows.sessions.filter(item => !windows.current?.session_id || item.session_id !== windows.current.session_id),
     ...chrome
   ];
-  // A background player can still report "playing" while stalled or muted.
-  // Prefer normal playback, then other playback, then idle sessions.
-  const priority = (item: MediaItem) => {
+  // Preserve input order on ties. A fresh timestamp cannot displace a retained session.
+  let fallback: MediaItem | undefined;
+  let bestRank = -1;
+  let bestTime = 0;
+  for (const item of candidates) {
     const player = item.browser_media;
-    if (player?.ended) return 0;
-    if (item.playback_state !== "playing") return 1;
-    if (player?.muted || player?.volume === 0 || (player?.ready_state ?? 4) < 3 || item.playback_rate === 0) return 2;
-    return 3;
-  };
-  const best = Math.max(...candidates.map(priority));
-  const peers = candidates.filter(item => priority(item) === best);
-  const active = peers.filter(item => item.tab_active);
-  const eligible = active.length ? active : peers;
-  // Heartbeats, timeline samples and OS current-session changes aren't user intent.
-  // Retain the exact session while equally eligible, but always use its fresh data.
-  const retained = previousSession ? eligible.find(item => item.session_id === previousSession) : undefined;
-  // Prefer the OS current session for a new selection, then use update time only
-  // to break ties at selection time, never to displace a retained session.
-  const updated = (item: MediaItem) => item.source === "windows" ? item.timeline?.updated_at ?? 0 : item.observed_at ?? 0;
-  const fallback = retained ?? (windows.current && eligible.includes(windows.current) ? windows.current : undefined)
-    ?? eligible.sort((a,b) => updated(b) - updated(a))[0];
+    const retained = !!previousSession && item.session_id === previousSession;
+    const rank = mediaCore.rank(!!player?.ended, item.playback_state === "playing", !!player?.muted,
+      player?.volume ?? 1, player?.ready_state ?? 4, item.playback_rate ?? 1,
+      !!item.tab_active, retained, item === windows.current);
+    const updated = item.source === "windows" ? item.timeline?.updated_at ?? 0 : item.observed_at ?? 0;
+    if (rank > bestRank || (rank === bestRank && !retained && updated > bestTime)) {
+      fallback = item;
+      bestRank = rank;
+      bestTime = updated;
+    }
+  }
   if (!fallback) return null;
   if (fallback.source === "chrome") return chromeWithIcon(fallback);
   return windowsWithIcon(fallback);
@@ -197,13 +194,9 @@ export function playbackClock(media: MediaItem | null): {updated:number;rate:num
 export function playbackPosition(media: MediaItem | null, now = Date.now()): number | null {
   const t = media?.timeline;
   if (typeof t?.position_sec !== "number" || !Number.isFinite(t.position_sec)) return null;
-  let position = t.position_sec;
   const clock = playbackClock(media);
-  if (clock) position += Math.max(0, now - clock.updated) / 1000 * clock.rate;
-  const start = t.start_sec ?? 0;
-  position = Math.max(start, position);
-  if (typeof t.end_sec === "number" && t.end_sec > start) position = Math.min(t.end_sec, position);
-  return position;
+  return mediaCore.project(t.position_sec, now, clock?.updated ?? 0, clock?.rate ?? 0,
+    t.start_sec ?? 0, t.end_sec ?? NaN);
 }
 
 export function progress(media: MediaItem | null, now = Date.now()): { position: number | null; duration: number | null; percent: number | null } {
