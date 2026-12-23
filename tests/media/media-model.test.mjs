@@ -212,3 +212,16 @@ test('Chrome position projects sample time and stops during buffering, seeking o
   assert.equal(model.playbackPosition({...media,browser_media:state},14000),5);
  }
 });
+
+test('auto prioritizes playback over tab activity and uses activity to break ties',()=>{
+ const snapshot={current:null,sessions:[]};
+ const bg={source:'chrome',session_id:'bg',tab_active:false,playback_state:'playing'};
+ const fg={...bg,session_id:'fg',tab_active:true};
+ const choose=(a,b,previous='bg')=>model.chooseCurrent(snapshot,[a,b],'auto',previous).session_id;
+ assert.equal(choose(bg,{...fg,playback_state:'paused'},'fg'),'bg');
+ assert.equal(choose(bg,fg),'fg');
+ assert.equal(choose({...bg,playback_state:'paused'},{...fg,playback_state:'paused'}),'fg');
+ for(const browser_media of [{ended:true},{ready_state:2},{muted:true},{volume:0}]) {
+  assert.equal(choose(bg,{...fg,browser_media},'fg'),'bg');
+ }
+});

@@ -493,6 +493,7 @@ async function processFrame(state) {
   const payload=hasMedia?{
     ...media,
     page_url:pageAddress(update.sender.url),
+    tab_active:update.sender.tab.active,
     page_title:update.sender.tab.title??"",
     artwork_data_url:artwork,
     artwork_loading:!!(hasMedia && cachedArtwork.get(key)?.pending && cachedArtwork.get(key)?.top.length),

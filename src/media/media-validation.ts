@@ -22,6 +22,7 @@ export function validateMedia(value: unknown, source: "windows" | "macos" | "chr
     source, session_id: text(v.session_id,2048), observed_at: num(v.observed_at) ?? now,
     title: text(v.title)||null, artist: text(v.artist)||null, album: text(v.album)||null, album_artist: text(v.album_artist)||null, subtitle: text(v.subtitle)||null,
     app_id: text(v.app_id)||null, page_url: text(v.page_url,2048)||null, page_title: text(v.page_title)||null,
+    ...(source==="chrome" && typeof v.tab_active==="boolean" ? {tab_active:v.tab_active} : {}),
     genres: Array.isArray(v.genres) ? v.genres.slice(0,32).map(x => text(x,100)) : [],
     track_number: num(v.track_number), album_track_count: num(v.album_track_count), playback_type: num(v.playback_type),
     artwork_data_url: safeImage(v.artwork_data_url) ?? null,

@@ -987,3 +987,15 @@ test('artwork loading clears after a failed download without a new page sample',
  w.send({title:'No cover',artwork_loading:true});await settle();
  assert.notEqual(updates(w).at(-1).media.artwork_loading,true);
 });
+
+test('tab activity comes from Chrome even when the page claims otherwise',async()=>{
+  let ui;
+  const w=worker(true,undefined,{inspect(value){ui=value;}});
+  await flush();
+  for(const active of [false,true]) {
+    ui.message({type:'MEDIA_UPDATE',media:{title:'Track',tab_active:!active}},
+      {tab:{id:4,active},frameId:0,documentId:'doc',url:'https://site.test/'},()=>{});
+    await waitForWorkerIdle(w);
+    assert.equal(mediaUpdates(w).at(-1).media.tab_active,active);
+  }
+});

@@ -409,3 +409,8 @@ test("prototype registration and removal affect only the current Media Session",
   assert.equal(await command(p,old,"next"),false);
   assert.deepEqual(calls,["nexttrack"]);
 });
+
+test('an ended element cannot report playback even if paused is false',()=>{
+ const p=page([{...player(),ended:true}]);
+ assert.equal(p.messages.at(-1).media.playback_state,'paused');
+});

@@ -19,6 +19,7 @@ export interface MediaItem {
   field_sources?: Record<string,"windows"|"chrome">;
   app_id?: string | null;
   tab_id?: number;
+  tab_active?: boolean;
   page_url?: string | null;
   page_title?: string | null;
   title: string | null;
@@ -153,8 +154,19 @@ export function chooseCurrent(windows: MediaSnapshot, chrome: MediaItem[], selec
     ...windows.sessions.filter(item => !windows.current?.session_id || item.session_id !== windows.current.session_id),
     ...chrome
   ];
-  const playing = candidates.filter(item => item.playback_state === "playing");
-  const eligible = playing.length ? playing : candidates;
+  // A background player can still report "playing" while stalled or muted.
+  // Prefer normal playback, then other playback, then idle sessions.
+  const priority = (item: MediaItem) => {
+    const player = item.browser_media;
+    if (player?.ended) return 0;
+    if (item.playback_state !== "playing") return 1;
+    if (player?.muted || player?.volume === 0 || (player?.ready_state ?? 4) < 3 || item.playback_rate === 0) return 2;
+    return 3;
+  };
+  const best = Math.max(...candidates.map(priority));
+  const peers = candidates.filter(item => priority(item) === best);
+  const active = peers.filter(item => item.tab_active);
+  const eligible = active.length ? active : peers;
   // Heartbeats, timeline samples and OS current-session changes aren't user intent.
   // Retain the exact session while equally eligible, but always use its fresh data.
   const retained = previousSession ? eligible.find(item => item.session_id === previousSession) : undefined;
