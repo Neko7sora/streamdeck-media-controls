@@ -24,12 +24,21 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 
 ## Cloudflare Workers で公開する
 
-初回はリポジトリのルートで `npm ci` と `npx cf@1.1.0 auth login` を実行します。公開のたびに次のコマンドでサイトとログイン先を確認します。
+初回はリポジトリのルートで `npm ci` と `npx cf@latest auth login` を実行します。公開のたびに次のコマンドでサイトとログイン先を確認します。
 
 ```sh
 npm run test:website
-npx cf@1.1.0 auth whoami
-npx cf@1.1.0 deploy dist/astro-site --dry-run
+npx cf@latest auth whoami
+npx cf@latest deploy dist/astro-site --dry-run
 ```
 
-公開先のアカウントと Worker 名（このリポジトリでは `streamdeck-media-controls`）を確認してから、`npx cf@1.1.0 deploy dist/astro-site` を実行します。同名の Worker がある場合は本番の配信内容が更新されます。公開対象は `dist/astro-site/` の中身だけです。
+公開先のアカウントと Worker 名（このリポジトリでは `streamdeck-media-controls`）を確認してから、`npx cf@latest deploy dist/astro-site` を実行します。同名の Worker がある場合は本番の配信内容が更新されます。公開対象は `dist/astro-site/` の中身だけです。
+
+### Workers Builds による自動公開
+
+Cloudflare で GitHub リポジトリを接続すると、Workers Builds が push を検知します。本番ブランチは `main`、ルートは `/`、ビルドは既定の `npm run build` です。Workers Builds が設定する `WORKERS_CI=1` のときだけ紹介サイトを生成します。通常のビルドではプラグインを生成します。
+
+接続画面で Wrangler が表示された場合は、次のコマンドを指定します。公開先の Worker 名は `cloudflare.config.ts` で管理します。
+
+- 本番では `npx --yes cf@latest deploy dist/astro-site` を実行します。
+- プレビューでは `npx --yes cf@latest previews deploy dist/astro-site` を実行します。
