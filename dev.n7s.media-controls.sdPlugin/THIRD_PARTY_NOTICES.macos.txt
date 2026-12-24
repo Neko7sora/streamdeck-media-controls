@@ -11,7 +11,7 @@ docs/release-review.json; this inventory alone does not certify those obligation
 
 ========================================================================
 
-npm: @elgato/streamdeck@3.0.6
+npm: @elgato/streamdeck@3.0.9
 Declared license: MIT
 
 ========================================================================
@@ -42,7 +42,7 @@ SOFTWARE.
 
 ========================================================================
 
-npm: @elgato/utils@0.7.0
+npm: @elgato/utils@0.7.2
 Declared license: MIT
 
 ========================================================================
@@ -104,7 +104,7 @@ SOFTWARE.
 
 ========================================================================
 
-npm: @streamdeck/core@0.1.0
+npm: @streamdeck/core@0.1.3
 Declared license: MIT
 
 ========================================================================
@@ -135,7 +135,7 @@ SOFTWARE.
 
 ========================================================================
 
-npm: @elgato/schemas@0.6.0
+npm: @elgato/schemas@0.7.1
 Declared license: MIT
 
 ========================================================================
@@ -166,7 +166,7 @@ SOFTWARE.
 
 ========================================================================
 
-npm: ws@8.23.1
+npm: ws@8.23.4
 Declared license: MIT
 
 ========================================================================
@@ -196,7 +196,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
 
-npm: sharp@0.35.5
+npm: sharp@0.35.6
 Declared license: Apache-2.0
 
 ========================================================================
@@ -725,7 +725,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
 
-npm: @img/sharp-darwin-arm64@0.35.5
+npm: @img/sharp-darwin-arm64@0.35.6
 Declared license: Apache-2.0
 
 ========================================================================
@@ -949,7 +949,7 @@ limitations under the License.
 
 ========================================================================
 
-npm: @img/sharp-libvips-darwin-arm64@1.3.4
+npm: @img/sharp-libvips-darwin-arm64@1.3.5
 Declared license: LGPL-3.0-or-later
 
 ========================================================================
@@ -1008,31 +1008,31 @@ https://github.com/lovell/sharp-libvips/issues/new
 @img/sharp-libvips-darwin-arm64/versions.json
 
 {
-  "aom": "3.15.1",
-  "archive": "3.8.9",
+  "aom": "3.15.3",
+  "archive": "3.8.11",
   "cairo": "1.18.6",
   "cgif": "0.5.4",
   "exif": "0.6.26",
-  "expat": "2.8.5",
-  "ffi": "3.8.0",
-  "fontconfig": "2.18.3",
-  "freetype": "2.14.3",
-  "fribidi": "1.0.17",
-  "glib": "2.90.0",
-  "harfbuzz": "14.5.0",
-  "heif": "1.23.5",
+  "expat": "2.11.0",
+  "ffi": "3.8.2",
+  "fontconfig": "2.18.4",
+  "freetype": "2.15.0",
+  "fribidi": "1.0.18",
+  "glib": "2.91.0",
+  "harfbuzz": "15.2.0",
+  "heif": "1.23.7",
   "highway": "1.4.0",
   "imagequant": "2.4.1",
-  "lcms": "2.19.1",
+  "lcms": "2.20",
   "mozjpeg": "0826579",
   "pango": "1.58.2",
   "pixman": "0.46.4",
-  "png": "1.6.58",
+  "png": "1.6.59",
   "proxy-libintl": "0.5",
-  "rsvg": "2.63.2",
+  "rsvg": "2.63.4",
   "tiff": "4.7.2",
   "uhdr": "2.0.2",
-  "vips": "8.18.7",
+  "vips": "8.18.8",
   "webp": "1.6.0",
   "xml2": "2.15.4",
   "zlib-ng": "2.3.3"

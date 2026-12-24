@@ -117,7 +117,7 @@ mod system {
     }
 
     fn str_or_empty(result: windows::core::Result<windows::core::HSTRING>) -> String {
-        result.map(|x| x.to_string()).unwrap_or_default()
+        result.map(|x| x.to_string_lossy()).unwrap_or_default()
     }
 
     fn image_of(
@@ -171,7 +171,7 @@ mod system {
                     .ok()
                     .map(|v| {
                         (0..v.Size().unwrap_or_default())
-                            .filter_map(|i| v.GetAt(i).ok().map(|v| v.to_string()))
+                            .filter_map(|i| v.GetAt(i).ok().map(|v| v.to_string_lossy()))
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
@@ -204,12 +204,12 @@ mod system {
         let controls = info.as_ref().and_then(|p| p.Controls().ok());
         let time = timeline.as_ref().map(|t| {
             json!({
-                "start_sec": t.StartTime().ok().map(|t| t.Duration as f64 / 1e7),
-                "end_sec": t.EndTime().ok().map(|t| t.Duration as f64 / 1e7),
-                "position_sec": t.Position().ok().map(|t| t.Duration as f64 / 1e7),
-                "min_seek_sec": t.MinSeekTime().ok().map(|t| t.Duration as f64 / 1e7),
-                "max_seek_sec": t.MaxSeekTime().ok().map(|t| t.Duration as f64 / 1e7)
-            ,"updated_at":t.LastUpdatedTime().ok().map(|t|(t.UniversalTime-116_444_736_000_000_000)/10_000)
+                "start_sec": t.StartTime().ok().map(|t| t.duration as f64 / 1e7),
+                "end_sec": t.EndTime().ok().map(|t| t.duration as f64 / 1e7),
+                "position_sec": t.Position().ok().map(|t| t.duration as f64 / 1e7),
+                "min_seek_sec": t.MinSeekTime().ok().map(|t| t.duration as f64 / 1e7),
+                "max_seek_sec": t.MaxSeekTime().ok().map(|t| t.duration as f64 / 1e7)
+            ,"updated_at":t.LastUpdatedTime().ok().map(|t|(t.universal_time-116_444_736_000_000_000)/10_000)
             })
         });
         let signature = format!("{title}\0{artist}\0{album}\0{track:?}");
@@ -497,8 +497,8 @@ mod system {
                     .ok_or("Invalid position")?;
                 let t = session.GetTimelineProperties()?;
                 let ticks = sec * 1e7;
-                if ticks < t.MinSeekTime()?.Duration as f64
-                    || ticks > t.MaxSeekTime()?.Duration as f64
+                if ticks < t.MinSeekTime()?.duration as f64
+                    || ticks > t.MaxSeekTime()?.duration as f64
                 {
                     return Err("Outside seek range".into());
                 }
