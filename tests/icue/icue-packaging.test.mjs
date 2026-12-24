@@ -16,14 +16,14 @@ test('iCUE presentation rejects oversized previews, missing English labels and i
   try {
     await mkdir(join(directory, 'resources'));
     for (const file of ['index.html', 'translation.json', 'resources/preview.png']) {
-      await copyFile(new URL(`../../icue-widget/${file}`, import.meta.url), join(directory, file));
+      await copyFile(new URL(`../../app/icue-widget/${file}`, import.meta.url), join(directory, file));
     }
     const html = await readFile(join(directory, 'index.html'), 'utf8');
     const translation = await readFile(join(directory, 'translation.json'), 'utf8');
     await checkIcuePresentation(directory);
     await sharp({create:{width:840,height:344,channels:3,background:'#000000'}}).png().toFile(join(directory, 'resources/preview.png'));
     await assert.rejects(checkIcuePresentation(directory), /128 × 56.*840 × 344/);
-    await copyFile(new URL('../../icue-widget/resources/preview.png', import.meta.url), join(directory, 'resources/preview.png'));
+    await copyFile(new URL('../../app/icue-widget/resources/preview.png', import.meta.url), join(directory, 'resources/preview.png'));
     await writeFile(join(directory, 'index.html'), html.replace('content="resources/preview.png"', 'content="../preview.png"'));
     await assert.rejects(checkIcuePresentation(directory), /must stay inside/);
     await writeFile(join(directory, 'index.html'), html.replace('content="bridgeToken"', 'content="useBridge"'));
@@ -54,7 +54,7 @@ test('iCUE presentation rejects oversized previews, missing English labels and i
 });
 
 test('iCUE package evaluates runtime scripts in the host property scope without the demo', async () => {
-  const source = fileURLToPath(new URL('../../icue-widget/',import.meta.url));
+  const source = fileURLToPath(new URL('../../app/icue-widget/',import.meta.url));
   const html = await buildIcueHtml(source);
   assert.equal(/<script\s+src=/.test(html),false);
   assert.equal(html.includes('demo-provider.js'),false);
@@ -79,7 +79,7 @@ test('iCUE compatibility still runs the official host, schema and permission-usa
   await mkdir(generated,{recursive:true});
   const directory = await mkdtemp(join(generated,'icue-compat-test-'));
   try {
-    await cp(new URL('../../icue-widget/',import.meta.url),directory,{recursive:true});
+    await cp(new URL('../../app/icue-widget/',import.meta.url),directory,{recursive:true});
     const path = join(directory,'manifest.json');
     const original = await readFile(path,'utf8');
     const check = () => spawnSync(process.execPath,['scripts/check-icue.mjs',directory],{encoding:'utf8',windowsHide:true});

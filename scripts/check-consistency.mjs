@@ -46,10 +46,11 @@ export function checkConsistency() {
   const read=path=>readFileSync(join(root,path),'utf8');
   const json=path=>JSON.parse(read(path));
   const pkg=json('package.json');
-  checkMetadata(pkg,json('package-lock.json'),json('dev.n7s.media-controls.sdPlugin/manifest.json'),
-    json('chrome-extension/manifest.json'),json('docs/release-review.json'));
+  checkMetadata(pkg,json('package-lock.json'),json('app/src/plugin/manifest.json'),
+    json('app/chrome-extension/manifest.json'),json('docs/release-review.json'));
   const documents=readdirSync(root).filter(file=>file.endsWith('.md'));
-  for(const directory of ['.github','docs','locales','icue-widget']) {
+  documents.push('app/README.md');
+  for(const directory of ['.github','docs','app/locales','app/icue-widget']) {
     for(const file of readdirSync(join(root,directory),{recursive:true})) {
       if(file.endsWith('.md')) documents.push(join(directory,file));
     }

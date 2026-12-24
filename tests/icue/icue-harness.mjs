@@ -1,7 +1,7 @@
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-const source = readFileSync(new URL('../../icue-widget/scripts/widget.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../app/icue-widget/scripts/widget.js', import.meta.url), 'utf8');
 export const keys = ['songName', 'artist', 'album', 'thumbnail', 'isPlaying'];
 export function signal() {
   const listeners = new Set();

@@ -1,7 +1,7 @@
 // Browser rasterizer for the simulator's synthetic metadata. Match the 144px
 // key geometry in control-image.ts and playback-time-image.ts.
 import {icons} from "site-assets";
-import {scrollOffsetAt} from "../../src/rendering/display-guidelines.js";
+import {scrollOffsetAt} from "../../app/src/rendering/display-guidelines.js";
 
 function surface(width, height, background) {
   const canvas = document.createElement("canvas");

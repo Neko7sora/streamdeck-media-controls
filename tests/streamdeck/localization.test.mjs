@@ -8,7 +8,7 @@ import {validateCatalogs,buildLocales} from '../../scripts/build-locales.mjs';
 
 test('adding a catalog enables regional fallback and interpolation in Node and browser runtimes',async()=>{
   const node=await load('localization'),browser={};
-  vm.runInNewContext(readFileSync(new URL('../../chrome-extension/localization.js',import.meta.url),'utf8'),browser);
+  vm.runInNewContext(readFileSync(new URL('../../app/chrome-extension/localization.js',import.meta.url),'utf8'),browser);
   const catalogs={en:{greeting:'Hello {name}',fallback:'English'},fr:{greeting:'Bonjour {name}'},'fr-CA':{local:'Québec'}};
   for(const runtime of [node,browser.MediaI18n]) {
     const translator=runtime.createTranslator(catalogs,'FR_ca');

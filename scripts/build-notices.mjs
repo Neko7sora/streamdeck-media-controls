@@ -56,7 +56,7 @@ docs/release-review.json; this inventory alone does not certify those obligation
   for(const name of ['@elgato/streamdeck','sharp']) npmPackage(name);
   for(const project of (process.platform==='darwin'?[]:['media-info','media-keys'])) {
     const metadata=JSON.parse(execFileSync('cargo',['metadata','--locked','--offline','--format-version','1',
-      '--manifest-path',join(root,`native/${project}/Cargo.toml`)],{encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024}));
+      '--manifest-path',join(root,`app/native/${project}/Cargo.toml`)],{encoding:'utf8',windowsHide:true,maxBuffer:16*1024*1024}));
     for(const pkg of metadata.packages.filter(pkg=>pkg.source).sort((a,b)=>a.id.localeCompare(b.id,'en'))) {
       if(packages.has(pkg.id)) continue;
       packages.add(pkg.id);
@@ -70,7 +70,7 @@ docs/release-review.json; this inventory alone does not certify those obligation
   return sections.join('\n\n'+'='.repeat(72)+'\n\n')+'\n';
 }
 
-export function buildNotices(check=false,{directory=join(root,'dev.n7s.media-controls.sdPlugin'),universal=false}={}) {
+export function buildNotices(check=false,{directory=join(root,'docs/licenses'),universal=false}={}) {
   const suffix=process.platform==='darwin'?`.macos${universal?`-${process.arch}`:''}`:'';
   const output=join(directory,`THIRD_PARTY_NOTICES${suffix}.txt`);
   const expected=generateNotices();

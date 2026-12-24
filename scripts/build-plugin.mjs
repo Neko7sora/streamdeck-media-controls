@@ -1,25 +1,30 @@
 import {build,context,transform} from "esbuild";
-import {cpSync,mkdirSync,readFileSync,existsSync,rmSync,writeFileSync} from "node:fs";
+import {cpSync,readdirSync,mkdirSync,readFileSync,existsSync,rmSync,writeFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createRequire} from "node:module";
 import {buildLocales} from "./build-locales.mjs";
 import {buildNotices} from "./build-notices.mjs";
 import {checkNoIcue} from "./check-no-icue.mjs";
 import {nowPlayingLayout} from "./now-playing-layout.mjs";
-import manifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+import manifest from "../app/src/plugin/manifest.json" with {type:"json"};
 
 const plugin="dev.n7s.media-controls.sdPlugin";
 const noIcue=process.argv.includes("--no-icue");
 const watch=process.argv.includes("--watch");
 if(noIcue&&watch) throw new Error("Use npm run build:no-icue to rebuild the iCUE-free plugin.");
-const source=resolve(plugin),root=noIcue?resolve("dist/no-icue",plugin):source;
+const source=resolve("app/src/plugin"),root=resolve(noIcue?"dist/no-icue":"dist",plugin);
 const define={__INCLUDE_ICUE__:String(!noIcue)};
 if(noIcue) mkdirSync(resolve(root,"ui"),{recursive:true});
 const localeData=await buildLocales({noIcueDirectory:noIcue?root:undefined});
-if(noIcue) {
-  for(const file of ["manifest.json","imgs","layouts"]) {
+function copyAssets() {
+  const files=["manifest.json","imgs","layouts"];
+  if(!noIcue) files.push("ui");
+  for(const file of files) {
     cpSync(resolve(source,file),resolve(root,file),{recursive:true});
   }
+}
+if(!watch) copyAssets();
+if(noIcue) {
   const html=readFileSync(resolve(source,"ui/settings.html"),"utf8");
   const settingsHtml=html.replace(/^[ \t]*<!-- iCUE settings -->[\s\S]*?<!-- End iCUE settings -->\r?\n/m,"");
   if(settingsHtml===html) throw new Error("Could not find the iCUE settings section to exclude.");
@@ -89,8 +94,19 @@ if(noIcue) {
 mkdirSync(resolve(root,"native"),{recursive:true});
 for(const file of ["register-chrome-native-host.ps1","register-chrome-native-host-macos.mjs","chrome-native-host.mjs"]) cpSync(resolve("scripts",file),resolve(root,"native",file));
 // Bundled CommonJS dependencies (including ws) still require Node built-ins.
-const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minify:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
-if(watch) {const ctx=await context(options);await ctx.watch();}
+const options={entryPoints:["app/src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minify:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
+if(watch) {
+  options.plugins.push({name:"plugin-assets",setup(builder) {
+    builder.onStart(copyAssets);
+    builder.onLoad({filter:/[\\/]src[\\/]plugin\.ts$/},()=>({
+      watchFiles:readdirSync(source,{recursive:true,withFileTypes:true})
+        .filter(entry=>entry.isFile()).map(entry=>resolve(entry.parentPath,entry.name)),
+      watchDirs:[source,...["imgs","imgs/actions","layouts","ui"].map(dir=>resolve(source,dir))]
+    }));
+  }});
+  const ctx=await context(options);
+  await ctx.watch();
+}
 else await build(options);
 if(noIcue) checkNoIcue(root);
 console.log(`Plugin built at ${root}; ${copied.size} image runtime packages included.`);

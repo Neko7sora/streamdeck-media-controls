@@ -48,7 +48,7 @@ export function checkRelease(target='all') {
   const version=read('package.json').version,review=read('docs/release-review.json');
   const problems=releaseProblems(review,version,target);
   const marketplace=read('docs/marketplace/listing.en.json');
-  const manifest=read('dev.n7s.media-controls.sdPlugin/manifest.json');
+  const manifest=read('app/src/plugin/manifest.json');
   if(review.makerOrganization!==manifest.Author) problems.push('Maker organization must match manifest.Author');
   if(target!=='chrome') {
     const pricing=marketplace.pricing;

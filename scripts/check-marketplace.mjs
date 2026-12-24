@@ -10,7 +10,7 @@ const root=fileURLToPath(new URL("../",import.meta.url));
 export async function checkMarketplace() {
   const read=path=>readFileSync(resolve(root,path));
   const listing=JSON.parse(read("docs/marketplace/listing.en.json"));
-  const manifest=JSON.parse(read("dev.n7s.media-controls.sdPlugin/manifest.json"));
+  const manifest=JSON.parse(read("app/src/plugin/manifest.json"));
   const require=(condition,message)=>{if(!condition) throw Error(message);};
   const {name,description}=listing;
   require(typeof name==="string"&&name===manifest.Name,"Marketplace and manifest names must match");

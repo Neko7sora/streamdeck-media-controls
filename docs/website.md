@@ -1,6 +1,6 @@
 # Media Controls 静的サイト
 
-生成した `website/index.html` をブラウザで開くか、生成した `website/` の内容を静的ホスティングに配置します。サブディレクトリでも動きます。閲覧に Node.js、サーバー側のプログラム、WebSocket、実機は不要です。
+生成した `dist/astro-site/index.html` をブラウザで開くか、生成した `dist/astro-site/` の内容を静的ホスティングに配置します。サブディレクトリでも動きます。閲覧に Node.js、サーバー側のプログラム、WebSocket、実機は不要です。
 
 Astro が紹介ページを静的 HTML として生成します。本文とインストール先のリンクは JavaScript を無効にしても利用できます。React Spectrum S2 を使った使い方・FAQ とシミュレーターの操作には JavaScript が必要です。ライブラリとスタイルは同梱され、外部フォントや CDN への接続はありません。インストール先の Elgato Marketplace や GitHub を開くにはインターネット接続が必要です。
 
@@ -12,7 +12,7 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 
 - `dist/astro-site/` の中身をそのまま静的ホスティングに配置できます。
 - `dist/media-controls.html` は単体でオフライン配布できます。
-- `website/index.html` と `website/static/` はビルド後に直接開くための生成物です。
+- `dist/astro-site/index.html` と `dist/astro-site/static/` はビルド後に直接開くための生成物です。
 
 ページの編集元は `scripts/website/pages/index.astro`、背景は `scripts/website/Wave.astro`、スタイルは `scripts/website/site.css` です。React の操作部品は `scripts/website/app.jsx` にあります。ローカルファイルでも読み込めるように、esbuild で通常のスクリプトにまとめています。埋め込み時だけの表示は `scripts/website/compact.css` で調整します。
 

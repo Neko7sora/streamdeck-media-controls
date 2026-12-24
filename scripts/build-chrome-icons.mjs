@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 // Reuse the product's vector mark. Transparent padding follows the store's
 // recommended visual weight (112px circle on a 128px canvas).
 const source=fileURLToPath(new URL('../assets/plugin-icon.svg',import.meta.url));
-const directory=new URL('../chrome-extension/icons/',import.meta.url);
+const directory=new URL('../app/chrome-extension/icons/',import.meta.url);
 mkdirSync(directory,{recursive:true});
 for(const size of [16,32,48,128]) {
   const mark=Math.round(size*0.875),before=Math.floor((size-mark)/2),after=size-mark-before;

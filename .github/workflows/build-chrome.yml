@@ -31,7 +31,7 @@ jobs:
         run: npm run chrome:pack
       - uses: actions/upload-artifact@v7
         with:
-          path: media-bridge-*.zip
+          path: dist/media-bridge-*.zip
           archive: false
           if-no-files-found: error
           retention-days: 14

@@ -43,8 +43,8 @@ npm run icue:pack
 npm run icue:bridge:pack
 ```
 
-- `icue-widget-1.0.0.icuewidget`: iCUEへインポートするウィジェット。
-- `icue-bridge-1.0.0.zip`: Node.js用ブリッジ、Windowsヘルパー、起動ファイル、Chrome登録スクリプト、ライセンス、説明書。
+- `dist/icue-widget-1.0.0.icuewidget`: iCUEへインポートするウィジェット。
+- `dist/icue-bridge-1.0.0.zip`: Node.js用ブリッジ、Windowsヘルパー、起動ファイル、Chrome登録スクリプト、ライセンス、説明書。
 
 ウィジェットのバージョンは独立した1.0.0を維持しています。Stream Deck / Chrome版のリリース番号は変更しません。ブリッジのビルドにはRustとWindows x64向けVisual Studio C++ビルドツールが必要です。ZIPを使う側にはRustは不要ですが、Node.js 24以降が必要です。
 
@@ -71,9 +71,9 @@ npm run icue:bridge:pack
 
 ### macOS で独立ブリッジを使う
 
-Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで Node.js 26 以降を使い、`node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
+Apple Silicon / Intel Mac では `npm run icue:bridge:pack` が `dist/icue-bridge-1.0.0-macos.zip` を生成します。Node.js 24 以降で、展開先から `node bin/icue-bridge.mjs` を実行します。Chrome 拡張を併用する場合は、同じディレクトリで Node.js 26 以降を使い、`node register-chrome-native-host-macos.mjs <拡張ID>` を実行してください。接続トークンは `~/Library/Application Support/StreamDeckMediaControls/icue-token.txt` に保存されます。
 
-Music・Spotify・Chrome とシステム音量の対応範囲は [macOS ガイド](../docs/macos.md) を参照してください。Mac での XENEON EDGE ウィジェット表示・操作は未検証です。
+Music・Spotify・Chrome とシステム音量の対応範囲は [macOS ガイド](../../docs/macos.md) を参照してください。Mac での XENEON EDGE ウィジェット表示・操作は未検証です。
 
 ### 内蔵ブリッジのオン・オフ
 
@@ -95,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\register-chrome-native-hos
 
 **Stream Deck内蔵ブリッジでは、Chrome受信をStream Deck側と共有するため、両方の画面でChrome情報を使用できます。** Chrome拡張の登録はStream Deckの設定画面からも行えます。
 
-独立ブリッジとの同時起動は避けてください。iCUE受信の39762番ポートとChrome受信の39761番ポートは、それぞれ1プロセスだけが所有できます。プラグインのiCUE待受けに失敗した場合はログへ記録し、Stream Deckの操作は継続します。競合を解消した後、プラグインを再起動してください。独立ブリッジでChromeが不要なら `run-bridge.cmd --no-chrome` を使用できますが、iCUE受信ポートの競合は解消しません。Chromeの登録・送信の解除手順は既存の [FAQ](../docs/faq.ja.md) も参照してください。
+独立ブリッジとの同時起動は避けてください。iCUE受信の39762番ポートとChrome受信の39761番ポートは、それぞれ1プロセスだけが所有できます。プラグインのiCUE待受けに失敗した場合はログへ記録し、Stream Deckの操作は継続します。競合を解消した後、プラグインを再起動してください。独立ブリッジでChromeが不要なら `run-bridge.cmd --no-chrome` を使用できますが、iCUE受信ポートの競合は解消しません。Chromeの登録・送信の解除手順は既存の [FAQ](../../docs/faq.ja.md) も参照してください。
 
 ### iCUE標準モード
 
@@ -202,13 +202,13 @@ iCUE標準モードのブラウザーデモは `index.html?demo=1` で明示的�
 | [icue-runtime.ts](../src/icue/icue-runtime.ts) | 内蔵／独立ブリッジ共通のトークン、メディア状態・操作との接続 |
 | [icue-integration.ts](../src/streamdeck/icue-integration.ts) | 内蔵ブリッジのグローバル設定、オン・オフ、稼働状態 |
 | [plugin.ts](../src/plugin.ts) / [icue-bridge.ts](../src/icue-bridge.ts) | 内蔵／独立ブリッジそれぞれの起動／終了 |
-| [build-icue-bridge.mjs](../scripts/build-icue-bridge.mjs) | 独立ブリッジのビルド |
-| [pack-icue.mjs](../scripts/pack-icue.mjs) / [pack-icue-bridge.mjs](../scripts/pack-icue-bridge.mjs) | 配布物の生成 |
-| [icue-server.test.mjs](../tests/icue/icue-server.test.mjs) / [icue-bridge-e2e.mjs](../tests/icue/icue-bridge-e2e.mjs) | 通信と表示／操作の検証 |
+| [build-icue-bridge.mjs](../../scripts/build-icue-bridge.mjs) | 独立ブリッジのビルド |
+| [pack-icue.mjs](../../scripts/pack-icue.mjs) / [pack-icue-bridge.mjs](../../scripts/pack-icue-bridge.mjs) | 配布物の生成 |
+| [icue-server.test.mjs](../../tests/icue/icue-server.test.mjs) / [icue-bridge-e2e.mjs](../../tests/icue/icue-bridge-e2e.mjs) | 通信と表示／操作の検証 |
 
 ## 公式資料
 
-仕様ごとの対応、自動検証の範囲、権限表記の互換性の例外は [iCUE Widget 仕様への対応](../docs/icue-widget-guidelines.md) を参照してください。選択画面用の128×56pxプレビューは `npm run icue:preview` で実際のUIと公開テストデータから再生成できます。
+仕様ごとの対応、自動検証の範囲、権限表記の互換性の例外は [iCUE Widget 仕様への対応](../../docs/icue-widget-guidelines.md) を参照してください。選択画面用の128×56pxプレビューは `npm run icue:preview` で実際のUIと公開テストデータから再生成できます。
 
 - [Widget仕様](https://docs.elgato.com/icue/widgets/specification/)
 - [Media Data Provider 1.1](https://docs.elgato.com/icue/widgets/references/plugins/media-data-provider/)

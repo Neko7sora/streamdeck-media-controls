@@ -30,7 +30,7 @@ const isolateBridge = context => context.route('https://127.0.0.1:39762/**',rout
   route.continue({url:route.request().url().replace('https://127.0.0.1:39762',testEndpoint)}));
 const browser = await chromium.launch({headless:true});
 const output = new URL('../.generated/',import.meta.url); await mkdir(output,{recursive:true});
-const entry = new URL('../../icue-widget/index.html',import.meta.url).href;
+const entry = new URL('../../app/icue-widget/index.html',import.meta.url).href;
 try {
   // Public test-only TLS identity. Production never disables TLS verification.
   const context = await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:840,height:344}});
@@ -46,7 +46,7 @@ try {
     // Render the actual UI with public fixture data; preserve its aspect ratio
     // inside the selector's documented 128 × 56 canvas.
     await sharp(await page.screenshot()).resize(128, 56, {fit:'contain', background:'#070b16'})
-      .png().toFile(fileURLToPath(new URL('../../icue-widget/resources/preview.png', import.meta.url)));
+      .png().toFile(fileURLToPath(new URL('../../app/icue-widget/resources/preview.png', import.meta.url)));
   }
   const selectors = ['#cover','#songName','#artist','#album','#statusText','#bridgePanel','#mediaTarget','#audioTarget','#seekRange','#volumeRange',
     '#muteButton','#rewindButton','#stopButton','#forwardButton','#playPauseButton','#previousButton','#nextButton','#bridgeNotice'];
@@ -324,8 +324,8 @@ try {
   const scopedErrors = [];
   const scoped = await scopedContext.newPage();
   scoped.on('pageerror',error=>scopedErrors.push(error.message));
-  const html = (await buildIcueHtml(fileURLToPath(new URL('../../icue-widget/',import.meta.url))))
-    .replace('<link rel="stylesheet" href="styles/style.css" />',`<link rel="stylesheet" href="${new URL('../../icue-widget/styles/style.css',import.meta.url).href}" />`)
+  const html = (await buildIcueHtml(fileURLToPath(new URL('../../app/icue-widget/',import.meta.url))))
+    .replace('<link rel="stylesheet" href="styles/style.css" />',`<link rel="stylesheet" href="${new URL('../../app/icue-widget/styles/style.css',import.meta.url).href}" />`)
     .replace(/<script>\n([\s\S]*?)\n  <\/script>/g,(_,code)=>`<script>
       (function(bridgeToken,useBridge,scrollTitle,icueEvents,pluginMediadataproviderEvents){
         ${code}

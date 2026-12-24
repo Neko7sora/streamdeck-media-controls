@@ -10,12 +10,22 @@ import {load} from '../tests/support/load.mjs';
 const {InspectorUpdates}=await load('streamdeck/inspector-updates');
 const baseline=process.argv.find(x=>x.startsWith('--baseline='))?.slice(11);
 if(!baseline||!/^[a-f0-9]{40}$/.test(baseline)) throw Error('Use --baseline=<40-character Git commit>');
-const source=(file,before)=>before?execFileSync('git',['show',`${baseline}:${file}`],{encoding:'utf8',maxBuffer:4_000_000}):readFileSync(file,'utf8');
+function source(file,before) {
+  if(!before) return readFileSync(file,'utf8');
+  // Historical measurements predate app/ and the separation of plugin assets.
+  const paths=[file,file.replace(/^app\//,'')];
+  if(file.endsWith('/ui/settings.js')) paths.push('dev.n7s.media-controls.sdPlugin/ui/settings.js');
+  const files=execFileSync('git',['ls-tree','--name-only',baseline,'--',...paths],{encoding:'utf8'}).split('\n');
+  const path=paths.find(candidate=>files.includes(candidate));
+  if(!path) throw Error(`Missing baseline source: ${file}`);
+  return execFileSync('git',['show',`${baseline}:${path}`],{encoding:'utf8',maxBuffer:4_000_000});
+}
 const flush=async()=>{for(let i=0;i<8;i++) await new Promise(setImmediate);};
 const settled=async w=>{const start=performance.now();do {await flush();if(performance.now()-start>2000) throw Error('Worker did not settle');} while(w.busy());};
 const bytes=value=>Buffer.byteLength(typeof value==='string'?value:JSON.stringify(value));
 function measureInspector(before) {
-  const pi=inspector({mediaTarget:'a'},{sourceText:source('dev.n7s.media-controls.sdPlugin/ui/settings.js',before)}),updates=new InspectorUpdates();
+  const settings='app/src/plugin/ui/settings.js';
+  const pi=inspector({mediaTarget:'a'},{sourceText:source(settings,before)}),updates=new InspectorUpdates();
   let offset=1,requestBytes=0,responseBytes=0,requests=0,responses=0,full=0;
   const payload=second=>({sessions:[{id:'a',label:second<45?'Track':'Next',details:JSON.stringify({title:second<45?'Track':'Next',artist:'Artist',observed_at:second*1000,subtitle:'x'.repeat(4096)})}],audio:[{id:'master',volume:second<30?0.5:0.6,muted:false}],chromeConnection:{state:'connected',sessions:1,lastSeen:second*1000}});
   const receive=value=>{responseBytes+=bytes(value);responses++;pi.receive('sendToPropertyInspector',value);};
@@ -39,8 +49,8 @@ async function trace(before,active) {
   const mediaSession={metadata:active?{title:'Track',artist:'Artist',album:'Album',artwork:[{src:'https://cdn.test/album.png',sizes:'512x512',type:'image/png'}]}:null,playbackState:active?'playing':'none',setPositionState(){}};
   const window={origin:'https://site.test',addEventListener(type,fn){if(type==='message') listeners.push(fn);},postMessage(data){for(const fn of listeners) void fn({source:window,origin:window.origin,data});}};
   const shared={window,location:{origin:'https://site.test'},Date:{now:()=>now},setTimeout(fn,delay){const id=++next;timers.set(id,{at:now+delay,fn});return id;},clearTimeout(id){timers.delete(id);},setInterval(fn,period){intervals.push({fn,period});}};
-  vm.runInNewContext(source('chrome-extension/bridge-isolated.js',before),{...shared,chrome:{runtime:{onMessage:{addListener(){}},async sendMessage(message){updates.push({at:now,media:message.media});return before?undefined:{protocol:2};}}}});
-  vm.runInNewContext(source('chrome-extension/page-main.js',before),{...shared,navigator:{mediaSession},document:{querySelectorAll(selector){return selector==='audio,video'&&active?[element]:[];},addEventListener(type,fn){events.set(type,fn);}}});
+  vm.runInNewContext(source('app/chrome-extension/bridge-isolated.js',before),{...shared,chrome:{runtime:{onMessage:{addListener(){}},async sendMessage(message){updates.push({at:now,media:message.media});return before?undefined:{protocol:2};}}}});
+  vm.runInNewContext(source('app/chrome-extension/page-main.js',before),{...shared,navigator:{mediaSession},document:{querySelectorAll(selector){return selector==='audio,video'&&active?[element]:[];},addEventListener(type,fn){events.set(type,fn);}}});
   await flush();
   for(let elapsed=250;elapsed<=60000;elapsed+=250) {
     now=10000+elapsed;element.currentTime=10+elapsed/1000;
@@ -54,7 +64,7 @@ async function trace(before,active) {
 async function run(before) {
   const idle=await trace(before,false),playing=await trace(before,true);let now=10000,ui;
   const w=worker(true,async()=>new Response(new Uint8Array(200000),{headers:{'content-type':'image/png'}}),{
-    source:source('chrome-extension/background.js',before),protocol2:!before,now:()=>now,inspect(value){ui=value;},async bridgeResponse(){return {json:async()=>({ok:true,commands:[]})};}
+    source:source('app/chrome-extension/background.js',before),protocol2:!before,now:()=>now,inspect(value){ui=value;},async bridgeResponse(){return {json:async()=>({ok:true,commands:[]})};}
   });await settled(w);
   for(const update of playing) {
     now=update.at;w.send(update.media);await settled(w);

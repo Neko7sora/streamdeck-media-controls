@@ -1,12 +1,12 @@
 import {Deck} from "../streamdeck-simulator/deck.mjs";
-import {DISPLAY_UPDATE_INTERVAL_MS} from "../../src/rendering/display-guidelines.js";
-import {setLanguage} from "../../src/localization.js";
-import {startMediaPolling, subscribe} from "../../src/media/media-state.js";
-import {MediaSeeking} from "../../src/media/media-seek.js";
-import {PlayPause, Previous, Next, Stop, Mute, VolumeUp, VolumeDown, VolumeDial} from "../../src/streamdeck/control-actions.js";
-import {NowPlayingDial} from "../../src/streamdeck/now-playing-actions.js";
-import {PlaybackTime, SeekBackward, SeekForward} from "../../src/streamdeck/seek-actions.js";
-import {startPropertyInspector} from "../../src/streamdeck/property-inspector.js";
+import {DISPLAY_UPDATE_INTERVAL_MS} from "../../app/src/rendering/display-guidelines.js";
+import {setLanguage} from "../../app/src/localization.js";
+import {startMediaPolling, subscribe} from "../../app/src/media/media-state.js";
+import {MediaSeeking} from "../../app/src/media/media-seek.js";
+import {PlayPause, Previous, Next, Stop, Mute, VolumeUp, VolumeDown, VolumeDial} from "../../app/src/streamdeck/control-actions.js";
+import {NowPlayingDial} from "../../app/src/streamdeck/now-playing-actions.js";
+import {PlaybackTime, SeekBackward, SeekForward} from "../../app/src/streamdeck/seek-actions.js";
+import {startPropertyInspector} from "../../app/src/streamdeck/property-inspector.js";
 import {registerActions} from "./sdk.js";
 import {inspectorHtml} from "site-assets";
 

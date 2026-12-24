@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {fileURLToPath} from "node:url";
 
-const site = new URL("../../website/", import.meta.url);
-const built = new URL("../dist/astro-site/", site);
+const site = new URL("../../dist/astro-site/", import.meta.url);
 const hosted = "https://static.example/media-controls/";
 const browser = await chromium.launch({args:["--enable-gpu"]});
 async function checkCompatibility(page) {
@@ -19,7 +18,7 @@ async function checkCompatibility(page) {
 
 try {
   const staticPage = await browser.newPage({javaScriptEnabled:false, offline:true});
-  await staticPage.goto(new URL("index.html", built).href);
+  await staticPage.goto(new URL("index.html", site).href);
   assert.match(await staticPage.locator("h1").textContent(), /Media\s*Controls/);
   assert.match(await staticPage.getByRole("link", {name:"Elgato Marketplaceからインストール"}).getAttribute("href"),
     /^https:\/\/marketplace\.elgato\.com\//);
@@ -30,7 +29,7 @@ try {
 
   for (const mode of ["file", "standalone", "hosted"]) {
     const direct = mode !== "hosted";
-    const start = mode === "standalone" ? new URL("../dist/media-controls.html", site).href :
+    const start = mode === "standalone" ? new URL("../media-controls.html", site).href :
       direct ? new URL("index.html", site).href : hosted;
     const page = await browser.newPage({hasTouch: mode === "hosted", locale:"ja-JP", viewport:{width:1280, height:850}});
     page.setDefaultTimeout(6000);
@@ -47,8 +46,8 @@ try {
       const url = route.request().url();
       if ((url === start && direct) || (mode === "file" && url.startsWith(site.href))) return route.continue();
       if (!direct && url.startsWith(hosted)) {
-        const file = new URL(url.slice(hosted.length) || "index.html", built);
-        assert.ok(file.href.startsWith(built.href));
+        const file = new URL(url.slice(hosted.length) || "index.html", site);
+        assert.ok(file.href.startsWith(site.href));
         return route.fulfill({path:fileURLToPath(file)});
       }
       errors.push(url);

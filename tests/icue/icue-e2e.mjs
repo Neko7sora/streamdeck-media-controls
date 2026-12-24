@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {checkDisplayPreferences} from './icue-display-checks.mjs';
 
-const entry = new URL('../../icue-widget/index.html', import.meta.url).href;
+const entry = new URL('../../app/icue-widget/index.html', import.meta.url).href;
 const output = new URL('../.generated/', import.meta.url);
 await mkdir(output, {recursive:true});
 const browser = await chromium.launch({headless:true,

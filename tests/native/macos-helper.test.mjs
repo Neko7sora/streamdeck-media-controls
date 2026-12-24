@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 test('macOS drains commands received during a snapshot without waiting for another poll',async()=>{
-  const url=new URL('../../native/macos/media-info.mjs',import.meta.url);
+  const url=new URL('../../app/native/macos/media-info.mjs',import.meta.url);
   const {code}=transformSync(readFileSync(url,'utf8'),{format:'cjs',define:{'import.meta.url':JSON.stringify(url.href)}});
   const stdin=new PassThrough(),stdout=new PassThrough(),calls=[];
   const execFile=(_,args,options,done)=>calls.push({request:JSON.parse(args.at(-1)),done});

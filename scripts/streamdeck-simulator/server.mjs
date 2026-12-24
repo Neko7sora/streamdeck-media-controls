@@ -7,20 +7,20 @@ import {createServer} from "node:http";
 import {join, resolve} from "node:path";
 import {build} from "esbuild";
 import {WebSocketServer} from "ws";
-import manifest from "../../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
 import {buildUI} from "./build-ui.mjs";
 import {Deck} from "./deck.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const pluginName = manifest.UUID + ".sdPlugin";
-const source = join(root, pluginName);
+const source = join(root, "app/src/plugin");
 
 async function buildSimulator(directory) {
   await mkdir(directory);
   await cp(join(source, "manifest.json"), join(directory, "manifest.json"));
   await cp(join(source, "imgs/actions"), join(directory, "imgs/actions"), {recursive:true});
   await build({
-    absWorkingDir:root, entryPoints:["src/plugin.ts"], outfile:join(directory, manifest.CodePath),
+    absWorkingDir:root, entryPoints:["app/src/plugin.ts"], outfile:join(directory, manifest.CodePath),
     bundle:true, platform:"node", format:"esm", packages:"external", target:"node" + manifest.Nodejs.Version,
     define:{__INCLUDE_ICUE__:"true"},
     plugins:[{

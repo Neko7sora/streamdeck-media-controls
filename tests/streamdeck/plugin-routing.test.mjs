@@ -17,7 +17,7 @@ test("Playback actions operate the session last sent to the display and reject r
     keys:`export async function sendMediaKey(command,count=1){globalThis.__mediaTest.mediaKeys.push({command,count});}`
   };
   const plugin={name:"test-ports",setup(build){
-    build.onLoad({filter:/control-image\.ts$/},args=>({contents:readFileSync(args.path,"utf8").replaceAll("import.meta.url",JSON.stringify(new URL("../../dev.n7s.media-controls.sdPlugin/bin/plugin.js",import.meta.url).href)),loader:"ts"}));
+    build.onLoad({filter:/control-image\.ts$/},args=>({contents:readFileSync(args.path,"utf8").replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href)),loader:"ts"}));
     build.onResolve({filter:/@elgato\/streamdeck$|\/media-state\.js$|\/native-client\.js$|\/chrome-server\.js$|\/icue-runtime\.js$|\/chrome-registration\.js$|\/artwork\.js$|\/windows-media\.js$/},args=>({path:args.path==="@elgato/streamdeck"?"sdk":args.path.includes("media-state")?"state":args.path.includes("native-client")?"native":args.path.includes("chrome-server")?"chrome":args.path.includes("icue-runtime")?"icue":args.path.includes("chrome-registration")?"registration":args.path.includes("windows-media")?"keys":"art",namespace:"test"}));
     build.onLoad({filter:/.*/,namespace:"test"},args=>({contents:mocks[args.path],loader:"js"}));
   }};
@@ -143,7 +143,7 @@ test("Playback actions operate the session last sent to the display and reject r
   assert.notEqual(basicImage,pausedImage,'playback changes must update the operation icon');
   driver.current=a;await basic.render(basicKey,{});
   assert.equal(basicImage,pausedImage);
-  const manifest=JSON.parse(readFileSync(new URL('../../dev.n7s.media-controls.sdPlugin/manifest.json',import.meta.url)));
+  const manifest=JSON.parse(readFileSync(new URL('../../app/src/plugin/manifest.json',import.meta.url)));
   assert.equal(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.now-playing'),false);
   assert.equal(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.toggle-pip'),false);
   for(const name of ['play-pause','playback-time','seek-forward','seek-backward']) {

@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto";
-import manifest from "../../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
-import volumeLayout from "../../dev.n7s.media-controls.sdPlugin/layouts/volume-dial.json" with {type:"json"};
+import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
+import volumeLayout from "../../app/src/plugin/layouts/volume-dial.json" with {type:"json"};
 import {nowPlayingLayout} from "../now-playing-layout.mjs";
 
 const deviceInfo = {name:"Stream Deck +", type:7, size:{columns:4, rows:2}};

@@ -6,7 +6,7 @@
 
 | 公式資料・確認項目 | 対応と確認方法 |
 |---|---|
-| [Specification](https://docs.elgato.com/icue/widgets/specification/): 必須ファイル・manifest | `icue-widget/` にHTML、manifest、アイコンを配置。Windows、iCUE 5.52、Widget API 1.9.0を宣言。`npm run icue:check` で公式CLI 0.5.2を実行 |
+| [Specification](https://docs.elgato.com/icue/widgets/specification/): 必須ファイル・manifest | `app/icue-widget/` にHTML、manifest、アイコンを配置。Windows、iCUE 5.52、Widget API 1.9.0を宣言。`npm run icue:check` で公式CLI 0.5.2を実行 |
 | HTMLと設定 | 大文字DOCTYPE、XMLとして整形式のhead、`tr('Edge Media Deck')` のtitle、公式のmetaと設定グループを使用。CLIに加え、設定IDの重複、ラベル欠落、グループの未宣言ID・重複参照を検査 |
 | 選択画面のプレビュー | `x-icue-widget-preview` の画像を128×56pxに修正。実際のUIと公開テストデータから生成し、縦横比を保持して余白を追加。`icue:check` とパッケージ生成で寸法・参照先を検査 |
 | [Controls](https://docs.elgato.com/icue/widgets/references/controls/): 設定値 | `switch`、`textfield`、`slider`、`color` を使用。既存ID・初期値・保存済み設定の互換性を維持。プロパティ変更は `onDataUpdated` で反映 |
@@ -26,7 +26,7 @@
 | `url` | `127.0.0.1:39762` | ローカルブリッジからの情報取得と操作 |
 | `self-signed-certificate` | `domain: 127.0.0.1` | 同ブリッジの自己署名TLS証明書 |
 
-**自己署名証明書の権限表記は、公式文書と完全には一致しません。** 公式文書・CLIは `self_signed_certificate` / `host`、既存のiCUE 5.52.93向け配布物は `self-signed-certificate` / `domain` を使用します。既存実装のインポート互換性を維持し、検証時の一時コピーだけを公式表記へ変換します。元manifestが変わらないこと、変換後も不正なホスト・未宣言通信を拒否することを回帰テストで確認します。背景と導入時の注意は [ウィジェットREADME](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) を参照してください。
+**自己署名証明書の権限表記は、公式文書と完全には一致しません。** 公式文書・CLIは `self_signed_certificate` / `host`、既存のiCUE 5.52.93向け配布物は `self-signed-certificate` / `domain` を使用します。既存実装のインポート互換性を維持し、検証時の一時コピーだけを公式表記へ変換します。元manifestが変わらないこと、変換後も不正なホスト・未宣言通信を拒否することを回帰テストで確認します。背景と導入時の注意は [ウィジェットREADME](../app/icue-widget/README.md#icue-55293と公式cliの権限表記の差) を参照してください。
 
 Media Providerが返すPNG data URLは、同Providerの公式資料が画像への直接設定を明示しています。汎用の権限資料の `data:` / `blob:` 通信制限から、外部URL取得の許可を推測していません。画像はサイズと形式を制限し、読込み失敗時にプレースホルダーへ戻します。iCUEによる権限強制は通常のブラウザでは再現できません。
 

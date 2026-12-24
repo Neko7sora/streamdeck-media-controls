@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 
-const source=readFileSync(new URL("../../chrome-extension/localization.js",import.meta.url),"utf8")+'\n'+readFileSync(new URL("../../chrome-extension/options.js",import.meta.url),"utf8");
+const source=readFileSync(new URL("../../app/chrome-extension/localization.js",import.meta.url),"utf8")+'\n'+readFileSync(new URL("../../app/chrome-extension/options.js",import.meta.url),"utf8");
 const flush=()=>new Promise(setImmediate);
 function deferred(){
   let resolve,reject;

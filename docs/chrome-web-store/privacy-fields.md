@@ -15,7 +15,7 @@ Display browser media details and artwork on Stream Deck and control supported p
 | `host_permissions` の `https://*/*` | Fetch artwork and site icons from HTTPS image URLs supplied by media pages or their image providers. Media publishers can use different hosts and CDNs. Requests omit credentials and referrers and reject redirects. The user must enable sending and save before image requests can start. |
 | `content_scripts.matches` の `http://*/*` と `https://*/*` | Observe Media Session and accessible HTML media elements and deliver supported playback commands across media sites and their embedded frames. Media can be hosted on any site. Persistent access is needed to keep supported tabs and frames current, including when the tab is in the background. Users can restrict site access in Chrome. |
 
-ダッシュボードにホスト権限の入力欄が一つだけ表示される場合は、画像取得とページ内の観測・操作の理由をその欄にまとめる。`activeTab` の一時アクセスではバックグラウンドのタブを含む継続観測を提供できない。拡張が宣言する API 権限は上記の `storage` と `nativeMessaging` の2つ。[Manifest](../../chrome-extension/manifest.json)・[Chrome の権限警告ガイド](https://developer.chrome.com/docs/extensions/develop/concepts/permission-warnings)
+ダッシュボードにホスト権限の入力欄が一つだけ表示される場合は、画像取得とページ内の観測・操作の理由をその欄にまとめる。`activeTab` の一時アクセスではバックグラウンドのタブを含む継続観測を提供できない。拡張が宣言する API 権限は上記の `storage` と `nativeMessaging` の2つ。[Manifest](../../app/chrome-extension/manifest.json)・[Chrome の権限警告ガイド](https://developer.chrome.com/docs/extensions/develop/concepts/permission-warnings)
 
 ## Remote code
 
@@ -33,7 +33,7 @@ Display browser media details and artwork on Stream Deck and control supported p
 | 外部画像要求 | ページ指定のアートワークやサイトアイコンを HTTPS で取得する。再生対象の HTML メディア要素を特定でき、Open Graph のタイトルと URL がメディアとページに対応する場合に、Open Graph の画像も候補にする。Media Session のアートワークが未提供なら補完に使い、提供済みなら端末内で比較して同じ内容の高解像度画像だけを採用する。画像配信元には接続元 IP アドレスと要求した画像 URL が伝わり、画像 URL にはサイト指定のクエリが残ることがある。Cookie・認証情報・リファラーは送らず、リダイレクトを追わない。 |
 | サポート | サポートで開発者が受け取るのは利用者が投稿した情報。投稿は任意で、内容は公開され、GitHub のプライバシーポリシーが適用される。[GitHub Issues](https://github.com/Neko7sora/streamdeck-media-controls/issues) |
 
-送信は初期状態でオフ。拡張の設定でオンにして保存すると、メディア情報のローカル転送と外部画像取得が始まる。オフにして保存すると転送と画像取得が止まる。ページスクリプトによるメディア API の観測も止める場合は、Chrome でサイトアクセスを制限するか拡張を削除し、既存のタブを再読み込みするか Chrome を再起動する。[拡張の転送・画像取得処理](../../chrome-extension/background.js)・[ページ内の観測処理](../../chrome-extension/page-main.js)
+送信は初期状態でオフ。拡張の設定でオンにして保存すると、メディア情報のローカル転送と外部画像取得が始まる。オフにして保存すると転送と画像取得が止まる。ページスクリプトによるメディア API の観測も止める場合は、Chrome でサイトアクセスを制限するか拡張を削除し、既存のタブを再読み込みするか Chrome を再起動する。[拡張の転送・画像取得処理](../../app/chrome-extension/background.js)・[ページ内の観測処理](../../app/chrome-extension/page-main.js)
 
 メディアデータは、同じ端末での表示と対応する操作に使用する。タイトルや URL のパスにはサイトによって私的な情報が含まれ得る。開発者が運用するメディアデータの受信先はない。広告、分析、追跡、データ販売、信用判断・融資には使用しない。Media Bridge の Limited Use 表明は公開ポリシーと同梱ポリシーに掲載し、プロジェクトの README から公開ポリシーに直接リンクする。提出時は公開者がデータ分類と Limited Use 認証を確認する。[Limited Use の要件](https://developer.chrome.com/docs/webstore/program-policies/policies#limited-use)
 
@@ -41,4 +41,4 @@ Display browser media details and artwork on Stream Deck and control supported p
 
 公開ポリシー URL の候補は GitHub 上の「Media Controls: data and privacy」。提出時にログインせずに開けることと、公開内容が提出版のデータ取り扱いを反映していることを確かめる。ダッシュボードに設定した URL を日英の `listing.*.json` の `privacyPolicyUrl` と揃える。リポジトリ内の両欄は現在 `null`。[公開ポリシー URL の候補](https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/marketplace/privacy.md)・[英語の掲載原稿](listing.en.json)・[日本語の掲載原稿](listing.ja.json)
 
-同梱のポリシーはオフラインで閲覧できる。提出前に公開ポリシーと照合する。同梱ポリシーの保存場所と削除手順には Windows の記載があり、macOS のローカルファイルと登録の削除手順は公開ポリシーの原稿に記載されている。[同梱ポリシー](../../chrome-extension/privacy.html)・[同梱ポリシーの英語翻訳元](../../locales/en.json)・[公開ポリシーの削除手順](../marketplace/privacy.md#stopping-use-and-deleting-local-data)
+同梱のポリシーはオフラインで閲覧できる。提出前に公開ポリシーと照合する。同梱ポリシーの保存場所と削除手順には Windows の記載があり、macOS のローカルファイルと登録の削除手順は公開ポリシーの原稿に記載されている。[同梱ポリシー](../../app/chrome-extension/privacy.html)・[同梱ポリシーの英語翻訳元](../../app/locales/en.json)・[公開ポリシーの削除手順](../marketplace/privacy.md#stopping-use-and-deleting-local-data)

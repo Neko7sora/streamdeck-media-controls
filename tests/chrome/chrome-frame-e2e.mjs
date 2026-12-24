@@ -8,7 +8,7 @@ import {chromium} from 'playwright';
 const profile=await mkdtemp(join(tmpdir(),'media-bridge-frames-'));
 let context;
 try {
-  const extension=resolve('chrome-extension');
+  const extension=resolve('app/chrome-extension');
   context=await chromium.launchPersistentContext(profile,{
     channel:'chromium',headless:true,
     args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]

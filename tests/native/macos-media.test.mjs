@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {load} from '../support/load.mjs';
-const source=readFileSync(new URL('../../native/macos/media.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../app/native/macos/media.js',import.meta.url),'utf8');
 function harness({running=true,denied=false,track='track-1',pid=42,clock=Date.now,volumeSettings={outputVolume:50,outputMuted:false},position=10,duration=120}={}) {
   const calls=[];
   const app={running:()=>running,playerState:()=>{if(denied) throw Error('Automation denied');return 'playing';},currentTrack:()=>({id:()=>track,name:()=>null,artist:()=>null,album:()=>null,duration:()=>duration}),playerPosition:()=>position};

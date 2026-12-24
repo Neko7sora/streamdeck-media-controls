@@ -1,6 +1,6 @@
 // Only resolved by the simulator build. No media or volume commands reach the OS.
-import {playbackPosition} from "../../src/media/media-model.ts";
-import {validateSnapshot} from "../../src/media/media-validation.ts";
+import {playbackPosition} from "../../app/src/media/media-model.ts";
+import {validateSnapshot} from "../../app/src/media/media-validation.ts";
 
 const tracks = ["Night Drive", "Afterglow", "Blue Hour"];
 const sessions = ["Player", "Radio"].map((app_id, index) => ({

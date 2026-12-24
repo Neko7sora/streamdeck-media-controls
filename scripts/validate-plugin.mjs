@@ -12,7 +12,7 @@ export function assertValidationResult(result) {
   if(!/Validation successful/i.test(output)) throw new Error('Elgato CLI did not confirm validation');
 }
 
-export function validatePlugin(directory=resolve('dev.n7s.media-controls.sdPlugin')) {
+export function validatePlugin(directory=resolve('dist/dev.n7s.media-controls.sdPlugin')) {
   const result=spawnSync(process.execPath,[resolve('node_modules/@elgato/cli/bin/streamdeck.mjs'),'validate',resolve(directory)],{
     encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:10*1024*1024
   });

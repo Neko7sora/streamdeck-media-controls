@@ -1,8 +1,8 @@
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {randomUUID} from 'node:crypto';
-const source=readFileSync(new URL("../../dev.n7s.media-controls.sdPlugin/ui/settings.js",import.meta.url),"utf8");
-const localization=readFileSync(new URL("../../dev.n7s.media-controls.sdPlugin/ui/localization.js",import.meta.url),"utf8");
+const source=readFileSync(new URL("../../app/src/plugin/ui/settings.js",import.meta.url),"utf8");
+const localization=readFileSync(new URL("../../app/src/plugin/ui/localization.js",import.meta.url),"utf8");
 export const displayFields={"show-title":"showTitle","show-artist":"showArtist","show-artwork":"showArtwork","show-app-icon":"showAppIcon","show-status":"showStatus","show-position":"showPosition","show-duration":"showDuration","show-progress":"showProgress","show-dial-info":"showDialInfo","show-control-icon":"showControlIcon","show-target":"showTarget","show-scope":"showScope","show-volume":"showVolume","show-volume-bar":"showVolumeBar","show-pip":"showPiP","show-seek-amount":"showSeekAmount","show-time-labels":"showTimeLabels"};
 const displayGroups=["control-icon-setting","scope-setting","target-setting","pip-setting","seek-amount-setting","time-labels-setting","title-setting","artist-setting","artwork-setting","app-icon-setting","volume-setting","status-setting","volume-bar-setting","dial-info-setting","control-display-note","title-label","status-label","target-warning","media-label","dial-mode-settings","dial-heading","seek-step-label","scrolling-settings"];
 export function inspector(settings={},{connect=true,language="ja",sourceText=source,action="dev.n7s.media-controls.now-playing-dial"}={}) {

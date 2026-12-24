@@ -1,6 +1,6 @@
 # 開発と検証
 
-作業環境の準備とプルリクエストの手順は [貢献ガイド](../CONTRIBUTING.md)、インストーラーの作成は [ビルドと配布](build.md) を参照してください。
+作業環境の準備とプルリクエストの手順は [貢献ガイド](CONTRIBUTING.md)、インストーラーの作成は [ビルドと配布](build.md) を参照してください。
 
 ## 日常の検証
 
@@ -56,13 +56,13 @@ node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
 - Node.js と `@types/node` はプラグイン実行環境の26系に合わせています。型検査は TypeScript 7、Chrome 拡張の静的検査は Node.js と Acorn を使用します。依存バージョンは `package-lock.json` で固定します。
 - Chrome、iCUE、シミュレーター、紹介サイトのブラウザテストは Playwright の Chromium を共用します。初回と Playwright の更新後に `npm run test:chrome:install` を実行します。
 - Rust があれば macOS でも `npm run test:native` で差分 JSON とメディアキーの対応表を検証できます。Windows API のテストと Windows 用ヘルパーのビルドは [Windows x64 ビルド](build.md#windows-x64-ビルド) の環境で実施してください。macOS の権限と検証は [macOS での利用と検証](macos.md) を参照してください。
-- iCUE の高速チェックは JS 構文・公式 CLI によるソース検証・単体テストを含みます。Chromium と iCUE / XENEON EDGE 実機の検査はそれぞれ実施します。インポーターと CLI の権限表記の差は [Edge Media Deck](../icue-widget/README.md#icue-55293と公式cliの権限表記の差) にまとめています。
+- iCUE の高速チェックは JS 構文・公式 CLI によるソース検証・単体テストを含みます。Chromium と iCUE / XENEON EDGE 実機の検査はそれぞれ実施します。インポーターと CLI の権限表記の差は [Edge Media Deck](../app/icue-widget/README.md#icue-55293と公式cliの権限表記の差) にまとめています。
 
 ## Chrome 拡張の手動登録
 
 インストール済みのプラグインでは、設定画面の「Chrome 連携を登録」を使えます。通常の導入・接続確認は [利用者向け FAQ](faq.ja.md#chrome-連携) を参照してください。
 
-1. ソースから拡張を試す場合は `chrome://extensions` でデベロッパーモードを有効にし、`chrome-extension` フォルダーを「パッケージ化されていない拡張機能を読み込む」から開きます。
+1. ソースから拡張を試す場合は `chrome://extensions` でデベロッパーモードを有効にし、`app/chrome-extension` フォルダーを「パッケージ化されていない拡張機能を読み込む」から開きます。
 2. 拡張の「はじめての設定」で、実際に読み込んだ拡張の ID を確認します。ストア版と開発版の ID は異なる場合があります。
 3. Windows で手動登録する場合は Node.js 26 以降を用意し、リポジトリのルートで次を実行します。引数には確認した拡張 ID を指定します。macOS では [macOS 用の登録コマンド](macos.md#chrome-連携の登録) を使います。
 

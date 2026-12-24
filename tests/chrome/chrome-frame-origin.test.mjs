@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 for(const script of ['page-main.js','bridge-isolated.js']) {
-  const source=readFileSync(new URL(`../../chrome-extension/${script}`,import.meta.url),'utf8');
+  const source=readFileSync(new URL(`../../app/chrome-extension/${script}`,import.meta.url),'utf8');
   test(`${script} leaves opaque and mismatched frames untouched`,()=>{
     for(const [origin,urlOrigin] of [
       ['null','https://cdn.platform.openai.com'],

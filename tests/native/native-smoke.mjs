@@ -6,7 +6,7 @@ import {resolve} from "node:path";
 import {parseArgs} from "node:util";
 import assert from "node:assert/strict";
 const {values}=parseArgs({options:{plugin:{type:"string"}}});
-const plugin=values.plugin??fileURLToPath(new URL("../../dev.n7s.media-controls.sdPlugin/",import.meta.url));
+const plugin=values.plugin??fileURLToPath(new URL("../../dist/dev.n7s.media-controls.sdPlugin/",import.meta.url));
 const mac=process.platform==="darwin";
 const helper=resolve(plugin,"native",mac?"media-info.mjs":"media-info.exe");
 const child=spawn(mac?process.execPath:helper,mac?[helper]:["--watch"],{windowsHide:true});

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-const source=readFileSync(new URL("../../chrome-extension/background.js",import.meta.url),"utf8");
-const localization=readFileSync(new URL("../../chrome-extension/localization.js",import.meta.url),"utf8");
+const source=readFileSync(new URL("../../app/chrome-extension/background.js",import.meta.url),"utf8");
+const localization=readFileSync(new URL("../../app/chrome-extension/localization.js",import.meta.url),"utf8");
 export function worker(enabled=true,imageResponse,hooks={}){
   let listener,access,removed,settingsChanged,disconnect,pulse;
   let connections=0,receiveEvent,readState,connectListener;

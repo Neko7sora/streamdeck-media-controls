@@ -51,7 +51,7 @@ jobs:
       # Builds fetch active dependencies; offline notices need the full locked graph.
       - name: Fetch locked Rust sources
         if: runner.os == 'Windows'
-        run: cargo fetch --locked --manifest-path native/media-info/Cargo.toml
+        run: cargo fetch --locked --manifest-path app/native/media-info/Cargo.toml
       - name: Test native helpers
         if: runner.os == 'Windows'
         run: npm run test:native
@@ -137,7 +137,7 @@ jobs:
       # Windows notice verification reads the locked Cargo license sources offline.
       - name: Fetch locked Rust sources
         if: runner.os == 'Windows'
-        run: cargo fetch --locked --manifest-path native/media-info/Cargo.toml
+        run: cargo fetch --locked --manifest-path app/native/media-info/Cargo.toml
       - uses: actions/download-artifact@v8
         with:
           name: media-controls-windows-macos-${{ github.sha }}

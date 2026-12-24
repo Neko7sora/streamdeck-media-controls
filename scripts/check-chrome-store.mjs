@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import sharp from 'sharp';
 import {checkChromeSecurity,readChromePackage} from './check-chrome-security.mjs';
 
-const root=resolve('chrome-extension');
+const root=resolve('app/chrome-extension');
 const read=path=>readFile(path,'utf8');
 const manifest=JSON.parse(await read(join(root,'manifest.json')));
 const {files}=await readChromePackage(root);
@@ -57,7 +57,7 @@ for(const [path,width,height] of [['assets/chrome-web-store/promo-small.png',440
 for(const language of ['en','ja']) {
   const listing=JSON.parse(await read(`docs/chrome-web-store/listing.${language}.json`));
   const messages=JSON.parse(await read(join(root,`_locales/${language}/messages.json`)));
-  const catalog=JSON.parse(await read(`locales/${language}.json`));
+  const catalog=JSON.parse(await read(`app/locales/${language}.json`));
   assert.match(catalog['extension.policy.limitedUse'],/Chrome Web Store User Data Policy/);
   assert.match(catalog['extension.policy.limitedUse'],/Limited Use/);
   const metadata={privacyPolicyUrl:listing.privacyPolicyUrl,supportUrl:listing.supportUrl};
@@ -68,7 +68,7 @@ for(const language of ['en','ja']) {
   assert.ok(listing.name.length<=75&&listing.summary.length<=132&&listing.description.length<=16000);
   assert.ok(listing.name.trim()&&listing.summary.trim()&&listing.description.trim(),'Listing text must not be empty');
   assert.equal((await read(`docs/chrome-web-store/description.${language}.txt`)).replaceAll('\r\n','\n'),listing.description+'\n','Plain-text description must match the listing');
-  assert.equal(listing.storeIcon,'chrome-extension/icons/icon-128.png');
+  assert.equal(listing.storeIcon,'app/chrome-extension/icons/icon-128.png');
   assert.equal(listing.promoTile,'assets/chrome-web-store/promo-small.png');
   assert.equal(listing.marquee,'assets/chrome-web-store/promo-marquee.png');
   assert.equal(listing.category,'Tools');

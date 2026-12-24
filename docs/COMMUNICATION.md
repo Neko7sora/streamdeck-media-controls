@@ -1,6 +1,6 @@
 # 通信設計と最適化の記録
 
-Chrome・Windows ヘルパー・iCUE の通信設計と、公開前の開発中に行った最適化の測定記録です。通常の接続設定は [よくある質問](docs/faq.ja.md#chrome-連携)、表示と操作の仕様は [メディア情報と操作の仕様](docs/media-reference.md) を参照してください。
+Chrome・Windows ヘルパー・iCUE の通信設計と、公開前の開発中に行った最適化の測定記録です。通常の接続設定は [よくある質問](faq.ja.md#chrome-連携)、表示と操作の仕様は [メディア情報と操作の仕様](media-reference.md) を参照してください。
 
 ## 現行の Chrome 連携
 
@@ -14,7 +14,7 @@ Chrome・Windows ヘルパー・iCUE の通信設計と、公開前の開発中�
 
 画像は公開 HTTPS URL から別に取得し、認証情報・Referer の送信やリダイレクトを許可しません。取得には最大350,000バイトの上限とタイムアウトがあり、既知のプライベート IP や非標準ポート等は拒否します。アートワークは表示に十分な小さい候補を優先し、favicon では同じオリジンの `/favicon.ico` も試します。画像参照には内容の SHA-256 を使い、受信側のキャッシュに必要な画像だけを転送します。状態と操作の通信は画像の応答を待ちません。
 
-動作中の通信を接続確認にも使い、通信がない場合は受信ストリームで約5秒ごとに生存を確認します。フレームから15秒間更新がなければ、そのセッションを失効させます。タブ終了時は削除通知を送ります。送信範囲・保存先・無効化は [データとプライバシー](docs/marketplace/privacy.md)、権限と CSP は [Chrome 拡張のセキュリティ要件](docs/chrome-extension-security.md) を参照してください。
+動作中の通信を接続確認にも使い、通信がない場合は受信ストリームで約5秒ごとに生存を確認します。フレームから15秒間更新がなければ、そのセッションを失効させます。タブ終了時は削除通知を送ります。送信範囲・保存先・無効化は [データとプライバシー](marketplace/privacy.md)、権限と CSP は [Chrome 拡張のセキュリティ要件](chrome-extension-security.md) を参照してください。
 
 ### アートワークの補完
 
@@ -44,7 +44,7 @@ Stream Deck プラグインでは、Chrome の受信サーバーを起動する�
 2. 専用ディレクトリ内の `chrome-pqc` ディレクトリを削除します。Windows の保存先は `%LOCALAPPDATA%\StreamDeckMediaControls`、Mac は `~/Library/Application Support/StreamDeckMediaControls` です。
 3. プラグインを起動して証明書を再生成し、Chrome 拡張の送信を有効にします。拡張の設定画面で接続済みを確認します。
 
-HTTP 版や RSA 証明書を使う旧版から更新した場合は、再登録して最新版のネイティブホストをインストールしてください。[Chrome 連携の更新手順](docs/faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
+HTTP 版や RSA 証明書を使う旧版から更新した場合は、再登録して最新版のネイティブホストをインストールしてください。[Chrome 連携の更新手順](faq.ja.md#q15-更新後に-chrome-連携が動かなくなりました)
 
 ## Windows ヘルパーとの通信
 
@@ -54,7 +54,7 @@ GSMTC のセッション・メタデータ・再生状態・タイムライン�
 
 ## iCUEウィジェットの通信
 
-Edge Media Deckのブリッジモードは、Stream Deckプラグイン内で自動起動し、既存のWindowsヘルパー、メディア状態、Chrome受信／操作処理を共有します。別のポーリングやヘルパーは追加起動しません。Stream Deckアプリを使わない独立ブリッジも同じ実装を利用します。共通実装は `src/icue/icue-runtime.ts` / `src/icue/icue-server.ts`、起動・終了は `src/plugin.ts` または `src/icue-bridge.ts`、画面側は `icue-widget/scripts/bridge.js` です。
+Edge Media Deckのブリッジモードは、Stream Deckプラグイン内で自動起動し、既存のWindowsヘルパー、メディア状態、Chrome受信／操作処理を共有します。別のポーリングやヘルパーは追加起動しません。Stream Deckアプリを使わない独立ブリッジも同じ実装を利用します。共通実装は `app/src/icue/icue-runtime.ts` / `app/src/icue/icue-server.ts`、起動・終了は `app/src/plugin.ts` または `app/src/icue-bridge.ts`、画面側は `app/icue-widget/scripts/bridge.js` です。
 
 - iCUE向けは `https://127.0.0.1:39762` のみで待受け、Chromeと異なるBearerトークンを使用します。対応クライアントには TLS 1.3 のハイブリッド耐量子鍵交換を優先し、iCUE専用の `ML-DSA-65` 証明書を利用できます。従来のiCUE内蔵ブラウザーとの互換性のため、従来の鍵交換とTLS 1.2も許可し、クライアントがML-DSAに対応しない場合は既存のRSA証明書を使います。トークンとTLS証明書は既存の保護ディレクトリに保存し、Windowsでは現在のユーザーとSYSTEMのみにアクセスを限定します。
 - iCUE用の証明書を作り直す場合はiCUEとブリッジを終了し、耐量子証明書は保護ディレクトリ内の `icue-pqc` ディレクトリ、互換用RSA証明書は `chrome-server.pem` と `chrome-server.pfx` の両方を削除してからブリッジを再起動します。
@@ -63,13 +63,13 @@ Edge Media Deckのブリッジモードは、Stream Deckプラグイン内で自
 - `/command` は12KB以内のJSON POST、同時処理は最大16件です。署名付きの表示確認情報は30秒で失効し、選択したメディア対象・メディアの識別値・音量対象の識別値を含みます。操作直前に現在値と操作可否を検査し、メディアの切替・切断・置換を拒否します。シークは元のセッション／ブラウザー範囲へ制限し、Chrome操作はdocumentと要素IDを指定します。大域メディアキーへのフォールバックはありません。
 - 音量スライダーは既存ヘルパーに `value`（0〜1の絶対音量）を送ります。Stream Deck側が使う `delta` は維持し、両方の指定は拒否します。音量の並行変更があってもスライダー指定が相対差分として積み重なることを防ぎます。
 - 内蔵版ではChromeの39761番ポートを既存の受信サーバーと共有するため、Stream DeckとiCUEでChrome情報を同時利用できます。iCUEの39762番ポートとChromeの39761番ポートを所有できるプロセスはそれぞれ1つなので、独立ブリッジとは同時起動しません。内蔵iCUE待受けの同期／非同期の起動失敗はログに残し、Stream Deckの操作は継続します。競合を解消した後はプラグインを再起動します。独立版の `--no-chrome` はChrome受信だけを省略します。
-- 内蔵版の有効・無効は `src/streamdeck/icue-integration.ts` がStream Deckのグローバル設定 `icueBridgeEnabled` に保存します。未設定はオン、明示的なfalseはオフです。保存済みの設定を読み込む前には待受けを開かず、読み込めなければ起動しません。設定画面からの変更はアクティブなインスペクター、要求ID、boolean値を検証してから保存し、起動・停止を直列化します。オフはiCUEの接続だけを閉じ、Windowsのメディア観測とChrome通信は維持します。競合解消後は設定画面のオフ・オンでも再起動できます。
+- 内蔵版の有効・無効は `app/src/streamdeck/icue-integration.ts` がStream Deckのグローバル設定 `icueBridgeEnabled` に保存します。未設定はオン、明示的なfalseはオフです。保存済みの設定を読み込む前には待受けを開かず、読み込めなければ起動しません。設定画面からの変更はアクティブなインスペクター、要求ID、boolean値を検証してから保存し、起動・停止を直列化します。オフはiCUEの接続だけを閉じ、Windowsのメディア観測とChrome通信は維持します。競合解消後は設定画面のオフ・オンでも再起動できます。
 
-導入・権限・制限は [ウィジェットREADME](icue-widget/README.md) にまとめています。ウィジェット用CLI、モックHTTPSの単体テスト、Chromiumの操作／配置テストと、実iCUE／XENEON EDGEの受け入れ確認は区別します。
+導入・権限・制限は [ウィジェットREADME](../app/icue-widget/README.md) にまとめています。ウィジェット用CLI、モックHTTPSの単体テスト、Chromiumの操作／配置テストと、実iCUE／XENEON EDGEの受け入れ確認は区別します。
 
 ## 公開前の通信最適化
 
-以下は 2026-10-21 前後の方式と検証結果を記録したものです。比較元と比較先はいずれも公開前の実装で、測定時はローカル HTTP を使用していました。1.0.1 ではローカル接続先を検証する HTTPS に切り替えました。[リリース履歴](docs/version-history.md#101)
+以下は 2026-10-21 前後の方式と検証結果を記録したものです。比較元と比較先はいずれも公開前の実装で、測定時はローカル HTTP を使用していました。1.0.1 ではローカル接続先を検証する HTTPS に切り替えました。[リリース履歴](version-history.md#101)
 
 ### 方式
 
@@ -99,7 +99,7 @@ Chromeタブの終了時は、送信済みの各フレームに既存の `media:
 
 ### 測定結果（2026-10-21）
 
-比較元は `344746fce64a6985e4724f629d8af9187b1d6bc5`。生の結果は [docs/communication-measurements.json](docs/communication-measurements.json) です。
+比較元は `344746fce64a6985e4724f629d8af9187b1d6bc5`。生の結果は [docs/communication-measurements.json](communication-measurements.json) です。
 
 #### 同一イベント列の60秒リプレイ
 
@@ -179,9 +179,9 @@ npm test
 
 | 範囲 | ファイル |
 |---|---|
-| ページ・拡張・popup | `chrome-extension/page-main.js`, `bridge-isolated.js`, `background.js`, `options.js` |
-| HTTPS・Native Messaging | `src/chrome/chrome-server.ts`, `src/chrome/chrome-wire.ts`, `scripts/chrome-native-host.mjs` |
-| Windows IPC | `native/media-info/src/main.rs`, `wire.rs`, `src/native/native-client.ts`, `src/native/native-wire.ts` |
-| 設定の通知 | `src/plugin.ts`, `src/media/media-state.ts`, `src/streamdeck/inspector-updates.ts`, `dev.n7s.media-controls.sdPlugin/ui/settings.js` |
+| ページ・拡張・popup | `app/chrome-extension/page-main.js`, `bridge-isolated.js`, `background.js`, `options.js` |
+| HTTPS・Native Messaging | `app/src/chrome/chrome-server.ts`, `app/src/chrome/chrome-wire.ts`, `scripts/chrome-native-host.mjs` |
+| Windows IPC | `app/native/media-info/src/main.rs`, `wire.rs`, `app/src/native/native-client.ts`, `app/src/native/native-wire.ts` |
+| 設定の通知 | `app/src/plugin.ts`, `app/src/media/media-state.ts`, `app/src/streamdeck/inspector-updates.ts`, `app/src/plugin/ui/settings.js` |
 | 回帰検証・測定 | `tests/integration/communication.test.mjs`, `tests/chrome/chrome-transport.test.mjs`, ページ・worker・settingsの既存テスト、共有harness、`scripts/measure-*.mjs` |
 | バージョン・説明 | `package.json`, `package-lock.json`, 両manifest、`README.md`, 本文書、測定JSON |

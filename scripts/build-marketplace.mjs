@@ -9,12 +9,12 @@ import {marketplaceImagePaths,marketplaceOutputPaths} from "./marketplace-paths.
 // third-party album covers, captured user metadata or generative image assets.
 const root=fileURLToPath(new URL("../",import.meta.url));
 const mediaSources=[
-  "assets/plugin-icon.svg", "dev.n7s.media-controls.sdPlugin/manifest.json",
+  "assets/plugin-icon.svg", "app/src/plugin/manifest.json",
   "docs/marketplace/listing.en.json", "scripts/build-marketplace.mjs", "scripts/marketplace-paths.mjs",
-  "src/rendering/control-image.ts", "src/rendering/pip-badge.ts", "src/rendering/scrolling-text.ts", "src/rendering/display-font.ts",
-  "src/rendering/display-guidelines.ts", "src/plugin.ts",
-  "src/streamdeck/configured-action.ts", "src/streamdeck/control-actions.ts", "src/streamdeck/now-playing-actions.ts", "src/streamdeck/action-settings.ts",
-  ...["play-pause","previous","next","stop","mute","volume-down","volume-up"].map(name=>`dev.n7s.media-controls.sdPlugin/imgs/actions/${name}@2x.png`)
+  "app/src/rendering/control-image.ts", "app/src/rendering/pip-badge.ts", "app/src/rendering/scrolling-text.ts", "app/src/rendering/display-font.ts",
+  "app/src/rendering/display-guidelines.ts", "app/src/plugin.ts",
+  "app/src/streamdeck/configured-action.ts", "app/src/streamdeck/control-actions.ts", "app/src/streamdeck/now-playing-actions.ts", "app/src/streamdeck/action-settings.ts",
+  ...["play-pause","previous","next","stop","mute","volume-down","volume-up"].map(name=>`app/src/plugin/imgs/actions/${name}@2x.png`)
 ];
 const read=path=>readFileSync(resolve(root,path));
 const escape=value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -30,8 +30,8 @@ export async function buildMarketplace() {
   // An in-memory bundle resolves the renderer's .js TypeScript imports without
   // starting Stream Deck, the native helper or the browser bridge.
   const bundled=await build({
-    stdin:{contents:'export {controlImage} from "./src/rendering/control-image.ts"; export {ScrollingText} from "./src/rendering/scrolling-text.ts";',resolveDir:root},
-    define:{"import.meta.url":JSON.stringify(new URL("../dev.n7s.media-controls.sdPlugin/bin/plugin.js",import.meta.url).href)},
+    stdin:{contents:'export {controlImage} from "./app/src/rendering/control-image.ts"; export {ScrollingText} from "./app/src/rendering/scrolling-text.ts";',resolveDir:root},
+    define:{"import.meta.url":JSON.stringify(new URL("../app/src/plugin/bin/plugin.js",import.meta.url).href)},
     bundle:true,platform:"node",format:"cjs",packages:"external",write:false,logLevel:"silent"
   });
   const {createRequire}=await import("node:module");
@@ -64,7 +64,7 @@ export async function buildMarketplace() {
     text(96,80,listing.name,28,"#72d9e4",600)+
     text(96,174,title,68,"#f1f5fb",600)+text(96,234,subtitle,34,"#b3c4d8")+body);
   const scaled=async(input,size)=>sharp(input).resize(size,size,{kernel:"lanczos3"}).png().toBuffer();
-  const key=(name)=>read(`dev.n7s.media-controls.sdPlugin/imgs/actions/${name}@2x.png`);
+  const key=(name)=>read(`app/src/plugin/imgs/actions/${name}@2x.png`);
 
   const hero=svg(1920,960,rect(0,0,1920,960,"#0b1422",0)+
     `<circle cx="1490" cy="442" r="500" fill="#102b3d"/>`+

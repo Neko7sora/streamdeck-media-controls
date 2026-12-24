@@ -2,7 +2,7 @@
 
 確認日: 2026-10-25（Asia/Tokyo）。対象は Chrome 公式の [Improve extension security](https://developer.chrome.com/docs/extensions/develop/migrate/improve-security)。
 
-現行の `chrome-extension/` は記事の主要要件を満たす構成になっている。実行時の権限や CSP を緩和せず、提出対象ファイルへの静的検査と、その検査が禁止例を拒否する回帰テストを追加した。
+現行の `app/chrome-extension/` は記事の主要要件を満たす構成になっている。実行時の権限や CSP を緩和せず、提出対象ファイルへの静的検査と、その検査が禁止例を拒否する回帰テストを追加した。
 
 | 記事の要件 | この拡張の対応 | 自動確認 |
 |---|---|---|

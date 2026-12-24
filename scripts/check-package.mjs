@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {createRequire} from "node:module";
-import {displayFont} from "../src/rendering/display-font.ts";
+import {displayFont} from "../app/src/rendering/display-font.ts";
 import {checkGuidelines} from "./check-guidelines.mjs";
 import {buildNotices} from "./build-notices.mjs";
 import {parseArgs} from "node:util";
 import {checkUniversalBundle} from "./assemble-universal.mjs";
 import {checkNoIcue} from "./check-no-icue.mjs";
-import sourceManifest from "../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+import sourceManifest from "../app/src/plugin/manifest.json" with {type:"json"};
 const {values}=parseArgs({options:{plugin:{type:'string'},universal:{type:'boolean'},'no-icue':{type:'boolean'}}});
-const plugin = resolve(values.plugin??"dev.n7s.media-controls.sdPlugin");
+const plugin = resolve(values.plugin??"dist/dev.n7s.media-controls.sdPlugin");
 const m = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
 if (values['no-icue']) {
   assert.deepEqual(m, sourceManifest, 'Package manifest must match the current release manifest');

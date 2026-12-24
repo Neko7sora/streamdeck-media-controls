@@ -49,5 +49,5 @@ export async function validateIcueWidget(source) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await validateIcueWidget(resolve(process.argv[2] ?? join(root, 'icue-widget')));
+  await validateIcueWidget(resolve(process.argv[2] ?? join(root, 'app/icue-widget')));
 }

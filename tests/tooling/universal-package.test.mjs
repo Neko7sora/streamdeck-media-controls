@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {assembleUniversal,bundleTargets,checkUniversalBundle} from '../../scripts/assemble-universal.mjs';
-import sourceManifest from '../../dev.n7s.media-controls.sdPlugin/manifest.json' with {type:'json'};
+import sourceManifest from '../../app/src/plugin/manifest.json' with {type:'json'};
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'sdmc-universal-'));

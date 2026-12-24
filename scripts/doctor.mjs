@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import manifest from '../dev.n7s.media-controls.sdPlugin/manifest.json' with { type: 'json' };
+import manifest from '../app/src/plugin/manifest.json' with { type: 'json' };
 import packageJson from '../package.json' with { type: 'json' };
 
 let failures = 0;

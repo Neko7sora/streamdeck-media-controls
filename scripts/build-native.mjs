@@ -4,13 +4,13 @@ import { resolve } from "node:path";
 
 const plugin = "dev.n7s.media-controls.sdPlugin";
 const noIcue = process.argv.includes("--no-icue");
-const directory = noIcue ? resolve("dist/no-icue", plugin) : resolve(plugin);
+const directory = noIcue ? resolve("dist/no-icue", plugin) : resolve("dist", plugin);
 const target = resolve(directory, "native");
 if (noIcue) rmSync(directory, { recursive: true, force: true });
 
 if (process.platform === "darwin") {
   mkdirSync(target,{recursive:true});
-  for(const file of ["media-info.mjs","media.js"]) copyFileSync(resolve("native/macos",file),resolve(target,file));
+  for(const file of ["media-info.mjs","media.js"]) copyFileSync(resolve("app/native/macos",file),resolve(target,file));
   console.log("macOS automation helper copied into plugin bundle.");
   process.exit(0);
 }
@@ -19,7 +19,7 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
-const project = resolve("native/media-keys");
+const project = resolve("app/native/media-keys");
 execFileSync("cargo", ["build", "--locked", "--release", "--manifest-path", resolve(project, "Cargo.toml")], {
   stdio: "inherit",
   windowsHide: true
@@ -29,7 +29,7 @@ if (!existsSync(source)) throw new Error(`Native binary missing: ${source}`);
 mkdirSync(target, { recursive: true });
 copyFileSync(source, resolve(target, "media-keys.exe"));
 
-const infoProject = resolve("native/media-info");
+const infoProject = resolve("app/native/media-info");
 execFileSync("cargo", ["build", "--locked", "--release", "--manifest-path", resolve(infoProject, "Cargo.toml")], {
   stdio: "inherit", windowsHide: true
 });

@@ -4,7 +4,7 @@ import {once} from "node:events";
 import WebSocket from "ws";
 import {startSimulator} from "../../scripts/streamdeck-simulator/server.mjs";
 import {openPanel, runDemo} from "../../scripts/streamdeck-simulator/demo.mjs";
-import manifest from "../../dev.n7s.media-controls.sdPlugin/manifest.json" with {type:"json"};
+import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
 
 async function openDeck(t) {
   const simulator = await startSimulator();

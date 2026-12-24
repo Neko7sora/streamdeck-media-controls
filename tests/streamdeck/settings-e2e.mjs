@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import {fileURLToPath} from 'node:url';
 
 const noIcue=process.argv.includes('--no-icue');
-const directory=noIcue?'../../dist/no-icue/':'../../';
-const settingsPage=new URL(`${directory}dev.n7s.media-controls.sdPlugin/ui/settings.html`,import.meta.url);
+const directory=noIcue?'../../dist/no-icue/dev.n7s.media-controls.sdPlugin':'../../app/src/plugin';
+const settingsPage=new URL(`${directory}/ui/settings.html`,import.meta.url);
 
 // Render the real property inspector with a fake Stream Deck socket. Never
 // register a native host or change the user's installed plugin preferences.

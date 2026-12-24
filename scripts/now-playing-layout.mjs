@@ -1,4 +1,4 @@
-import template from "../dev.n7s.media-controls.sdPlugin/layouts/now-playing.json" with {type:"json"};
+import template from "../app/src/plugin/layouts/now-playing.json" with {type:"json"};
 
 // Share the exact same immutable rectangles between the package and simulated touch strip.
 export function nowPlayingLayout(width) {

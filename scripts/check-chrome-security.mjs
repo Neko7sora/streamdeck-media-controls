@@ -100,7 +100,7 @@ export function checkChromeSecurity(manifest,files) {
   }
 }
 
-export async function readChromePackage(directory=resolve('chrome-extension')) {
+export async function readChromePackage(directory=resolve('app/chrome-extension')) {
   const files=new Map();
   for(const entry of await readdir(directory,{recursive:true,withFileTypes:true})) {
     if(!entry.isFile()) continue;

@@ -1,6 +1,6 @@
 # Stream Deck シミュレーター
 
-Stream Deck + と Stream Deck + XL の操作をブラウザで試し、公式 SDK を使ったプラグインの WebSocket 通信を確認できます。テスト用データで画面操作だけを試す場合は、[紹介サイト](website.md) を生成して `website/index.html` をブラウザで直接開けます。
+Stream Deck + と Stream Deck + XL の操作をブラウザで試し、公式 SDK を使ったプラグインの WebSocket 通信を確認できます。テスト用データで画面操作だけを試す場合は、[紹介サイト](website.md) を生成して `dist/astro-site/index.html` をブラウザで直接開けます。
 
 ## 起動する
 
@@ -53,7 +53,7 @@ node scripts/streamdeck-simulator/index.mjs --demo --trace > streamdeck.jsonl
 
 ## 検証範囲と自動テスト
 
-[シミュレーター](../scripts/streamdeck-simulator/server.mjs) は [Plugin WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/plugin/) と [Property Inspector WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/ui/) のうち、このプラグインが使う登録・デバイス・アクション・設定・表示の通信を再現します。`src/plugin.ts` を一時ディレクトリにビルドし、公式 SDK を別プロセスで実行します。設定画面にはプラグインの `ui/settings.html` をそのまま読み込みます。
+[シミュレーター](../scripts/streamdeck-simulator/server.mjs) は [Plugin WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/plugin/) と [Property Inspector WebSocket API](https://docs.elgato.com/streamdeck/sdk/references/websocket/ui/) のうち、このプラグインが使う登録・デバイス・アクション・設定・表示の通信を再現します。`app/src/plugin.ts` を一時ディレクトリにビルドし、公式 SDK を別プロセスで実行します。設定画面にはプラグインの `ui/settings.html` をそのまま読み込みます。
 
 再生と音量にはテスト用データを使い、OS のメディアキーは送信しません。Chrome・iCUE のブリッジ起動や登録は無効です。実際の音声出力、OS 権限、ファームウェアの描画やタイミングは検証範囲外です。[実機の受け入れ確認](build.md#実機の受け入れ確認) は別に行ってください。
 

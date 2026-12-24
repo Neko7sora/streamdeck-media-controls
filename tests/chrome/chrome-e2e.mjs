@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 
 // Uses a disposable profile. It never registers a native host or operates Stream
 // Deck. Native messaging and physical device behavior have separate manual checks.
-const extension=resolve('chrome-extension'),output=resolve('assets/chrome-web-store');
+const extension=resolve('app/chrome-extension'),output=resolve('assets/chrome-web-store');
 const capture=process.argv.includes('--screenshots');
 if(capture) await mkdir(output,{recursive:true});
 const images=[];
@@ -129,7 +129,7 @@ for(const language of ['en','ja']) {
   }
 }
 if(capture) {
-  const sources=['chrome-extension/manifest.json','chrome-extension/options.html','chrome-extension/options.css','chrome-extension/options.js','chrome-extension/localization.js','tests/chrome/chrome-e2e.mjs'];
+  const sources=['app/chrome-extension/manifest.json','app/chrome-extension/options.html','app/chrome-extension/options.css','app/chrome-extension/options.js','app/chrome-extension/localization.js','tests/chrome/chrome-e2e.mjs'];
   await writeFile(join(output,'screenshots.json'),JSON.stringify({
     method:'Playwright Chromium; real extension first-run options page; sending disabled; native host calls stubbed to fail so no user host is contacted',
     sources,images

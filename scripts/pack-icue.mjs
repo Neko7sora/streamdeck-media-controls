@@ -6,11 +6,12 @@ import {validateIcueWidget} from './check-icue.mjs';
 import {buildIcueHtml} from './icue-widget-html.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const source = join(root, 'icue-widget');
+const source = join(root, 'app/icue-widget');
 const generated = join(root, 'tests', '.generated');
 const manifest = JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8'));
 if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw new Error('Invalid widget version');
-const output = join(root, `icue-widget-${manifest.version}.icuewidget`);
+const output = join(root, 'dist', `icue-widget-${manifest.version}.icuewidget`);
+await mkdir(dirname(output), {recursive:true});
 await mkdir(generated, {recursive:true});
 const staging = await mkdtemp(join(generated, 'icue-package-'));
 try {

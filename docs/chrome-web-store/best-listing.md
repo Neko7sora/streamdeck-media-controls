@@ -26,7 +26,7 @@
 | 日本語の名前・概要・URL等 | [listing.ja.json](listing.ja.json) |
 | 英語の詳細説明 | [description.en.txt](description.en.txt) |
 | 日本語の詳細説明 | [description.ja.txt](description.ja.txt) |
-| ストアアイコン | [icon-128.png](../../chrome-extension/icons/icon-128.png) |
+| ストアアイコン | [icon-128.png](../../app/chrome-extension/icons/icon-128.png) |
 | 英語スクリーンショット | [setup-en.png](../../assets/chrome-web-store/setup-en.png) |
 | 日本語スクリーンショット | [setup-ja.png](../../assets/chrome-web-store/setup-ja.png) |
 | 共通の小型プロモーション画像（必須） | [promo-small.png](../../assets/chrome-web-store/promo-small.png) |

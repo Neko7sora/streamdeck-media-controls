@@ -1,10 +1,7 @@
 node_modules/
 **/target/
 *.streamDeckPlugin
-*.sdPlugin/bin/
-*.sdPlugin/native/
-*.sdPlugin/logs/
-*.sdPlugin/node_modules/
+*.sdPlugin/
 .DS_Store
 /dist/
 tests/.generated/

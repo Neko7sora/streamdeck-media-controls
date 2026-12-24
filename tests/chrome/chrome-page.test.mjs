@@ -7,7 +7,7 @@ import {worker} from './worker-harness.mjs';
 import sharp from 'sharp';
 import {rasterWorkerHooks} from './raster-worker-harness.mjs';
 const {playbackPosition}=await load("media/media-model");
-const source=readFileSync(new URL("../../chrome-extension/page-main.js",import.meta.url),"utf8");
+const source=readFileSync(new URL("../../app/chrome-extension/page-main.js",import.meta.url),"utf8");
 function page(players=[],icons=[],modern=true,options={}) {
   const messages=[],events=new Map(),session=options.session??{metadata:null,playbackState:"none",setPositionState(){},setActionHandler:options.register??(()=>{})};
   const address=new URL(options.url??'https://example.test');

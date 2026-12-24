@@ -183,7 +183,7 @@ test('iCUE command exceptions show a recoverable error without optimistic playba
 test('iCUE browser demo cannot replace a real injected media provider', () => {
   const provider = {};
   const window = {plugins:{Mediadataprovider:provider}, __EDGE_DEMO_OVERRIDE__:true};
-  vm.runInNewContext(readFileSync(new URL('../../icue-widget/scripts/demo-provider.js', import.meta.url), 'utf8'), {window});
+  vm.runInNewContext(readFileSync(new URL('../../app/icue-widget/scripts/demo-provider.js', import.meta.url), 'utf8'), {window});
   assert.equal(window.plugins.Mediadataprovider, provider);
 });
 

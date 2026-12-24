@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 
-const source=await readFile(new URL("../../chrome-extension/bridge-isolated.js",import.meta.url),"utf8");
+const source=await readFile(new URL("../../app/chrome-extension/bridge-isolated.js",import.meta.url),"utf8");
 function bridge(sendMessage) {
   let listener,now=10000,nextTimer=0;
   const timers=new Map();
