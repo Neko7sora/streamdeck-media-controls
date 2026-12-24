@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {createRequire} from "node:module";
 import {displayFont} from "../src/rendering/display-font.ts";
@@ -15,6 +15,13 @@ const m = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
 if (values['no-icue']) {
   assert.deepEqual(m, sourceManifest, 'Package manifest must match the current release manifest');
   checkNoIcue(plugin);
+  const modules=join(plugin,"node_modules");
+  assert.deepEqual(readdirSync(modules).sort(),["@img","sharp"],"Unexpected unpacked dependencies");
+  assert.deepEqual(readdirSync(join(modules,"sharp")).sort(),["index.cjs","package.json"]);
+  const target=`${process.platform}-${process.arch}`;
+  for(const pkg of [`sharp-${target}`,...(process.platform==="darwin"?[`sharp-libvips-${target}`]:[])]) {
+    assert.ok(existsSync(join(modules,"@img",pkg,"package.json")),`Missing bundled ${pkg}`);
+  }
   console.log('iCUE-free package: OK');
 }
 await checkGuidelines(plugin);

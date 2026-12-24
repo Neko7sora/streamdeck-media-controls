@@ -24,10 +24,11 @@ if(noIcue) {
   const settingsHtml=html.replace(/^[ \t]*<!-- iCUE settings -->[\s\S]*?<!-- End iCUE settings -->\r?\n/m,"");
   if(settingsHtml===html) throw new Error("Could not find the iCUE settings section to exclude.");
   writeFileSync(resolve(root,"ui/settings.html"),settingsHtml);
-  const settings=await transform(readFileSync(resolve(source,"ui/settings.js"),"utf8"),{define,format:"iife",minifySyntax:true});
+  const settings=await transform(readFileSync(resolve(source,"ui/settings.js"),"utf8"),{define,format:"iife",minify:true});
   writeFileSync(resolve(root,"ui/settings.js"),settings.code);
   const css=readFileSync(resolve(source,"ui/settings.css"),"utf8");
-  writeFileSync(resolve(root,"ui/settings.css"),css.replace(/^#icue-toggle-row\s*\{[^}]*\}\r?\n/m,""));
+  const styles=css.replace(/^#icue-toggle-row\s*\{[^}]*\}\r?\n/m,"");
+  writeFileSync(resolve(root,"ui/settings.css"),(await transform(styles,{loader:"css",minify:true})).code);
 }
 // Stream Deck requires file-backed layouts with immutable rectangles.
 const layoutsDir=resolve(root,"bin/layouts");
@@ -57,11 +58,38 @@ function copy(name,from=process.cwd()) {
   for(const dependency of Object.keys(pkg.dependencies??{})) copy(dependency,dir);
   for(const dependency of Object.keys(pkg.optionalDependencies??{})) if(existsSync(resolve("node_modules",dependency))) copy(dependency,dir);
 }
-copy("sharp");
+if(noIcue) {
+  // Use the same CommonJS bundle for ESM imports and the package smoke test.
+  const sharpDir=resolve(runtime,"sharp");
+  await build({
+    entryPoints:[require.resolve("sharp")],outfile:resolve(sharpDir,"index.cjs"),
+    platform:"node",target:`node${manifest.Nodejs.Version}`,format:"cjs",
+    bundle:true,minify:true,external:["@img/sharp-*"],
+    plugins:[{name:"sharp-prebuilt",setup(builder) {
+      // Avoid globbing sharp's optional local source builds. Only ship prebuilt @img binaries.
+      builder.onLoad({filter:/[/\\]sharp[/\\]dist[/\\]sharp\.cjs$/},({path})=>({
+        contents:readFileSync(path,"utf8").replace(/require\(`\.\.\/src\/build\/Release\/[^`]+`\)/g,"undefined")
+      }));
+    }}],
+  });
+  const {name,version,license}=JSON.parse(readFileSync("node_modules/sharp/package.json","utf8"));
+  writeFileSync(resolve(sharpDir,"package.json"),JSON.stringify({name,version,license,main:"index.cjs"}));
+  copied.add(name);
+  // Keep Node's package exports and shared library paths intact across the universal merge.
+  const target=`${process.platform}-${process.arch}`;
+  const packages=[`@img/sharp-${target}`];
+  if(process.platform==="darwin") packages.push(`@img/sharp-libvips-${target}`);
+  for(const pkg of packages) {
+    cpSync(resolve("node_modules",pkg),resolve(runtime,pkg),{
+      recursive:true,filter:file=>!file.endsWith(".h")
+    });
+    copied.add(pkg);
+  }
+} else copy("sharp");
 mkdirSync(resolve(root,"native"),{recursive:true});
 for(const file of ["register-chrome-native-host.ps1","register-chrome-native-host-macos.mjs","chrome-native-host.mjs"]) cpSync(resolve("scripts",file),resolve(root,"native",file));
 // Bundled CommonJS dependencies (including ws) still require Node built-ins.
-const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minifySyntax:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
+const options={entryPoints:["src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minify:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
 if(watch) {const ctx=await context(options);await ctx.watch();}
 else await build(options);
 if(noIcue) checkNoIcue(root);
