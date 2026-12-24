@@ -36,7 +36,7 @@ npx cf@latest deploy dist/astro-site --dry-run
 
 ### Workers Builds による自動公開
 
-Cloudflare で GitHub リポジトリを接続すると、Workers Builds が push を検知します。本番ブランチは `main`、ルートは `/`、ビルドは既定の `npm run build` です。Workers Builds が設定する `WORKERS_CI=1` のときだけ紹介サイトを生成します。通常のビルドではプラグインを生成します。
+Cloudflare で GitHub リポジトリを接続すると、Workers Builds が push を検知します。本番ブランチは `main`、ルートは `/`、ビルドは既定の `npm run build` です。Workers Builds が設定する `WORKERS_CI=1` のときだけ紹介サイトを生成します。Wrangler が `public/` を参照する場合に備え、Workers Builds では `dist/astro-site/` の内容を `public/` にもコピーします。通常のビルドではプラグインを生成します。
 
 接続画面で Wrangler が表示された場合は、次のコマンドを指定します。公開先の Worker 名は `cloudflare.config.ts` で管理します。
 

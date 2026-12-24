@@ -117,4 +117,9 @@ await mkdir(site, {recursive:true});
 await copyFile(join(pages, "site.css"), join(site, "site.css"));
 await cp(output, join(site, "static"), {recursive:true});
 await copyFile(join(pages, "index.html"), join(site, "index.html"));
+// Workers Builds may run Wrangler with --assets public.
+if (process.env.WORKERS_CI === "1") {
+  await cp(pages, join(root, "public"), {recursive:true});
+  console.log("Copied static site to public/ for Workers Builds.");
+}
 console.log("Static site ready in dist/astro-site/, website/ and dist/media-controls.html");
