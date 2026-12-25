@@ -414,3 +414,47 @@ test('an ended element cannot report playback even if paused is false',()=>{
  const p=page([{...player(),ended:true}]);
  assert.equal(p.messages.at(-1).media.playback_state,'paused');
 });
+
+test('speed ticks accumulate on the targeted player and stay within bounds',async()=>{
+ const element=player(),p=page([element]),first=p.messages.at(-1).media;
+ assert.equal(first.controls.rate,true);
+ for(const [ticks,expected] of [[1,1.25],[2,1.75],[-40,0.1],[1,0.25],[-1,0.1],[4,1],[40,10],[-36,1]]) {
+  assert.equal(await command(p,first,'rate',{ticks}),true);
+  assert.equal(element.playbackRate,expected);
+ }
+ for(const ticks of [0,1.5,41,'1']) assert.equal(await command(p,first,'rate',{ticks}),false);
+ assert.equal(await command(p,first,'rate',{ticks:-1,target_id:'stale'}),false);
+ assert.equal(element.playbackRate,1);
+});
+
+test('speed steps are validated and fractional adjustments stay on the selected scale',async()=>{
+ const element=player(),p=page([element]),first=p.messages.at(-1).media;
+ const adjust=(ticks,step_hundredths)=>command(p,first,'rate',{ticks,step_hundredths});
+ for(const step of [5,10,20,25,50,100]) {
+  assert.equal(await adjust(1,step),true);
+  assert.equal(element.playbackRate,(100+step)/100);
+  assert.equal(await adjust(-1,step),true);
+  assert.equal(element.playbackRate,1);
+ }
+ for(const bad of [null,0,-5,3,101,'10']) assert.equal(await adjust(1,bad),false);
+ assert.equal(element.playbackRate,1);
+ await adjust(-20,5);
+ assert.equal(element.playbackRate,0.1);
+ await adjust(1,5);
+ assert.equal(element.playbackRate,0.15);
+ for(let i=0;i<17;i++) await adjust(1,5);
+ assert.equal(element.playbackRate,1);
+});
+
+test('one press resets only the matching player to normal speed without resuming it',async()=>{
+ const element=player(),p=page([element]),first=p.messages.at(-1).media;
+ element.paused=true;
+ for(const rate of [0.1,1,1.37,10]) {
+  element.playbackRate=rate;
+  assert.equal(await command(p,first,'rate-reset',{target_id:'stale'}),false);
+  assert.equal(element.playbackRate,rate);
+  assert.equal(await command(p,first,'rate-reset'),true);
+  assert.equal(element.playbackRate,1);
+  assert.equal(element.paused,true);
+ }
+});

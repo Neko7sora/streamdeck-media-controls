@@ -29,7 +29,7 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
   private readonly hashes=new Map<string,Map<string,string>>();
   protected readonly scrolling=new ScrollingText();
   private readonly displayedSessions=new Map<string,string>();
-  private readonly displayedRouting=new Map<string,Pick<Settings,"audioTarget"|"globalKeys"|"dialMode"|"seekStep"|"showProgress">>();
+  private readonly displayedRouting=new Map<string,Pick<Settings,"audioTarget"|"globalKeys"|"dialMode"|"speedKey"|"speedStep"|"seekStep"|"showProgress">>();
   override onWillAppear(ev:WillAppearEvent<Settings>):void {
     const instance=ev.action;
     if(!instance.isKey()&&!instance.isDial()) return;
@@ -58,8 +58,8 @@ export abstract class ConfiguredAction extends SingletonAction<Settings> {
   protected abstract render(instance:Instance,settings:Settings,isCurrent:FrameCheck,isVisible:()=>boolean):Promise<void|DisplayUpdate>;
   protected displaySession(instance:Instance,session:string|undefined):void {this.displayedSessions.set(instance.id,session||"unavailable");}
   protected displayRouting(instance:Instance,settings:Settings):void {
-    const {audioTarget,globalKeys,dialMode,seekStep,showProgress}=settings;
-    this.displayedRouting.set(instance.id,{audioTarget,globalKeys,dialMode,seekStep,showProgress});
+    const {audioTarget,globalKeys,dialMode,speedKey,speedStep,seekStep,showProgress}=settings;
+    this.displayedRouting.set(instance.id,{audioTarget,globalKeys,dialMode,speedKey,speedStep,seekStep,showProgress});
   }
   protected displayedSettings(instance:Instance,settings:Settings):Settings {
     const routing=this.displayedRouting.get(instance.id);

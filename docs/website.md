@@ -20,7 +20,7 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 
 ブラウザ版はプラグインのアクション、メディアモデル、シミュレーターのデバイス表示を共有し、SDK とネイティブ描画の代わりにメモリ内でのイベント処理と Canvas 描画を使います。実際の SDK との通信検証には [開発用シミュレーター](simulator.md) を使用します。
 
-正面図と 3D モデルは Elgato の [Stream Deck + STP](https://marketplace.elgato.com/product/render-asset-stream-deck-afa64cad-a62d-4962-be36-aa811310411c) から生成しました。
+正面図と 3D モデルは Elgato の [Stream Deck + XL STP](https://marketplace.elgato.com/product/render-asset-stream-deck-xl-5abf3d29-22db-498b-8767-fdb149ec556a) から生成しました。
 
 ## Cloudflare Workers で公開する
 

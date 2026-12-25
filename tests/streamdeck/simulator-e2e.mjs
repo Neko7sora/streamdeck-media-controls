@@ -44,6 +44,11 @@ try {
   await page.goto(simulator.url);
   assert.equal(page.url(), simulator.url);
   assert.equal(await page.title(), "Stream Deck シミュレーター");
+  await button("volume-dial XL #2 タッチ").getByText("80%").waitFor();
+  assert.equal(await page.locator(".key").count(), 36);
+  await page.locator("#keys img").nth(35).waitFor();
+  await pick("機種", "Stream Deck +");
+  await app.getByText("80%").waitFor();
   await page.waitForFunction(() => document.querySelectorAll("#keys img").length === 8 &&
     [...document.querySelectorAll("#keys img")].every(img => img.naturalWidth === 144));
   await checkWidth();
@@ -59,7 +64,7 @@ try {
   await page.evaluate(() => {
     navigator.clipboard.writeText = async text => { window.copiedMessage = text; };
   });
-  await log.getByRole("button").filter({hasText:"setImage"}).filter({hasText:"play-pause"}).first().click();
+  await log.getByRole("button").filter({hasText:"setImage"}).filter({hasText:"play-pause"}).last().click();
   assert.match((await message()).payload.image, /… \(\d+ 文字\)$/);
   await button("コピー").click();
   await button("コピー済み").waitFor();
@@ -119,12 +124,8 @@ try {
   await screen.getByText(/^3:0[0-5] \/ 4:00$/).waitFor();
   await button("volume-dial 右に回す").click();
   await page.getByText("44%", {exact:true}).waitFor();
-  await radioOption("音量").click();
-  assert.ok(await radioOption("音量").isChecked());
-  await button("volume-down").click();
-  await page.getByText("42%", {exact:true}).waitFor();
-  await radioOption("シーク").click();
-  await button("seek-forward").waitFor();
+  await button("volume-dial 左に回す").click();
+  await system.getByText("42%").waitFor();
 
   await button("3D 表示").click();
   await model.waitFor();
@@ -200,6 +201,13 @@ try {
   assert.equal(await select.textContent(), "play-pause");
   await pick("設定するアクション", "now-playing-dial");
   await inspector.locator("#media option[value='demo-1']").waitFor({state:"attached"});
+  await inspector.locator("#dial-mode").selectOption("rate");
+  await screen.getByText("1×", {exact:true}).waitFor();
+  await button("now-playing-dial 右に回す").click();
+  await screen.getByText("1.25×", {exact:true}).waitFor();
+  await button("playback-time").click();
+  await screen.getByText("1×", {exact:true}).waitFor();
+  await inspector.locator("#dial-mode").selectOption("seek");
   await inspector.locator("#seek-step").selectOption("10");
   await screen.getByText("±10s").waitFor();
   await radio.getByText("±5s").waitFor();
@@ -260,6 +268,12 @@ try {
   await checkWidth();
   await page.setViewportSize({width:1440, height:960});
   await page.locator("#front").evaluate(image => image.decode());
+  const speed = button("speed-dial タッチ");
+  await speed.getByText("1×", {exact:true}).waitFor();
+  await button("speed-dial 右に回す").click();
+  await speed.getByText("1.25×", {exact:true}).waitFor();
+  await button("speed-dial 左に回す").click();
+  await speed.getByText("1×", {exact:true}).waitFor();
   await button("volume-dial XL #3 タッチ").getByText("73%").waitFor();
   await button("volume-dial XL #3 右に回す").click();
   await button("volume-dial XL #3 タッチ").getByText("75%").waitFor();
@@ -269,13 +283,15 @@ try {
   await page.keyboard.press("Escape");
   await button("play-pause").click();
   await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).event === "keyDown");
-  assert.deepEqual((await message()).payload.coordinates, {column:6, row:3});
-  await radioOption("音量").click();
-  await button("volume-up").waitFor();
-  await radioOption("シーク").click();
+  assert.deepEqual((await message()).payload.coordinates, {column:4, row:3});
+  await page.locator("#keys img").nth(35).waitFor();
+  assert.equal(await page.locator(".device .toolbar [role=radiogroup]").count(), 0);
   await button("seek-forward").click();
-  await page.waitForFunction(() => JSON.parse(document.querySelector("#json").textContent).payload?.coordinates?.column === 7);
-  assert.deepEqual((await message()).payload.coordinates, {column:7, row:1});
+  await page.waitForFunction(() => {
+    const message = JSON.parse(document.querySelector("#json").textContent);
+    return message.event === "keyDown" && message.action.endsWith(".seek-forward");
+  });
+  assert.deepEqual((await message()).payload.coordinates, {column:5, row:1});
   await button("3D 表示").click();
   await model.waitFor();
   assert.ok(resources.includes("/xl.mesh"));
@@ -286,7 +302,7 @@ try {
   assert.equal(xlTouch.payload.coordinates.column, 5);
   assert.ok(Math.abs(xlTouch.payload.tapPos[0] - 100) < 4);
   await pick("機種", "Stream Deck +");
-  await page.locator("#keys .key").nth(1).locator("img").waitFor();
+  await app.getByText("82%").waitFor();
   assert.equal(await page.locator(".key").count(), 8);
   assert.ok(await model.isHidden());
 
@@ -301,10 +317,10 @@ try {
   await button("3D 表示").click();
   await page.getByText(/3D 表示を開始できません/).waitFor();
   assert.ok(await page.locator("#front").isVisible());
-  await button("volume-dial #4 左に回す").click();
-  await app.getByText("80%").waitFor();
+  await button("volume-dial XL #2 左に回す").click();
+  await button("volume-dial XL #2 タッチ").getByText("80%").waitFor();
   await system.getByText("42%").waitFor();
-  assert.equal((await message()).payload.coordinates.column, 3);
+  assert.equal((await message()).payload.coordinates.column, 1);
   assert.deepEqual(errors, []);
   console.log("Stream Deck simulator: Plus and Plus XL CAD views, zoom, four and six encoders, live inspector, reconnect, mobile and WebGL fallback OK");
 } finally {

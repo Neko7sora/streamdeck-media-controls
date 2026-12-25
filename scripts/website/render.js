@@ -1,7 +1,12 @@
 // Browser rasterizer for the simulator's synthetic metadata. Match the 144px
 // key geometry in control-image.ts and playback-time-image.ts.
 import {icons} from "site-assets";
-import {scrollOffsetAt} from "../../app/src/rendering/display-guidelines.js";
+import {speedIcon} from "../../app/src/rendering/speed-icon.js";
+
+for (const key of ["rate-up", "rate-down"]) {
+  icons[key] = "data:image/svg+xml;base64," + btoa(speedIcon(key));
+}
+import {playbackTimeLayout, scrollOffsetAt} from "../../app/src/rendering/display-guidelines.js";
 
 function surface(width, height, background) {
   const canvas = document.createElement("canvas");
@@ -83,12 +88,20 @@ export async function controlImage(command, target, detail, app, show = true, pl
   return ctx.canvas.toDataURL();
 }
 
-export async function playbackTimeImage(rows, percent) {
+export async function playbackTimeImage(rows, percent, rate) {
+  const {rateTop, firstTop, spacing} = playbackTimeLayout(rows.length, !!rate);
   const ctx = surface(144, 144, "#101018");
   for (const [index, {label, value}] of rows.entries()) {
-    const top = rows.length === 2 ? 8 + index * 58 : 35;
+    const top = firstTop + index * spacing;
     await draw(ctx, label, 8, top);
     await draw(ctx, value, 8, top + (label ? 16 : 8));
+  }
+  if (rate) {
+    ctx.fillStyle = "#195560";
+    ctx.beginPath();
+    ctx.roundRect(24, rateTop, 96, 26, 9);
+    ctx.fill();
+    await draw(ctx, rate, 8, rateTop);
   }
   if (percent !== undefined) {
     ctx.fillStyle = "#4b5264";

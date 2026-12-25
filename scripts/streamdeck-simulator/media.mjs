@@ -5,7 +5,7 @@ import {validateSnapshot} from "../../app/src/media/media-validation.ts";
 const tracks = ["Night Drive", "Afterglow", "Blue Hour"];
 const sessions = ["Player", "Radio"].map((app_id, index) => ({
   session_id: "demo-" + index, app_id, title: tracks[index], artist: index ? "Beacon" : "Orbit",
-  playback_state: "paused", controls: {toggle:true, next:true, previous:true, stop:true, seek:true},
+  playback_state: "paused", playback_rate:1, controls: {toggle:true, next:true, previous:true, stop:true, seek:true, rate:true},
   timeline: {start_sec:0, position_sec:index ? 36 : 72, end_sec:240, min_seek_sec:0, max_seek_sec:240, updated_at:Date.now()}
 }));
 const audio = {
@@ -27,7 +27,7 @@ export function startNative(onSnapshot) {
   return () => { for (const timer of timers.values()) clearTimeout(timer); };
 }
 
-export async function nativeCommand({command, target, delta, session_id, position}) {
+export async function nativeCommand({command, target, delta, session_id, position, ticks, step_hundredths:step = 25}) {
   if (command === "volume" || command === "mute") {
     const output = target === "master" ? audio.master : audio.sessions.find(item => item.id === target);
     if (!output) throw new Error("Unknown simulated audio target");
@@ -48,6 +48,18 @@ export async function nativeCommand({command, target, delta, session_id, positio
         media.playback_state = "stopped";
         next = 0;
         break;
+      case "rate": {
+        if (!Number.isInteger(ticks) || !ticks || Math.abs(ticks) > 40 || ![5,10,20,25,50,100].includes(step)) {
+          throw new Error("Invalid simulated speed adjustment");
+        }
+        const current = Math.round(media.playback_rate * 100);
+        const base = current <= 10 && step > 10 ? 0 : current;
+        media.playback_rate = Math.max(10, Math.min(1000, base + ticks * step)) / 100;
+        break;
+      }
+      case "rate-reset":
+        media.playback_rate = 1;
+        break;
       case "seek":
         if (!Number.isFinite(position)) throw new Error("Invalid simulated position");
         next = position;
@@ -67,7 +79,7 @@ export async function nativeCommand({command, target, delta, session_id, positio
         media.playback_state = "stopped";
         timeline.position_sec = timeline.end_sec;
         publish();
-      }, (timeline.end_sec - next) * 1000);
+      }, (timeline.end_sec - next) * 1000 / media.playback_rate);
       timer.unref?.();
       timers.set(media, timer);
     }

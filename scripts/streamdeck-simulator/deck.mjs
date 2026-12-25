@@ -5,11 +5,37 @@ import {nowPlayingLayout} from "../now-playing-layout.mjs";
 
 const deviceInfo = {name:"Stream Deck +", type:7, size:{columns:4, rows:2}};
 const xlInfo = {name:"Stream Deck + XL", type:13, size:{columns:9, rows:4}};
-// Row-major slots for the same eight media actions on the larger panel.
-const xlKeys = [32,33,34,24,14,15,16,25];
+// Each repeated action needs its own inspector target and saved settings.
+function playbackKeys(mediaTarget, suffix = "") {
+  const key = (name, label = name, settings = {}) => ({
+    name, target:label + suffix, settings:{mediaTarget, ...settings}
+  });
+  return {
+    speed:[key("seek-backward", "rate-down", {speedKey:true}), key("playback-time"),
+      key("seek-forward", "rate-up", {speedKey:true})],
+    seek:[key("seek-backward"), key("stop"), key("seek-forward")],
+    transport:[key("previous"), key("play-pause"), key("next")]
+  };
+}
+function volumeKeys(audioTarget, suffix = "") {
+  return ["volume-down", "mute", "volume-up"].map(name => ({name, target:name + suffix, settings:{audioTarget}}));
+}
+const radio = playbackKeys("demo-1", " Radio");
+const player = playbackKeys("demo-0");
+const xlKeys = [
+  ...radio.speed, ...player.speed,
+  {name:"seek-backward", target:"seek-backward 30s", settings:{seekStep:30}},
+  {name:"playback-time", target:"playback-time Auto"},
+  {name:"seek-forward", target:"seek-forward 30s", settings:{seekStep:30}},
+  ...radio.seek, ...player.seek, ...volumeKeys("demo-chat", " Chat"),
+  ...volumeKeys("demo-radio", " Radio"), ...volumeKeys("demo-audio", " Player"), ...volumeKeys("demo-phone", " Phone"),
+  ...radio.transport, ...player.transport, ...volumeKeys("master")
+];
+const plusKeys = ["previous", "play-pause", "next", "stop", "seek-backward", "playback-time", "seek-forward", "mute"]
+  .map(name => ({name}));
+
 const disabled = {chromeBridgeEnabled:false, icueBridgeEnabled:false};
 const registrationEvents = new Set(["registerPlugin", "getGlobalSettings", "didReceiveGlobalSettings"]);
-const keys = ["previous", "play-pause", "next", "stop", "seek-backward", "playback-time", "seek-forward", "mute"];
 // The two pairs share action UUIDs, but each placement has its own target in
 // the trace, initial settings and persistent settings across device reconnects.
 const dials = [
@@ -19,9 +45,10 @@ const dials = [
   {name:"volume-dial", target:"volume-dial #4", settings:{audioTarget:"demo-audio"}}
 ];
 const xlDials = [
-  ...["demo-radio", "demo-audio", "demo-chat", "demo-phone"].map((audioTarget, i) => ({
+  ...["demo-radio", "demo-audio", "demo-chat"].map((audioTarget, i) => ({
     name:"volume-dial", target:"volume-dial XL #" + (i+1), settings:{audioTarget}
   })),
+  {name:"now-playing-dial", target:"speed-dial", settings:{mediaTarget:"demo-0", dialMode:"rate"}},
   dials[1], dials[0]
 ];
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -43,15 +70,15 @@ function send(socket, message) {
 export class Deck {
   pluginUUID = randomUUID();
   device = randomUUID();
-  #plus = this.device;
-  #xl = randomUUID();
-  #model = deviceInfo;
+  #plus = randomUUID();
+  #xl = this.device;
+  #model = xlInfo;
   info = {
     application:{font:"Arial", language:"ja", version:manifest.Software.MinimumVersion + ".0",
       platform:process.platform === "darwin" ? "mac" : "windows", platformVersion:process.platform === "darwin" ? "13" : "11"},
     colors:{buttonMouseOverBackgroundColor:"#383838", buttonPressedBackgroundColor:"#222222",
       buttonPressedBorderColor:"#777777", buttonPressedTextColor:"#ffffff", highlightColor:"#77eec6"},
-    devicePixelRatio:1, devices:[{id:this.device, ...deviceInfo}],
+    devicePixelRatio:1, devices:[{id:this.device, ...xlInfo}],
     plugin:{uuid:manifest.UUID, version:manifest.Version}
   };
   #actions = new Map();
@@ -98,7 +125,7 @@ export class Deck {
   attachPanel(socket) {
     if (!this.#plugin || this.#panel) return false;
     this.#panel = socket;
-    this.#select(deviceInfo);
+    this.#select(xlInfo);
     for (const frame of this.#startup) send(socket, frame);
     this.#connect();
     socket.once("close", () => {
@@ -118,7 +145,7 @@ export class Deck {
     if (this.#actions.size) return;
     this.#emit({event:"deviceDidConnect", device:this.device, deviceInfo:this.#model});
     const xl = this.#model === xlInfo;
-    keys.forEach((name, i) => this.#appear({name}, xl ? xlKeys[i] : i));
+    (xl ? xlKeys : plusKeys).forEach((key, i) => this.#appear(key, i));
     (xl ? xlDials : dials).forEach((dial, i) => this.#appear(dial, i));
   }
 
@@ -165,19 +192,6 @@ export class Deck {
     if (event === "connect") return this.#connect();
     if (event === "disconnect") return this.#disconnect();
     if (event === "closeInspector") return this.#closeInspector();
-    if (event === "switchKeys" && (mode === "seek" || mode === "volume")) {
-      const replacements = mode === "seek" ? ["seek-backward", "seek-forward"] : ["volume-down", "volume-up"];
-      for (const slot of [...this.#actions.values()]) {
-        const {row, column} = slot.payload.coordinates;
-        if (slot.payload.controller !== "Keypad") continue;
-        const index = row * this.#model.size.columns + column;
-        const side = (this.#model === xlInfo ? [xlKeys[4], xlKeys[6]] : [4,6]).indexOf(index);
-        if (side < 0 || slot.target === replacements[side]) continue;
-        this.#disappear(slot);
-        this.#appear({name:replacements[side]}, index);
-      }
-      return;
-    }
     const slot = this.#actions.get(context);
     if (!slot) return;
     if (event === "inspect") {

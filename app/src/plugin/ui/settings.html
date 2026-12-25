@@ -43,7 +43,15 @@
       <h2 id="dial-heading" data-i18n="settings.dial">Dial controls</h2>
       <div class="field" id="dial-mode-settings">
         <label for="dial-mode" data-i18n="now.playing.dial.rotation">Now Playing + dial rotation</label>
-        <select id="dial-mode" aria-describedby="now-playing-help" disabled><option value="seek" data-i18n="seek.backward.forward">Seek backward / forward</option><option value="volume" data-i18n="volume">Volume</option></select>
+        <select id="dial-mode" aria-describedby="now-playing-help" disabled><option value="seek" data-i18n="seek.backward.forward">Seek backward / forward</option><option value="volume" data-i18n="volume">Volume</option><option value="rate" data-i18n="playback.speed">Playback speed</option></select>
+      </div>
+      <div class="field" id="speed-key-setting" hidden>
+        <label for="speed-key" data-i18n="settings.keyPress">On press</label>
+        <select id="speed-key" aria-describedby="target-note" disabled></select>
+      </div>
+      <div class="field" id="speed-settings" hidden>
+        <label for="speed-step" id="speed-step-label"></label>
+        <select id="speed-step" disabled></select>
       </div>
       <div class="field" id="seek-settings">
         <label for="seek-step" id="seek-step-label" data-i18n="seconds.per.dial.tick">Seconds per dial tick</label>
@@ -71,12 +79,13 @@
         <label class="check-row" id="volume-setting" hidden><input type="checkbox" id="show-volume" checked disabled><span data-i18n="volume.percent">Volume (%)</span></label>
         <label class="check-row" id="status-setting"><input type="checkbox" id="show-status" checked disabled><span id="status-label"><span data-i18n="playback.status">Playback status</span></span></label>
         <label class="check-row" id="pip-setting" hidden><input type="checkbox" id="show-pip" checked disabled><span data-i18n="settings.display.pip">Picture-in-Picture indicator</span></label>
-        <label class="check-row" id="seek-amount-setting" hidden><input type="checkbox" id="show-seek-amount" checked disabled><span data-i18n="settings.display.seekAmount">Seek amount</span></label>
+        <label class="check-row" id="seek-amount-setting" hidden><input type="checkbox" id="show-seek-amount" checked disabled><span id="seek-amount-label" data-i18n="settings.display.seekAmount">Seek amount</span></label>
         <label class="check-row" id="volume-bar-setting" hidden><input type="checkbox" id="show-volume-bar" checked disabled><span data-i18n="volume.bar">Volume bar</span></label>
         <div id="dial-display-settings" hidden>
           <p class="group-label" data-i18n="settings.display.timeline">Timeline</p>
           <label class="check-row"><input type="checkbox" id="show-position" checked disabled><span data-i18n="playback.position.elapsed.time">Playback position (elapsed time)</span></label>
           <label class="check-row"><input type="checkbox" id="show-duration" checked disabled><span data-i18n="duration">Duration</span></label>
+          <label class="check-row" id="playback-rate-setting" hidden><input type="checkbox" id="show-playback-rate" checked disabled><span data-i18n="playback.speed">Playback speed</span></label>
           <label class="check-row" id="time-labels-setting" hidden><input type="checkbox" id="show-time-labels" checked disabled><span data-i18n="settings.display.timeLabels">Elapsed time and duration labels</span></label>
           <label class="check-row"><input type="checkbox" id="show-progress" checked disabled><span data-i18n="progress.bar">Progress bar</span></label>
           <label class="check-row" id="dial-info-setting" hidden><input type="checkbox" id="show-dial-info" checked disabled><span data-i18n="dial.information.seek.step.volume">Dial information (seek step / volume)</span></label>

@@ -46,7 +46,7 @@ test('action settings are revealed after configuration and setup help opens thro
 });
 
 test('appearance count follows supported fields even while its disclosure is closed',()=>{
-  for(const [action,count] of [['now-playing-dial',10],['play-pause',7],['playback-time',4],['seek-forward',3],['seek-backward',3],['mute',4],['volume-dial',5]]) {
+  for(const [action,count] of [['now-playing-dial',10],['play-pause',7],['playback-time',5],['seek-forward',3],['seek-backward',3],['mute',4],['volume-dial',5]]) {
     const pi=inspector({},{action:`dev.n7s.media-controls.${action}`,language:'en'});
     const appearance=pi.elements.get('appearance-settings');appearance.open=false;
     assert.equal(pi.elements.get('display-summary').textContent,`${count} / ${count} visible`);
@@ -225,14 +225,15 @@ test('Play / Pause preserves the hidden volume target and Now Playing + exposes 
 test('Playback Time restores only timeline fields and ignores a saved legacy mode',()=>{
   const saved={showDialInfo:false,showPosition:false,globalKeys:true};
   const pi=inspector(saved,{action:'dev.n7s.media-controls.playback-time',language:'en'});
+  assert.match(pi.elements.get('target-note').textContent,/1× playback speed/);
   assert.equal(pi.elements.get('dial-display-settings').hidden,false);
   assert.equal(pi.elements.get('media-settings').hidden,false);
   for(const id of ['dial-info-setting','dial-settings','audio-settings','now-playing-help','progress-display-note','global-settings','scrolling-settings']) {
     assert.equal(pi.elements.get(id).hidden,true,id);
   }
-  assert.equal(pi.elements.get('display-summary').textContent,'3 / 4 visible');
+  assert.equal(pi.elements.get('display-summary').textContent,'4 / 5 visible');
   pi.click('show-all');
-  assert.deepEqual(pi.messages.at(-1).payload,{...saved,showPosition:true,showDuration:true,showProgress:true,showTimeLabels:true});
+  assert.deepEqual(pi.messages.at(-1).payload,{...saved,showPosition:true,showDuration:true,showProgress:true,showTimeLabels:true,showPlaybackRate:true});
 });
 
 test('hide all preserves the target and other preferences',()=>{
@@ -258,6 +259,19 @@ test('Seek keys expose a per-press step even when old settings specify dial volu
     assert.equal(pi.elements.get('seek-step').value,'5');
     pi.change('seek-step','30');
     assert.deepEqual(pi.messages.at(-1).payload,{...saved,seekStep:30});
+    assert.equal(pi.elements.get('speed-key-setting').hidden,false);
+    pi.change('speed-key','adjust');
+    assert.equal(pi.messages.at(-1).payload.speedKey,true);
+    assert.equal(pi.elements.get('speed-settings').hidden,false);
+    assert.equal(pi.elements.get('speed-step').value,'0.25');
+    pi.change('speed-step','0.05');
+    assert.equal(pi.messages.at(-1).payload.speedStep,0.05);
+    assert.match(pi.elements.get('target-note').textContent,/0[.]05×/);
+    assert.equal(pi.elements.get('seek-settings').hidden,true);
+    assert.match(pi.elements.get('speed-key').children[1].textContent,name==='seek-forward'?/Increase/:/Decrease/);
+    pi.change('speed-key','seek');
+    assert.equal(pi.elements.get('speed-settings').hidden,true);
+    assert.equal(pi.elements.get('seek-step').value,'30');
   }
 });
 
@@ -616,6 +630,13 @@ test('dial guidance follows custom seek steps, volume mode and the visible progr
   pi.change('seek-step','30');
   assert.match(help.textContent,/30 s per tick/);
   assert.doesNotMatch(help.textContent,/12 s per tick/);
+  pi.change('dial-mode','rate');
+  assert.match(help.textContent,/0[.]1–10×.*0[.]25×/);
+  assert.equal(pi.elements.get('seek-settings').hidden,true);
+  assert.equal(pi.messages.at(-1).payload.dialMode,'rate');
+  pi.change('speed-step','0.5');
+  assert.match(help.textContent,/0[.]5×/);
+  assert.equal(pi.messages.at(-1).payload.speedStep,0.5);
   pi.change('dial-mode','volume');
   assert.match(help.textContent,/adjust the selected volume target/);
   assert.doesNotMatch(help.textContent,/s per tick/);

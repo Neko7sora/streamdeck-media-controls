@@ -184,7 +184,7 @@
       playback_state:playing ? (playing.paused || playing.ended ? "paused" : "playing") : session?.playbackState,
       playback_rate:playing?.playbackRate ?? lastPositionState?.playbackRate,
       timeline:{updated_at:observed,start_sec:0,position_sec:position,end_sec:duration,min_seek_sec:playing?.seekable.length?playing.seekable.start(0):undefined,max_seek_sec:playing?.seekable.length?playing.seekable.end(playing.seekable.length-1):undefined},
-      controls:{toggle:!!playing,play:!!playing,pause:!!playing,stop:!!playing,seek:!!playing && playing.seekable.length>0,
+      controls:{rate:Number.isFinite(playing?.playbackRate)&&playing.playbackRate>0,toggle:!!playing,play:!!playing,pause:!!playing,stop:!!playing,seek:!!playing && playing.seekable.length>0,
         next:!!playing && trackHandlers.has("nexttrack"),previous:!!playing && trackHandlers.has("previoustrack")},
       browser_media:playing ? {
         target_id:target,
@@ -219,6 +219,20 @@
         await handler({action});
       }
       else if(c.command==="stop") {player.pause();if(player.seekable.length) player.currentTime=player.seekable.start(0);}
+      else if(c.command==="rate-reset" && media.controls.rate) {
+        player.playbackRate=1;
+        if(player.playbackRate!==1) throw new Error("Playback speed reset rejected");
+      }
+      else if(c.command==="rate" && media.controls.rate && Number.isInteger(c.ticks) && c.ticks!==0 && Math.abs(c.ticks)<=40) {
+        const step=c.step_hundredths===undefined?25:c.step_hundredths;
+        if(![5,10,20,25,50,100].includes(step)) throw new Error("Invalid speed step");
+        // For coarse steps, return from the lower limit to the first multiple.
+        const current=Math.round(player.playbackRate*100);
+        const base=current<=10 && step>10?0:current;
+        const rate=Math.max(10,Math.min(1000,base+c.ticks*step))/100;
+        player.playbackRate=rate;
+        if(player.playbackRate!==rate) throw new Error("Playback speed rejected");
+      }
       else if(c.command==="seek" && Number.isFinite(c.position) && ranges(player.seekable).some(([a,b])=>c.position>=a&&c.position<=b)) player.currentTime=c.position;
       else throw new Error("Unavailable operation");
       ok=true;send();

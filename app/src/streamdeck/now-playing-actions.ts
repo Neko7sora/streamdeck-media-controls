@@ -48,7 +48,9 @@ export class NowPlayingDial extends ConfiguredAction {
       appIcon:appIcon??EMPTY_ICON,
       position:[s.showPosition===false?"":formatPlaybackTime(p.position),s.showDuration===false?"":formatPlaybackTime(p.duration)].filter(Boolean).join(" / "),
       indicator:{value:p.percent??0,enabled:p.percent!==null},
-      volume:s.showDialInfo===false?"":s.dialMode!=="volume"?t("dial.seekStep",{seconds:seekStep(s)}):v?.volume==null?t("dial.volumeUnavailable"):t(v.muted?"dial.muted":"dial.volume",{volume:Math.round(v.volume*100)}),
+      volume:s.showDialInfo===false?"":s.dialMode==="rate"?
+        (m?.controls?.rate && m.playback_rate!=null?`${Number(m.playback_rate.toFixed(2))}×`:"--×"):
+        s.dialMode!=="volume"?t("dial.seekStep",{seconds:seekStep(s)}):v?.volume==null?t("dial.volumeUnavailable"):t(v.muted?"dial.muted":"dial.volume",{volume:Math.round(v.volume*100)}),
       artwork
     };
     if(!isCurrent(m)) return {sent:false};
@@ -77,6 +79,11 @@ export class NowPlayingDial extends ConfiguredAction {
     await guarded(ev.action,async()=>{
       const settings=this.displayedSettings(ev.action,ev.payload.settings);
       if(settings.dialMode==="volume") {await volume(settings,ev.payload.ticks);return;}
+      if(settings.dialMode==="rate") {
+        if(!Number.isSafeInteger(ev.payload.ticks)) throw new Error("Invalid dial input");
+        await transport(settings,"rate",Math.max(-40,Math.min(40,ev.payload.ticks)));
+        return;
+      }
       const media=currentMedia(settings.mediaTarget);
       if(!media) throw new Error("Selected media session unavailable");
       const track=trackIdentity(media);

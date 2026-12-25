@@ -48,7 +48,7 @@
       "UUID": "dev.n7s.media-controls.playback-time",
       "Icon": "imgs/actions/playback-time-icon",
       "States": [{ "Image": "imgs/actions/playback-time", "ShowTitle": false }],
-      "Tooltip": "Show the selected session's elapsed time, duration and progress",
+      "Tooltip": "Show elapsed time, duration, progress and playback speed. Press to reset playback speed to 1× when supported.",
       "Controllers": ["Keypad"],
       "PropertyInspectorPath": "ui/settings.html"
     },

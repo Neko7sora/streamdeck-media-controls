@@ -37,6 +37,9 @@ try {
     assert.equal(await page.locator('#show-progress').isVisible(),true);
     assert.equal(await page.locator('#show-dial-info').isVisible(),false);
     assert.equal(await page.locator('#dial-settings').isVisible(),false);
+    assert.equal(await page.locator('#show-playback-rate').isChecked(),true);
+    await page.locator('#show-playback-rate').uncheck();
+    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showPlaybackRate),false);
     await page.locator('#show-progress').focus();await page.keyboard.press('Space');
     assert.equal(await page.locator('#show-progress').isChecked(),false);
     assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showProgress),false);
@@ -69,9 +72,17 @@ try {
       await page.setViewportSize({width:360,height:1100});
       await page.locator('#chrome-setup').screenshot({path:fileURLToPath(new URL('../.generated/chrome-settings.png',import.meta.url))});
     }
+    await page.evaluate(()=>window.connectInspector('playback-time'));
+    assert.match(await page.locator('#target-note').textContent(),/1[倍×]/);
     await page.evaluate(()=>window.connectInspector('seek-forward'));
     assert.equal(await page.locator('#seek-step').inputValue(),'5');
     assert.equal(await page.locator('#dial-mode').isVisible(),false);
+    await page.locator('#speed-key').selectOption('adjust');
+    assert.equal(await page.locator('#seek-step').isVisible(),false);
+    await page.locator('#speed-step').selectOption('0.1');
+    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.speedStep),0.1);
+    await page.locator('#speed-key').selectOption('seek');
+    assert.equal(await page.locator('#speed-step').isVisible(),false);
     await page.locator('#seek-step').selectOption('10');
     assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.seekStep),10);
     await page.evaluate(()=>window.connectInspector('now-playing-dial'));

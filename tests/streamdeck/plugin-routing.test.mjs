@@ -168,6 +168,24 @@ test("Playback actions operate the session last sent to the display and reject r
   await playbackTime.render(timeKey,{});
   assert.deepEqual(await pixel(timeImage,20,132),[114,217,228],"Playback Time shows elapsed progress");
   assert.deepEqual(await pixel(timeImage,110,132),[75,82,100],"Playback Time shows remaining progress");
+  const unknownRateImage=timeImage;
+  driver.current={...timed,playback_rate:1.25};
+  await playbackTime.render(timeKey,{});
+  assert.notEqual(timeImage,unknownRateImage,"a speed-only change updates the paused key even without speed control");
+  assert.deepEqual(await pixel(timeImage,36,12),[25,85,96]);
+  await playbackTime.render(timeKey,{showPlaybackRate:false});
+  assert.deepEqual(await pixel(timeImage,36,12),[16,16,24]);
+  const hiddenRateImage=timeImage;
+  assert.equal(unknownRateImage,hiddenRateImage,"unknown speed leaves the full timeline visible");
+  driver.current={...timed,playback_rate:0.75};
+  await playbackTime.render(timeKey,{});
+  assert.deepEqual(await pixel(timeImage,36,12),[25,85,96]);
+  driver.current={...timed,playback_rate:1};
+  await playbackTime.render(timeKey,{});
+  assert.equal(timeImage,hiddenRateImage,"returning to 1× restores the full timeline");
+  driver.current={...timed,playback_rate:2};
+  await playbackTime.render(timeKey,{showPlaybackRate:false});
+  assert.equal(timeImage,hiddenRateImage);
   driver.current={...timed,timeline:{...timed.timeline,position_sec:90}};
   await basic.render(basicKey,{});
   assert.equal(basicImage,playPauseArtwork,"time updates redraw only the dedicated key");
@@ -213,6 +231,20 @@ test("Playback actions operate the session last sent to the display and reject r
   await press(forward,forwardKey);
   assert.equal(driver.commands.length,beforeSeekRemoval);
   assert.equal(alerts,beforeSeekAlert+1);
+  driver.sessions=[{...timed,controls:{rate:true},playback_rate:1.25},b];
+  await press(playbackTime,timeKey);
+  assert.deepEqual(driver.commands.at(-1),{command:'rate-reset',session_id:'A'});
+  for(const [visual,action,ticks] of [[forward,forwardKey,1],[backward,backwardKey,-1]]) {
+    await visual.render(action,{mediaTarget:'A',speedKey:true,speedStep:0.05});
+    await press(visual,action);
+    assert.deepEqual(driver.commands.at(-1),{command:'rate',session_id:'A',ticks,step_hundredths:5});
+  }
+  driver.sessions=[b];
+  const commandCount=driver.commands.length;
+  await press(playbackTime,timeKey);
+  assert.equal(driver.commands.length,commandCount,"a missing displayed session cannot reset another player");
+  await press(backward,backwardKey);
+  assert.equal(driver.commands.length,commandCount);
   forward.onWillDisappear({action:forwardKey});backward.onWillDisappear({action:backwardKey});
 
   const mute=driver.instances.find(x=>x.constructor.name==="Mute");
@@ -633,7 +665,7 @@ test("Playback actions operate the session last sent to the display and reject r
     seeking.onWillDisappear({action:instance});
     seeking.actions.splice(seeking.actions.indexOf(instance),1);
   }
-  const seekMedia={...a,playback_state:"paused",controls:{toggle:true,seek:true},timeline:{position_sec:50,start_sec:0,end_sec:100,min_seek_sec:0,max_seek_sec:100}};
+  const seekMedia={...a,playback_rate:1,playback_state:"paused",controls:{toggle:true,seek:true,rate:true},timeline:{position_sec:50,start_sec:0,end_sec:100,min_seek_sec:0,max_seek_sec:100}};
   driver.sessions=[seekMedia,b];driver.current=seekMedia;
   const dial={async setFeedbackLayout(){},id:"seek-dial",isKey:()=>false,isDial:()=>true,async setFeedback(){},async showAlert(){alerts++;}};
   await seeking.render(dial,{});
@@ -641,6 +673,12 @@ test("Playback actions operate the session last sent to the display and reject r
   const rotate=(ticks,settings={})=>seeking.onDialRotate({action:dial,payload:{ticks,settings}});
   await rotate(1);assert.deepEqual(driver.commands.at(-1),{command:"seek",session_id:"A",position:55});
   await rotate(-2);assert.equal(driver.commands.at(-1).position,45);
+  await seeking.render(dial,{mediaTarget:"A",dialMode:"rate"});
+  await rotate(-2);
+  assert.deepEqual(driver.commands.at(-1),{command:"rate",session_id:"A",ticks:-2,step_hundredths:25});
+  await seeking.render(dial,{mediaTarget:"A",dialMode:"rate",speedStep:0.5});
+  await rotate(3,{speedStep:0.1});
+  assert.deepEqual(driver.commands.at(-1),{command:"rate",session_id:"A",ticks:3,step_hundredths:50});
   await seeking.render(dial,{mediaTarget:"A",seekStep:10});
   await rotate(2,{seekStep:10});assert.equal(driver.commands.at(-1).position,65);
   await seeking.render(dial,{mediaTarget:"A"});
@@ -723,6 +761,13 @@ test("Playback actions operate the session last sent to the display and reject r
   await seeking.onDialDown({action:dial,payload:{settings:{}}});
   assert.deepEqual(driver.chromeCommands.at(-1),[1,0,'document','Track','play-pause',undefined,'media-1',clientId]);
   seeking.seeking.clear(dial.id);
+  await playbackTime.render(timeKey,{});
+  await press(playbackTime,timeKey);
+  assert.deepEqual(driver.chromeCommands.at(-1),[1,0,'document','Track','rate-reset',undefined,'media-1',clientId]);
+  await seeking.render(dial,{dialMode:"rate",speedStep:0.1});
+  await rotate(2);
+  assert.deepEqual(driver.chromeCommands.at(-1),[1,0,'document','Track','rate',{ticks:2,step_hundredths:10},'media-1',clientId]);
+  await seeking.render(dial,{});
   let releaseChrome;
   driver.chromeCommand=()=>new Promise(resolve=>{releaseChrome=resolve;});
   const chromeRotation=rotate(1);

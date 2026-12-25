@@ -8,11 +8,11 @@ import {mediaTargetName,playbackDisplay} from "../rendering/control-display.js";
 import {playbackTimeImage} from "../rendering/playback-time-image.js";
 import {UUID,seekStep,type Instance,type Settings} from "./action-settings.js";
 import {ConfiguredAction,type DisplayUpdate,type FrameCheck} from "./configured-action.js";
-import {guarded,seek} from "./media-commands.js";
+import {guarded,seek,transport} from "./media-commands.js";
 
 @action({UUID:`${UUID}.playback-time`})
 export class PlaybackTime extends ConfiguredAction {
-  protected override async render(a:Instance,s:Settings,isCurrent:FrameCheck=()=>true):Promise<void|DisplayUpdate> {
+  protected override async render(a:Instance,s:Settings,isCurrent:FrameCheck=()=>true,isVisible:()=>boolean=isCurrent):Promise<void|DisplayUpdate> {
     if(!a.isKey()||!isCurrent()) return;
     const media=currentMedia(s.mediaTarget);
     const p=playbackDisplay(media,s);
@@ -20,19 +20,34 @@ export class PlaybackTime extends ConfiguredAction {
       ...(s.showPosition===false?[]:[{field:"elapsed",label:t("time.elapsed"),value:formatPlaybackTime(p.position)}]),
       ...(s.showDuration===false?[]:[{field:"duration",label:t("duration"),value:formatPlaybackTime(p.duration)}])
     ];
+    const speedValue=media?.playback_rate;
+    const roundedRate=speedValue==null?undefined:Number(speedValue.toFixed(2));
+    const rate=s.showPlaybackRate!==false&&roundedRate!==undefined&&roundedRate!==1
+      ? `${roundedRate}×` : undefined;
+    const compact=rate!==undefined&&values.length===2;
     const percent=p.percent!==null?Math.round(p.percent):undefined;
-    if(!this.changed(a,{values,percent,showTimeLabels:s.showTimeLabels!==false},"image")) return {sent:false,next:p.next};
+    if(!this.changed(a,{session:media?.session_id,values,percent,rate,showTimeLabels:s.showTimeLabels!==false},"image")) return {sent:false,next:p.next};
     const rows=await Promise.all(values.map(async ({field,label,value})=>{
       const [caption,time]=await Promise.all([
         s.showTimeLabels===false?undefined:this.scrolling.frame(a.id,`${field}-label`,label,{width:128,height:16,fontSize:14,scroll:false,align:"center"}),
-        this.scrolling.frame(a.id,field,value,{width:128,height:40,fontSize:32,scroll:false,align:"center",bold:true})
+        this.scrolling.frame(a.id,field,value,{width:128,height:compact?30:40,fontSize:compact?26:32,scroll:false,align:"center",bold:true})
       ]);
       return {label:caption?.image,value:time.image};
     }));
-    const image=await playbackTimeImage(rows,percent);
+    const speed=rate===undefined?undefined:await this.scrolling.frame(a.id,"speed",rate,
+      {width:128,height:26,fontSize:22,scroll:false,align:"center",bold:true});
+    const image=await playbackTimeImage(rows,percent,speed?.image);
     if(!isCurrent(media)) return {sent:false};
     await a.setImage(image);
+    if(isVisible()) {
+      this.displaySession(a,media?.session_id);
+      this.displayRouting(a,s);
+    }
     return {sent:true,next:p.next};
+  }
+
+  override async onKeyDown(ev:KeyDownEvent<Settings>):Promise<void> {
+    await guarded(ev.action,()=>transport(this.displayedSettings(ev.action,ev.payload.settings),"rate-reset"));
   }
 }
 
@@ -54,15 +69,20 @@ abstract class SeekKey extends ConfiguredAction {
   protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true,isVisible:()=>boolean=isCurrent):Promise<void> {
     if(!a.isKey()) return;
     const media=currentMedia(s.mediaTarget);
-    const sign=this.command==="seek-forward"?"+":"−";
+    const forward=this.command==="seek-forward";
+    const speed=s.speedKey===true;
+    const icon=speed?(forward?"rate-up":"rate-down"):this.command;
+    const detail=speed
+      ? (media?.controls?.rate && media.playback_rate!=null?`${Number(media.playback_rate.toFixed(2))}×`:"--×")
+      : (forward?"+":"−")+t("time.seconds",{seconds:seekStep(s)});
     const [target,amount]=await Promise.all([
       this.scrolling.frame(a.id,"target",s.showTarget===false?"":mediaTargetName(media),{width:128,height:28,fontSize:20,scale:2,scroll:s.scrollText,align:"center"},media?.session_id),
-      s.showSeekAmount===false?undefined:this.scrolling.frame(a.id,"step",sign+t("time.seconds",{seconds:seekStep(s)}),{width:128,height:24,fontSize:22,scroll:false,align:"center",bold:true})
+      s.showSeekAmount===false?undefined:this.scrolling.frame(a.id,"step",detail,{width:128,height:24,fontSize:22,scroll:false,align:"center",bold:true})
     ]);
     if(!isCurrent()) return;
     const showIcon=s.showControlIcon!==false;
-    if(this.changed(a,{target:target.image,amount:amount?.image,showIcon},"image")) {
-      const image=await controlImage(this.command,target.image,amount?.image,undefined,showIcon);
+    if(this.changed(a,{icon,target:target.image,amount:amount?.image,showIcon},"image")) {
+      const image=await controlImage(icon,target.image,amount?.image,undefined,showIcon);
       if(!isCurrent()) return;
       await a.setImage(image);
     }
@@ -74,6 +94,10 @@ abstract class SeekKey extends ConfiguredAction {
   override async onKeyDown(ev:KeyDownEvent<Settings>):Promise<void> {
     await guarded(ev.action,async()=>{
       const settings=this.displayedSettings(ev.action,ev.payload.settings);
+      if(settings.speedKey===true) {
+        await transport(settings,"rate",this.command==="seek-forward"?1:-1);
+        return;
+      }
       const media=currentMedia(settings.mediaTarget);
       if(!media?.session_id) throw new Error("Selected media session unavailable");
       const track=trackIdentity(media);

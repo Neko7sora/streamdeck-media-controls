@@ -34,19 +34,19 @@ await writeFile(join(pages, "site.css"), await minify(await read(join(import.met
 await mkdir(output, {recursive:true});
 const dataUrl = async (file, type) => "data:" + type + ";base64," + (await readFile(file)).toString("base64");
 const artwork = await dataUrl(join(plugin, "imgs/actions/play-pause.png"), "image/png");
-await copyFile(join(simulator, "plus.webp"), join(output, "plus.webp"));
-const mesh = await readFile(join(simulator, "plus.mesh.gz"));
+await copyFile(join(simulator, "xl.webp"), join(output, "xl.webp"));
+const mesh = await readFile(join(simulator, "xl.mesh.gz"));
 await emit("mesh.js", generated + 'window.deckMesh = "' + mesh.toString("base64") + '";\n');
 await emit("panel.css", await minify(await read(join(simulator, "panel.css")) + "\n" +
   await read(join(import.meta.dirname, "compact.css")), "css"));
 
 await buildUI(join(import.meta.dirname, "app.jsx"), join(output, "app.js"), {banner:generated});
 let panel = await read(join(simulator, "index.html"));
-// The offline demo ships only the Plus image and mesh.
+// The offline demo ships only the Plus XL image and mesh.
 panel = panel.replace('<html lang="ja">', '<html lang="ja" class="compact">')
   .replace('/imgs/actions/play-pause.png', artwork).replace('href="/panel.css"', 'href="static/panel.css"')
   .replace('href="/panel-ui.css"', 'href="static/simulator.css"')
-  .replace('data-front="/plus.webp"', 'data-front="static/plus.webp"');
+  .replace('data-front="/xl.webp"', 'data-front="static/xl.webp"');
 panel = replace(panel, 'type="module" src="/panel.js"', 'defer src="static/simulator.js"');
 await emit("panel.js", generated + "const simulatorDocument = " + JSON.stringify(panel) + ";\n");
 
@@ -104,7 +104,7 @@ panel = replace(panel, '<link rel="stylesheet" href="static/simulator.css">',
   "<style>" + await read(join(output, "simulator.css")) + "</style>");
 panel = replace(panel, '<link rel="stylesheet" href="static/panel.css">',
   "<style>" + await read(join(output, "panel.css")) + "</style>");
-panel = replace(panel, "static/plus.webp", await dataUrl(join(output, "plus.webp"), "image/webp"));
+panel = replace(panel, "static/xl.webp", await dataUrl(join(output, "xl.webp"), "image/webp"));
 panel = replace(panel, '<script defer src="static/simulator.js"></script>', "");
 panel = replace(panel, "</body>", script(await read(join(output, "mesh.js"))) +
   script(await read(join(output, "simulator.js"))) + "</body>");

@@ -19,9 +19,9 @@ function send(event, options = {}) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({event, ...options}));
 }
 
-const initial = {status:"接続待ち", connected:false, device:"plus", mode:"seek", actions:[], inspecting:false, context:null};
+const initial = {status:"接続待ち", connected:false, device:"xl", actions:[], inspecting:false, context:null};
 
-function update(state, {event, context, name, deviceInfo, status, mode}) {
+function update(state, {event, context, name, deviceInfo, status}) {
   switch (event) {
     case "deviceDidConnect":
       return {...initial, connected:true, status:"接続中", device:deviceInfo.size.columns === 9 ? "xl" : "plus"};
@@ -38,8 +38,6 @@ function update(state, {event, context, name, deviceInfo, status, mode}) {
       return {...state, inspecting:true, context:context ?? state.context};
     case "log":
       return {...state, inspecting:false};
-    case "mode":
-      return {...state, mode};
     default:
       return state;
   }
@@ -83,7 +81,7 @@ function Inspector({context, actions, dispatch, inspector, picker}) {
 
 function Panel() {
   const [state, dispatch] = useReducer(update, initial);
-  const {connected, status, device, mode, inspecting, context, actions} = state;
+  const {connected, status, device, inspecting, context, actions} = state;
   const [view, setView] = useState("front");
   const [compact, setCompact] = useState(embedded);
   const stage = useRef(null), log = useRef(null), inspector = useRef(null), picker = useRef(null);
@@ -134,22 +132,13 @@ function Panel() {
         <section className="device" aria-label="デバイス">
           <div className="toolbar">
             {!compact && <div className="device-name">
-              {embedded ? <strong>Stream Deck +</strong> :
+              {embedded ? <strong>Stream Deck + XL</strong> :
                 <Picker aria-label="機種" value={device} isDisabled={!connected || loading}
                   onChange={mode => send("switchDevice", {mode})}>
                   <PickerItem id="plus">Stream Deck +</PickerItem>
                   <PickerItem id="xl">Stream Deck + XL</PickerItem>
                 </Picker>}
             </div>}
-            <ToggleButtonGroup aria-label="シーク位置のキーを切り替え" selectionMode="single"
-              disallowEmptySelection isEmphasized isDisabled={!connected} selectedKeys={[mode]}
-              onSelectionChange={([mode]) => {
-                dispatch({event:"mode", mode});
-                send("switchKeys", {mode});
-              }}>
-              <ToggleButton id="seek">シーク</ToggleButton>
-              <ToggleButton id="volume">音量</ToggleButton>
-            </ToggleButtonGroup>
             <ToggleButton id="zoom" aria-label="拡大表示" isSelected={view === "zoom"}
               isDisabled={loading || !connected} onChange={() => stage.current.zoom()}>
               {view === "zoom" ? <ZoomOut /> : <ZoomIn />}
@@ -160,7 +149,7 @@ function Panel() {
           <div id="stage" role="group" aria-label="デバイスの操作" onContextMenu={inspect}>
             <div className="deck">
               <img id="front" src={root.dataset.front} alt="" draggable={false} />
-              <canvas id="model" tabIndex={0} aria-label="Stream Deck + の3Dモデル" aria-describedby="help" hidden />
+              <canvas id="model" tabIndex={0} aria-label="Stream Deck + XL の3Dモデル" aria-describedby="help" hidden />
               <div id="keys" />
               <div id="strip" />
               <div id="dials" />

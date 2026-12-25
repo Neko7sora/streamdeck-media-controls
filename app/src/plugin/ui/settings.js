@@ -4,6 +4,9 @@ localizePage(document);
 let socket,context,action,settings={},sessions=[],audioTargets=[],settingsRevision=0;
 let mediaOptionsLoaded=false,audioOptionsLoaded=false;
 const media=document.getElementById("media"),audio=document.getElementById("audio"),global=document.getElementById("global"),details=document.getElementById("details");
+const speedSteps=[0.05,0.1,0.2,0.25,0.5,1];
+const speedStep=document.getElementById("speed-step");
+const speedKey=document.getElementById("speed-key");
 const dialMode=document.getElementById("dial-mode"),seekStep=document.getElementById("seek-step"),scrollText=document.getElementById("scroll-text");
 const displaySettings=[
   ["show-title","showTitle"],["show-artist","showArtist"],["show-artwork","showArtwork"],
@@ -11,9 +14,9 @@ const displaySettings=[
   ["show-duration","showDuration"],["show-progress","showProgress"],["show-dial-info","showDialInfo"],
   ["show-control-icon","showControlIcon"],["show-target","showTarget"],["show-scope","showScope"],
   ["show-volume","showVolume"],["show-volume-bar","showVolumeBar"],
-  ["show-pip","showPiP"],["show-seek-amount","showSeekAmount"],["show-time-labels","showTimeLabels"]
+  ["show-pip","showPiP"],["show-seek-amount","showSeekAmount"],["show-time-labels","showTimeLabels"],["show-playback-rate","showPlaybackRate"]
 ].map(([id,key])=>[document.getElementById(id),key]);
-const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-info-setting",showPiP:"pip-setting",showSeekAmount:"seek-amount-setting",showTimeLabels:"time-labels-setting"};
+const displayRows={showTitle:"title-setting",showArtist:"artist-setting",showArtwork:"artwork-setting",showAppIcon:"app-icon-setting",showStatus:"status-setting",showControlIcon:"control-icon-setting",showTarget:"target-setting",showScope:"scope-setting",showVolume:"volume-setting",showVolumeBar:"volume-bar-setting",showPosition:"dial-display-settings",showDuration:"dial-display-settings",showProgress:"dial-display-settings",showDialInfo:"dial-info-setting",showPiP:"pip-setting",showSeekAmount:"seek-amount-setting",showTimeLabels:"time-labels-setting",showPlaybackRate:"playback-rate-setting"};
 const showAll=document.getElementById("show-all"),hideAll=document.getElementById("hide-all");
 function applicableDisplaySettings(){return displaySettings.filter(([,key])=>!document.getElementById(displayRows[key]).hidden);}
 function updateDisplaySummary(){
@@ -106,7 +109,7 @@ function showChromeConnection(connection){
   }
 }
 function setSettingsDisabled(disabled){
-  for(const element of [media,audio,global,dialMode,seekStep,scrollText,...displaySettings.map(([element])=>element)]) element.disabled=disabled;
+  for(const element of [media,audio,global,dialMode,speedKey,speedStep,seekStep,scrollText,...displaySettings.map(([element])=>element)]) element.disabled=disabled;
   updateDisplaySummary();
   bridgeControls?.update();
 }
@@ -136,7 +139,7 @@ function show(){
   populate(audio,audioTargets,settings.audioTarget??"master","master",t("settings.target.system"));
   global.checked=settings.globalKeys===true;
   scrollText.checked=settings.scrollText!==false;
-  dialMode.value=settings.dialMode==="volume"?"volume":"seek";
+  dialMode.value=["volume","rate"].includes(settings.dialMode)?settings.dialMode:"seek";
   const step=typeof settings.seekStep==="number"&&Number.isFinite(settings.seekStep)&&settings.seekStep>=1&&settings.seekStep<=60?settings.seekStep:5;
   const steps=[1,5,10,30,60];
   if(!steps.includes(step)) steps.push(step);
@@ -144,6 +147,17 @@ function show(){
   const isDial=name==="now-playing-dial";
   const isTimeline=name==="playback-time";
   const isSeek=name==="seek-forward"||name==="seek-backward";
+  const isSpeedKey=isSeek&&settings.speedKey===true;
+  if(isSeek) populateOptions(speedKey,[
+    {id:"seek",label:t(actionLabels[name])},
+    {id:"adjust",label:t(name==="seek-forward"?"settings.speedUp":"settings.speedDown")}
+  ],isSpeedKey?"adjust":"seek");
+  const increment=speedSteps.includes(settings.speedStep)?settings.speedStep:0.25;
+  document.getElementById("speed-settings").hidden=!(isSpeedKey||(isDial&&dialMode.value==="rate"));
+  document.getElementById("speed-step-label").textContent=t(isSeek?"settings.speedStep.key":"settings.speedStep.dial");
+  populateOptions(speedStep,speedSteps.map(value=>({id:String(value),label:value+"×"})),String(increment));
+  document.getElementById("speed-key-setting").hidden=!isSeek;
+  document.getElementById("seek-amount-label").textContent=t(isSpeedKey?"playback.speed":"settings.display.seekAmount");
   const isVolume=["mute","volume-up","volume-down","volume-dial"].includes(name);
   const isVolumeDial=name==="volume-dial";
   const hasGlobalKeys=!isDial&&!isTimeline&&!isSeek;
@@ -161,7 +175,7 @@ function show(){
     isVolume?t("target.volume.help"):
     isDial?t("target.independent.help"):
     isTimeline?t("settings.timeline.targetHelp"):
-    isSeek?t("settings.seek.targetHelp"):t("target.playback.help");
+    isSpeedKey?t("settings.speedKeyHelp",{step:increment}):isSeek?t("settings.seek.targetHelp"):t("target.playback.help");
   const mediaMissing=mediaOptionsLoaded&&media.value!=="auto"&&!sessions.some(item=>item.id===media.value);
   const audioMissing=audioOptionsLoaded&&audio.value!=="master"&&!audioTargets.some(item=>item.id===audio.value);
   media.dataset.state=mediaMissing?"missing":"available";
@@ -173,7 +187,7 @@ function show(){
   if(targetWarning.textContent!==warning) targetWarning.textContent=warning;
   document.getElementById("now-playing-help").hidden=!isDial;
   document.getElementById("now-playing-help").textContent=isDial?
-    (dialMode.value==="volume"?t("settings.dial.volumeHelp"):t("settings.dial.seekHelp",{seconds:step}))
+    (dialMode.value==="rate"?t("settings.dial.rateHelp",{step:increment}):dialMode.value==="volume"?t("settings.dial.volumeHelp"):t("settings.dial.seekHelp",{seconds:step}))
     +" "+t("settings.dial.playbackHelp")
     +(settings.showProgress!==false?" "+t("settings.dial.tapHelp"):""):"";
   document.getElementById("global-settings").hidden=!hasGlobalKeys;
@@ -185,7 +199,7 @@ function show(){
     ["app-icon-setting",!isSeek&&!isTimeline&&!isVolume&&!globalMode],
     ["volume-setting",isVolume],["status-setting",isDial||isVolume],
     ["pip-setting",!isVolume&&!isTimeline&&!isSeek&&!globalMode],
-    ["seek-amount-setting",isSeek],["time-labels-setting",isTimeline],
+    ["seek-amount-setting",isSeek],["time-labels-setting",isTimeline],["playback-rate-setting",isTimeline],
     ["volume-bar-setting",isVolumeDial],["control-display-note",!isDial&&!isTimeline]
   ]) document.getElementById(id).hidden=!visible;
   document.getElementById("title-label").textContent=globalMode?t("target.description"):t("track.title");
@@ -195,7 +209,7 @@ function show(){
   document.getElementById("scrolling-settings").hidden=isTimeline;
   for(const [element,key] of displaySettings) element.checked=settings[key]!==false;
   document.getElementById("progress-display-note").hidden=!isDial||settings.showProgress!==false;
-  document.getElementById("seek-settings").hidden=!isSeek&&dialMode.value!=="seek";
+  document.getElementById("seek-settings").hidden=isSeek?isSpeedKey:dialMode.value!=="seek";
   details.textContent=sessions.find(s=>s.id===media.value)?.details??t("metadata.selection.help");
   updateDisplaySummary();
   document.getElementById("action-settings").hidden=false;
@@ -325,6 +339,8 @@ for(const [element,key,value] of [
   [media,"mediaTarget",()=>media.value],
   [audio,"audioTarget",()=>audio.value],
   [global,"globalKeys",()=>global.checked],
+  [speedStep,"speedStep",()=>Number(speedStep.value)],
+  [speedKey,"speedKey",()=>speedKey.value==="adjust"],
   [dialMode,"dialMode",()=>dialMode.value],
   [seekStep,"seekStep",()=>Number(seekStep.value)],
   [scrollText,"scrollText",()=>scrollText.checked],

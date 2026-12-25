@@ -12,7 +12,7 @@ async function openDeck(t) {
   return openPanel(simulator.url);
 }
 
-test("the real SDK registers, gets global settings, and renders all manifest actions across key changes", async t => {
+test("the real SDK registers, gets global settings, and renders all manifest actions on the full XL layout", async t => {
   const {frames, wait, send, context} = await openDeck(t);
   const {uuid} = await wait("registerPlugin");
   assert.equal(frames[0].message.event, "registerPlugin");
@@ -23,12 +23,11 @@ test("the real SDK registers, gets global settings, and renders all manifest act
   const settings = await wait("didReceiveGlobalSettings", null, m => m.id === request.id);
   assert.deepEqual(settings.payload.settings, {chromeBridgeEnabled:false, icueBridgeEnabled:false});
   const device = await wait("deviceDidConnect");
-  assert.equal(device.deviceInfo.type, 7);
-  assert.deepEqual(device.deviceInfo.size, {columns:4, rows:2});
+  assert.equal(device.deviceInfo.type, 13);
+  assert.deepEqual(device.deviceInfo.size, {columns:9, rows:4});
 
   for (const action of manifest.Actions) {
     const name = action.UUID.split(".").at(-1);
-    if (name === "volume-up" || name === "volume-down") continue;
     const appeared = await wait("willAppear", name);
     assert.equal(appeared.action, action.UUID);
     assert.equal(appeared.device, device.device);
@@ -46,25 +45,28 @@ test("the real SDK registers, gets global settings, and renders all manifest act
   }
   assert.equal((await wait("setTitle", "play-pause")).payload.title, "");
   assert.equal((await wait("setFeedbackLayout", "volume-dial")).payload.layout, "layouts/volume-dial.json");
-  const stale = context("seek-forward");
-  send("switchKeys", {mode:"volume"});
-  assert.equal((await wait("willDisappear", "seek-forward")).context, stale);
-  await wait("setImage", "volume-down");
-  await wait("setImage", "volume-up");
+  const initialKeys = frames.filter(f => f.message.event === "willAppear" && f.message.payload.controller === "Keypad");
+  assert.equal(initialKeys.length, 36);
+  assert.equal(new Set(initialKeys.map(f => JSON.stringify(f.message.payload.coordinates))).size, 36);
+  assert.equal(initialKeys.filter(f => f.message.payload.settings.speedKey).length, 4);
+  assert.equal(new Set(initialKeys.map(f => f.target)).size, 36);
+  await Promise.all(initialKeys.map(f => wait("setImage", f.target)));
   assert.deepEqual(new Set(frames.filter(f => f.message.event === "willAppear").map(f => f.message.action)),
     new Set(manifest.Actions.map(a => a.UUID)));
-  const start = send("keyDown", {context:stale});
-  send("keyDown", {context:context("volume-up")});
+  const start = send("keyDown", {context:context("volume-up")});
   send("keyUp", {context:context("volume-up")});
   await wait("setFeedback", "volume-dial", m => m.payload.value === "44%", start);
-  assert.ok(!frames.slice(start).some(f => f.message.context === stale));
   send("disconnect");
   await wait("deviceDidDisconnect");
-  assert.equal(frames.filter(f => f.message.event === "willDisappear").length, 14);
+  assert.equal(frames.filter(f => f.message.event === "willDisappear").length, 42);
   const oldKey = context("play-pause");
   const reconnect = send("connect");
   await wait("setImage", "play-pause", () => true, reconnect);
   assert.notEqual(context("play-pause"), oldKey);
+  const stale = send("keyDown", {context:oldKey});
+  send("keyDown", {context:context("play-pause")});
+  await wait("keyDown", "play-pause", () => true, stale);
+  assert.ok(!frames.slice(stale).some(f => f.message.context === oldKey));
   assert.equal(frames.filter(f => f.message.event === "registerPlugin").length, 1);
 });
 
@@ -77,8 +79,8 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
   const start = send("keyDown", {context:context(play), payload:{settings:{globalKeys:true}}});
   send("keyUp", {context:context(play)});
   const pressed = await wait("keyDown", play);
-  assert.deepEqual(pressed.payload, {controller:"Keypad", coordinates:{column:1,row:0},
-    resources:{}, settings:{}, isInMultiAction:false});
+  assert.deepEqual(pressed.payload, {controller:"Keypad", coordinates:{column:4,row:3},
+    resources:{}, settings:{mediaTarget:"demo-0"}, isInMultiAction:false});
   await wait("keyUp", play);
   await wait("setFeedback", now, m => m.payload.status === "Playing", start);
   assert.notEqual((await wait("setImage", play, () => true, start)).payload.image, initial.payload.image);
@@ -98,7 +100,7 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
   assert.deepEqual(frames.slice(invalid).filter(f => f.direction === "toPlugin" && f.message.context)
     .map(f => f.message.event), ["dialRotate"]);
   const dial = await wait("dialRotate", volume);
-  assert.deepEqual(dial.payload, {controller:"Encoder", coordinates:{column:1,row:0},
+  assert.deepEqual(dial.payload, {controller:"Encoder", coordinates:{column:4,row:0},
     resources:{}, settings:{}, pressed:true, ticks:3});
   send("dialDown", {context:context(volume)});
   send("dialUp", {context:context(volume)});
@@ -108,7 +110,7 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
 
 test("playback time and the active dial keep advancing between provider samples", async t => {
   const {frames, wait, send, context} = await openDeck(t);
-  const dial = "now-playing-dial", radio = "now-playing-dial #3", time = "playback-time";
+  const dial = "now-playing-dial", radio = "volume-dial XL #1", time = "playback-time";
   const initial = await wait("setFeedback", dial);
   const initialTime = await wait("setImage", time);
   await wait("setFeedback", radio);
@@ -158,15 +160,17 @@ test("consecutive holds advance the selection even before the dial redraws", asy
 
 test("four encoders keep distinct contexts, feedback and saved settings for repeated actions", async t => {
   const {frames, wait, send, context, inspect} = await openDeck(t);
+  await wait("setFeedback", "volume-dial XL #1");
+  const switched = send("switchDevice", {mode:"plus"});
   const names = ["now-playing-dial", "volume-dial", "now-playing-dial #3", "volume-dial #4"];
   const [now, system, radio, app] = names;
-  const slots = await Promise.all(names.map(name => wait("willAppear", name)));
+  const slots = await Promise.all(names.map(name => wait("willAppear", name, () => true, switched)));
   assert.equal(new Set(slots.map(slot => slot.context)).size, 4);
   for (const [column, slot] of slots.entries()) {
     assert.equal(slot.payload.controller, "Encoder");
     assert.deepEqual(slot.payload.coordinates, {column, row:0});
     assert.equal(slot.action, slots[column % 2].action);
-    assert.equal((await wait("setFeedback", names[column])).context, slot.context);
+    assert.equal((await wait("setFeedback", names[column], () => true, switched)).context, slot.context);
   }
   const start = send("touchTap", {context:context(radio), tapPos:[100,90], hold:false});
   await wait("setFeedback", radio, m => m.payload.position === "2:00 / 4:00", start);
@@ -285,6 +289,41 @@ test("headless demo emits a complete trace and shuts down without a browser", as
   assert.equal(await simulator.done, undefined);
   assert.equal(trace[0].message.event, "registerPlugin");
   assert.equal(trace.filter(f => f.message.event === "deviceDidDisconnect").length, 1);
-  assert.equal(trace.filter(f => f.message.event === "willDisappear").length, 14);
+  assert.equal(trace.filter(f => f.message.event === "willDisappear").length, 42);
   assert.ok(!trace.some(f => f.message.event === "showAlert"));
+});
+
+test("simulated speed keys and dial update the paused timeline and playback-time resets it", async t => {
+  const {frames, wait, context, send, inspect} = await openDeck(t);
+  const dial = "now-playing-dial", time = "playback-time", key = "rate-up";
+  const press = name => {
+    const start = send("keyDown", {context:context(name)});
+    send("keyUp", {context:context(name)});
+    return start;
+  };
+  const original = await wait("setImage", time);
+  await wait("setImage", key);
+  await wait("setFeedback", dial);
+  (await inspect(dial)).post("setSettings", {dialMode:"rate", speedStep:0.1});
+  const mode = await wait("setFeedback", dial, m => m.payload.volume !== "±5s");
+  assert.equal(mode.payload.volume, "1×");
+  const turn = send("dialRotate", {context:context(dial), ticks:2, pressed:false});
+  await wait("setFeedback", dial, m => m.payload.volume === "1.2×", turn);
+  await wait("setImage", time, m => m.payload.image !== original.payload.image, turn);
+  await wait("setFeedback", dial, m => m.payload.volume === "0.95×", press("rate-down"));
+  await wait("setFeedback", dial, m => m.payload.volume === "1.2×", press(key));
+  const start = frames.length;
+  (await inspect(key)).post("setSettings", {speedKey:true, speedStep:0.05});
+  await wait("didReceiveSettings", key, m => m.payload.settings.speedStep === 0.05, start);
+  send("disconnect");
+  const speed = send("connect");
+  assert.equal((await wait("willAppear", key, () => true, speed)).payload.settings.speedStep, 0.05);
+  await wait("setImage", key, () => true, speed);
+  await wait("setImage", time, () => true, speed);
+  await wait("setFeedback", dial, m => m.payload.volume === "1.2×", speed);
+  await wait("setFeedback", dial, m => m.payload.volume === "1.25×", press(key));
+  const reset = press(time);
+  await wait("setFeedback", dial, m => m.payload.volume === "1×", reset);
+  await wait("setImage", time, m => m.payload.image === original.payload.image, reset);
+  assert.ok(!frames.some(f => f.message?.event === "showAlert"));
 });

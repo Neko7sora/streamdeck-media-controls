@@ -490,6 +490,34 @@ mod system {
             "next" if c.IsNextEnabled()? => session.TrySkipNextAsync()?.join()?,
             "previous" if c.IsPreviousEnabled()? => session.TrySkipPreviousAsync()?.join()?,
             "stop" if c.IsStopEnabled()? => session.TryStopAsync()?.join()?,
+            "rate-reset" if c.IsPlaybackRateEnabled()? => {
+                session.TryChangePlaybackRateAsync(1.0)?.join()?
+            }
+            "rate" if c.IsPlaybackRateEnabled()? => {
+                let ticks = v["ticks"]
+                    .as_i64()
+                    .filter(|n| *n != 0 && (-40..=40).contains(n))
+                    .ok_or("Invalid speed adjustment")?;
+                let rate = session.GetPlaybackInfo()?.PlaybackRate()?.Value()?;
+                if !rate.is_finite() || rate <= 0.0 {
+                    return Err("Playback speed unavailable".into());
+                }
+                let step = match v.get("step_hundredths") {
+                    None => 25,
+                    Some(value) => value
+                        .as_i64()
+                        .filter(|n| matches!(*n, 5 | 10 | 20 | 25 | 50 | 100))
+                        .ok_or("Invalid speed step")?,
+                };
+                let current = (rate * 100.0).round();
+                let base = if current <= 10.0 && step > 10 {
+                    0.0
+                } else {
+                    current
+                };
+                let next = (base + (ticks * step) as f64).clamp(10.0, 1000.0) / 100.0;
+                session.TryChangePlaybackRateAsync(next)?.join()?
+            }
             "seek" if c.IsPlaybackPositionEnabled()? => {
                 let sec = v["position"]
                     .as_f64()

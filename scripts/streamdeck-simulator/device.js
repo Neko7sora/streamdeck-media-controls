@@ -7,7 +7,7 @@ export function createDevice(setView) {
   const canvas = $("model"), help = $("help");
   const stage = $("stage");
   const hint = help.textContent;
-  const plusImage = $("front").getAttribute("src");
+  const xlImage = $("front").getAttribute("src");
   let geometry = plus;
   let {width, height} = geometry;
 
@@ -19,7 +19,7 @@ export function createDevice(setView) {
     geometry = large ? xl : plus;
     ({width, height} = geometry);
     stage.classList.toggle("xl", large);
-    $("front").src = large ? "/xl.webp" : plusImage;
+    $("front").src = large ? xlImage : "/plus.webp";
     canvas.setAttribute("aria-label", large ? "Stream Deck + XL の3Dモデル" : "Stream Deck + の3Dモデル");
   }
 

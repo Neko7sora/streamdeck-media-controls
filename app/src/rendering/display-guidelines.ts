@@ -20,3 +20,9 @@ export function isSeekTouch(x:number,y:number):boolean {
   const [left,top,width,height]=SEEK_TOUCH_RECT;
   return x>=left&&x<left+width&&y>=top&&y<top+height;
 }
+
+// Keep both rasterizers aligned above the progress bar at y=128.
+export function playbackTimeLayout(rowCount:number,withRate:boolean) {
+  if(!withRate) return {rateTop:0,firstTop:rowCount===2?8:35,spacing:58};
+  return {rateTop:rowCount===0?51:rowCount===1?17:4,firstTop:rowCount===2?32:53,spacing:47};
+}

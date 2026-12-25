@@ -68,11 +68,11 @@ export async function runDemo(url) {
     await wait("setFeedback", volume, m => m.payload.value === "44%");
     send("touchTap", {context:context(now), tapPos:[100,90], hold:false});
     await wait("setFeedback", now, m => m.payload.position === "2:00 / 4:00");
-    const radio = "now-playing-dial #3", app = "volume-dial #4";
+    const radio = "volume-dial XL #1", app = "volume-dial XL #2";
     await wait("setFeedback", radio);
     await wait("setFeedback", app);
-    send("dialRotate", {context:context(radio), ticks:1, pressed:false});
-    await wait("setFeedback", radio, m => m.payload.position === "0:41 / 4:00");
+    send("dialRotate", {context:context(radio), ticks:-1, pressed:false});
+    await wait("setFeedback", radio, m => m.payload.value === "98%");
     send("dialRotate", {context:context(app), ticks:-1, pressed:false});
     await wait("setFeedback", app, m => m.payload.value === "78%");
     const {post} = await inspect(now);
@@ -80,7 +80,6 @@ export async function runDemo(url) {
     await wait("setFeedback", now, m => m.payload.volume === "±10s");
     send("closeInspector");
     await wait("propertyInspectorDidDisappear", now);
-    send("switchKeys", {mode:"volume"});
     await wait("setImage", "volume-up");
     await wait("setImage", "volume-down");
     send("disconnect");
