@@ -321,6 +321,23 @@ try {
   await button("volume-dial XL #2 タッチ").getByText("80%").waitFor();
   await system.getByText("42%").waitFor();
   assert.equal((await message()).payload.coordinates.column, 1);
+  // Sample the cover above the text and clear of the control icon.
+  const waitForCover = async color => {
+    const key = button("play-pause");
+    await page.waitForFunction(([key, color]) => {
+      const img = key.querySelector("img");
+      if (!img?.naturalWidth) return false;
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const [red, , blue] = ctx.getImageData(80, 8, 1, 1).data;
+      return color === "purple" ? blue > red + 50 : red > blue + 50;
+    }, [await key.elementHandle(), color]);
+  };
+  await waitForCover("purple");
+  await button("next").click();
+  await waitForCover("red");
+  await button("previous").click();
+  await waitForCover("purple");
   assert.deepEqual(errors, []);
   console.log("Stream Deck simulator: Plus and Plus XL CAD views, zoom, four and six encoders, live inspector, reconnect, mobile and WebGL fallback OK");
 } finally {
