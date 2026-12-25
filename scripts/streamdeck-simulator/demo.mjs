@@ -13,7 +13,10 @@ export async function openPanel(url) {
 
   // The SDK renders actions concurrently. Keep replies received while waiting for another action.
   async function wait(event, target, condition = () => true, after = 0) {
-    const signal = AbortSignal.timeout(10000);
+    // A cold XL render queues 36 keys and six dials alongside other CI tests.
+    // Keep the shorter deadline for replies to gestures and reconnects.
+    const initialRender = after === 0 && (event === "setImage" || event === "setFeedback");
+    const signal = AbortSignal.timeout(initialRender ? 30_000 : 10_000);
     for (;;) {
       const frame = frames.slice(after).find(f => f.message?.event === event &&
         (!target || f.target === target) && condition(f.message));
@@ -21,8 +24,9 @@ export async function openPanel(url) {
       if (panel.readyState !== WebSocket.OPEN) throw new Error("Simulator panel disconnected");
       try { await once(panel, "message", {signal}); }
       catch (error) {
-        const last = frames.slice(-10).map(f => f.message?.event).join(", ");
-        throw new Error(`Missing ${event} for ${target}. Last frames: ${last}`, {cause:error});
+        const replies = frames.slice(after).filter(f => f.direction === "fromPlugin");
+        const last = frames.slice(-10).map(f => [f.message?.event, f.target].filter(Boolean).join(" ")).join(", ");
+        throw new Error(`Missing ${event} for ${target}. Plugin replies: ${replies.length}. Last frames: ${last}`, {cause:error});
       }
     }
   }
