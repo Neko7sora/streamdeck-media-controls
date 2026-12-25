@@ -2,6 +2,7 @@ import {readFile, writeFile, mkdir, copyFile, cp} from "node:fs/promises";
 import {resolve, join} from "node:path";
 import {transform} from "esbuild";
 import {buildUI} from "../streamdeck-simulator/build-ui.mjs";
+import {tracks} from "../streamdeck-simulator/demo-tracks.mjs";
 import {build as buildAstro} from "astro";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -83,6 +84,10 @@ await buildUI(join(simulator, "panel.jsx"), join(output, "simulator.js"), {
       builder.onResolve({filter:/\/(native-client|windows-media)\.js$/}, () => ({path:join(simulator, "media.mjs")}));
       builder.onResolve({filter:/\/(artwork|control-image|playback-time-image|scrolling-text)\.js$/}, local("render.js"));
       builder.onResolve({filter:/^site-assets$/}, () => ({path:"site-assets", namespace:"website"}));
+      // Generate the covers in Node and embed only the resulting track data.
+      builder.onLoad({filter:/[\\/]demo-tracks\.mjs$/}, () => ({
+        contents:JSON.stringify({tracks}), loader:"json"
+      }));
       builder.onLoad({filter:/.*/, namespace:"website"}, () => ({
         contents:`export const artwork=${JSON.stringify(artwork)}, icons=${JSON.stringify(icons)}, inspectorHtml=${JSON.stringify(inspectorHtml)};`
       }));
