@@ -81,6 +81,30 @@ test('browser seeks stay within both the timeline and the reported ranges',()=>{
  assert.throws(()=>seekPosition({...browser,browser_media:{seekable_ranges:[[120,150]]}},100),/unavailable/);
 });
 
+test('a tick following a tap in a gap starts from the snapped position',async()=>{
+ const seeking=new MediaSeeking(),sent=[],gate=Promise.withResolvers();
+ const browser={...media,source:'chrome',browser_media:{seekable_ranges:[[10,30],[60,110]]}};
+ const send=async position=>{sent.push(position);await gate.promise;};
+ const tap=seeking.seekTo('dial',browser,50,send,10000);
+ const tick=seeking.seekBy('dial',browser,5,send,10001);
+ assert.deepEqual(sent,[60]);
+ gate.resolve();
+ await Promise.all([tap,tick]);
+ assert.deepEqual(sent,[60,65]);
+ await seeking.seekTo('dial',browser,40,send,10002);
+ await seeking.seekBy('back',browser,-5,send,10003);
+ assert.deepEqual(sent.slice(2),[30,25]);
+});
+
+test('a single reverse tick moves away from the actual seekable limits',async()=>{
+ const seeking=new MediaSeeking(),sent=[],send=async position=>{sent.push(position);};
+ const browser={...media,source:'chrome',browser_media:{seekable_ranges:[[0,5],[20,90],[115,120]]}};
+ for(const [index,delta] of [200,-5,-200,5].entries()) {
+  await seeking.seekBy('dial',browser,delta,send,10000+index);
+ }
+ assert.deepEqual(sent,[90,85,20,25]);
+});
+
 test('small ticks accumulate across browser seek gaps without repeating the same command',async()=>{
  const dial=new MediaSeeking(),sent=[],send=async p=>{sent.push(p);};
  const browser={...media,source:'chrome',timeline:{...media.timeline,position_sec:30},
