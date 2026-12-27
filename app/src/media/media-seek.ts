@@ -6,8 +6,7 @@ export function trackIdentity(media: MediaItem): string {
     media.source === "chrome" ? media.browser_media?.target_id : undefined]);
 }
 
-/** Clamp to the provider's actual seekable ranges, including gaps in browser media. */
-export function seekPosition(media: MediaItem | null, position: number): number {
+function resolveSeek(media: MediaItem | null, position: number) {
   const t = media?.timeline;
   if (!media?.controls?.seek || !Number.isFinite(position) || t?.min_seek_sec == null ||
       t.max_seek_sec == null || !Number.isFinite(t.min_seek_sec) || !Number.isFinite(t.max_seek_sec) ||
@@ -15,11 +14,23 @@ export function seekPosition(media: MediaItem | null, position: number): number 
   const ranges = media.source === "chrome" && media.browser_media?.seekable_ranges?.length
     ? media.browser_media.seekable_ranges : [[t.min_seek_sec, t.max_seek_sec]];
   let nearest = NaN;
+  let first = Infinity;
+  let last = -Infinity;
   for (const [start, end] of ranges) {
+    if (!(start <= end && end >= t.min_seek_sec && start <= t.max_seek_sec)) continue;
+    first = Math.min(first, start);
+    last = Math.max(last, end);
     nearest = mediaCore.nearest(nearest, position, t.min_seek_sec, t.max_seek_sec, start, end);
   }
   if (!Number.isFinite(nearest)) throw new Error("Seek unavailable");
-  return nearest;
+  // Accumulate small steps through inner gaps, but discard overshoot at either outer edge.
+  const target = mediaCore.clamp(position, Math.max(first, t.min_seek_sec), Math.min(last, t.max_seek_sec));
+  return {destination: nearest, target};
+}
+
+/** Clamp to the provider's actual seekable ranges, including gaps in browser media. */
+export function seekPosition(media: MediaItem | null, position: number): number {
+  return resolveSeek(media, position).destination;
 }
 
 type PendingSeek = {
@@ -68,16 +79,15 @@ export class MediaSeeking {
       state = {control, track, sample, target: position, destination: position, touched: now};
     }
     const requested = relative ? state.target + value : value;
-    const destination = seekPosition(media, requested);
+    const {destination, target} = resolveSeek(media, requested);
     state.control = control;
     this.pending.set(session, state);
     // A sample already seen during this gesture must not reset the accumulated
     // target after the in-flight command completes.
     state.sample = sample;
     state.destination = destination;
-    // Keep accumulated time inside a gap so small ticks can reach the next range.
-    // Only the outer bounds discard overshoot, allowing an immediate reversal.
-    state.target = mediaCore.clamp(requested, media.timeline!.min_seek_sec!, media.timeline!.max_seek_sec!);
+    // A tap starts a new gesture at the reachable position, even if it landed in a gap.
+    state.target = relative ? target : destination;
     state.touched = now;
     if (state.running) return state.running;
     if (state.sent === destination) return;
