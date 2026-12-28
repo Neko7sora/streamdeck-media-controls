@@ -1,5 +1,19 @@
 # リリース履歴
 
+## 1.1.2
+
+Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
+
+- 対応する Windows アプリと Chrome 拡張 1.1.2 で、キーや Now Playing + ダイヤルから再生速度を変更できます。「再生時間」キーを押すと等速に戻ります。
+- 進捗バーをタップした直後や再生範囲の端で続けてシークしたときに、移動先がずれる問題を修正しました。
+- 複数のメディアがある場合に再生中のものを優先し、曲の切り替えが画面に反映されるまでの時間を短縮しました。
+
+### Chrome 拡張の配布状況
+
+Chrome 拡張 1.1.2 を公開しました。再生速度の変更に対応し、サイトが Media Session の操作を再登録した際に曲送りの可否が正しく反映されるようになりました。
+
+1.1.1 以降では、前の曲・次の曲の操作に対応するサイトで、Chrome の Media Session を通じて曲を切り替えられます。macOS での連携にはプラグインと拡張の両方で 1.1.0 以降が必要です。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
+
 ## 1.1.1
 
 Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。[Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc)
@@ -7,10 +21,6 @@ Windows x64 版と macOS 版（Apple Silicon／Intel）を公開しました。[
 - 再生時間を表示するキーと、指定した秒数だけ前後に移動するキーを追加しました。再生コントロールに表示する項目も個別に選べます。
 - キーとダイヤルを交互に使ったときのシーク位置のずれ、長押しの取りこぼし、進捗バーの表示とタップ位置のずれを修正しました。
 - macOS で再生状態の取得中に操作が遅れる問題と、一時停止中にシーク量がリセットされる問題を修正しました。
-
-### Chrome 拡張の配布状況
-
-Chrome 拡張 1.1.1 を公開しました。前の曲・次の曲の操作に対応するサイトで、Chrome の Media Session を通じて曲を切り替えられます。macOS での連携にはプラグインと拡張の両方で 1.1.0 以降が必要です。[Chrome Web Store](https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa)
 
 ## 1.1.0
 

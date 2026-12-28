@@ -1,6 +1,6 @@
 # Media Controls setup
 
-Media Controls 1.1.1 supports Windows 11 or later (x64) and macOS 13 or later (Apple silicon or Intel). It requires Stream Deck 7.1 or later. Dial actions require Stream Deck +.
+Media Controls 1.1.2 supports Windows 11 or later (x64) and macOS 13 or later (Apple silicon or Intel). It requires Stream Deck 7.1 or later. Dial actions require Stream Deck +.
 
 1. Install Media Controls from the [Elgato Marketplace](https://marketplace.elgato.com/product/media-controls-c3009ed3-da9b-44ea-8edb-81db01b81ecc).
 2. Add a Media Controls action to a key or dial in the Stream Deck app.
@@ -29,6 +29,8 @@ The companion extension adds browser media information and direct controls for a
 3. In a Media Controls action's settings, open **Setup Chrome integration**, paste the ID and click **Register Chrome integration**. This installs a per-user host for the specified ID. The plugin uses Stream Deck's bundled Node.js and registers the host with your normal user permissions.
 4. In the extension's options, turn on **Enable sending from the browser** and save. Confirm that the extension shows **Connected to Stream Deck**.
 5. Reload any media pages that were already open, start playback and select the browser session in the action settings.
+
+Use the speed keys or turn Now Playing + in playback speed mode to adjust speed in supported Windows apps or with Chrome extension 1.1.2. Press Playback Time to reset to 1×.
 
 Direct Chrome controls support play, pause, stop and seek where available. With Chrome extension 1.1.1 or later, Previous Track and Next Track work on sites that register the corresponding Media Session actions. Web Audio-only players, closed Shadow DOM and inaccessible frames are unsupported. Windows volume actions apply to the system or an app. When a track title is missing, the key or dial shows the page title if available.
 

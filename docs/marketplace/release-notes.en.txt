@@ -1,11 +1,9 @@
-Media Controls 1.1.1
+Media Controls 1.1.2
 
-The new Playback Time key shows elapsed time, duration and progress. Use the new Seek Backward and Seek Forward keys to move by a configurable number of seconds. Choose which details appear on your playback controls.
+Adjust playback speed with the new speed keys or turn the Now Playing + dial in playback speed mode. Press Playback Time to return to normal speed. Speed controls work with supported Windows apps and Chrome extension 1.1.2.
 
-Seeking now stays in sync when you switch between keys and dials. This update also fixes missed long presses and aligns taps with the progress bar.
+Repeated seeks now use the position reached after tapping the progress bar or reaching a playback limit. Media Controls prioritizes active playback and displays track changes sooner.
 
-On macOS, controls respond faster while playback status refreshes, and repeated seeks keep their position while paused.
-
-With Chrome extension 1.1.1, you can skip to the previous or next track on sites that support these Media Session actions.
+Chrome extension 1.1.2 also updates Previous Track and Next Track availability when a site registers its Media Session actions again.
 
 Requires Stream Deck 7.1 or later on Windows 11 or later (x64) or macOS 13 or later. Chrome integration is optional.
