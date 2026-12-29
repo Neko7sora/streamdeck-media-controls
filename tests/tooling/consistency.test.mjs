@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {checkMetadata,documentProblems} from '../../scripts/check-consistency.mjs';
 
 const metadata=()=>{
@@ -9,7 +8,7 @@ const metadata=()=>{
 };
 
 test('shared release metadata rejects drift across lockfile, manifests and review record',()=>{
-  assert.doesNotThrow(()=>checkMetadata(...metadata()));
+  expect(()=>checkMetadata(...metadata())).not.toThrow();
   for(const change of [
     values=>{values[1].version='0.9.0';},
     values=>{values[1].packages[''].dependencies.runtime='^2.0.0';},
@@ -24,16 +23,16 @@ test('shared release metadata rejects drift across lockfile, manifests and revie
     values=>{values[0].volta.node='24.1.0';}
   ]) {
     const values=metadata();change(values);
-    assert.throws(()=>checkMetadata(...values));
+    expect(()=>checkMetadata(...values)).toThrow();
   }
 });
 
 test('document references report broken local links and unknown npm commands',()=>{
   const source='[Guide](guide.md#setup) [Missing](missing.md) [Space](a%20b.md) [Web](https://example.test/) [Anchor](#setup)\n`npm run check` `npm run typo`';
   const problems=documentProblems('/repo/README.md',source,{check:'node check.mjs'},path=>!path.endsWith('missing.md'));
-  assert.equal(problems.length,2);
-  assert.match(problems[0],/Missing document link: .*missing\.md/);
-  assert.match(problems[1],/Unknown npm script: .*typo/);
-  assert.deepEqual(documentProblems('/repo/README.md','```markdown\n[Example](not-a-real-file.md)\n```',{},()=>false),[]);
-  assert.match(documentProblems('/repo/README.md','```sh\nnpm run missing\n```',{})[0],/Unknown npm script/);
+  expect(problems.length).toBe(2);
+  expect(problems[0]).toMatch(/Missing document link: .*missing\.md/);
+  expect(problems[1]).toMatch(/Unknown npm script: .*typo/);
+  expect(documentProblems('/repo/README.md','```markdown\n[Example](not-a-real-file.md)\n```',{},()=>false)).toStrictEqual([]);
+  expect(documentProblems('/repo/README.md','```sh\nnpm run missing\n```',{})[0]).toMatch(/Unknown npm script/);
 });

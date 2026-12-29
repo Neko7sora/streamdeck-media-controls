@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {test} from "node:test";
+import {expect, test} from "vitest";
 import {gunzipSync} from "node:zlib";
 
 test("Plus XL has both outer side walls between the front plate and rear bevel", () => {
@@ -26,6 +25,6 @@ test("Plus XL has both outer side walls between the front plate and rear bevel",
         if (edges.every(n => n > 0) || edges.every(n => n < 0)) missing.delete(y);
       }
     }
-    assert.deepEqual([...missing], [], `Missing wall on X side ${side}`);
+    expect([...missing], `Missing wall on X side ${side}`).toStrictEqual([]);
   }
 });

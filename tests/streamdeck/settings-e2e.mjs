@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import {chromium} from 'playwright';
 import {fileURLToPath} from 'node:url';
 
@@ -22,7 +22,7 @@ try {
       };
     });
     await page.goto(settingsPage.href);
-    assert.equal(await page.locator('#icue-settings').count(),noIcue?0:1);
+    expect(await page.locator('#icue-settings').count()).toBe(noIcue?0:1);
     await page.evaluate(({language,noIcue})=>{
       window.connectInspector=name=>{
         window.connectElgatoStreamDeckSocket(1234,'context','registerPropertyInspector',JSON.stringify({application:{language}}),JSON.stringify({action:`dev.n7s.media-controls.${name}`,payload:{settings:{},controller:'Keypad'}}));
@@ -34,65 +34,65 @@ try {
         ...(noIcue?{}:{icueIntegration:{enabled:false,ready:true,state:'disabled'}})});
     },{language,noIcue});
     await page.locator('#appearance-settings summary').click();
-    assert.equal(await page.locator('#show-progress').isVisible(),true);
-    assert.equal(await page.locator('#show-dial-info').isVisible(),false);
-    assert.equal(await page.locator('#dial-settings').isVisible(),false);
-    assert.equal(await page.locator('#show-playback-rate').isChecked(),true);
+    expect(await page.locator('#show-progress').isVisible()).toBe(true);
+    expect(await page.locator('#show-dial-info').isVisible()).toBe(false);
+    expect(await page.locator('#dial-settings').isVisible()).toBe(false);
+    expect(await page.locator('#show-playback-rate').isChecked()).toBe(true);
     await page.locator('#show-playback-rate').uncheck();
-    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showPlaybackRate),false);
+    expect(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showPlaybackRate)).toBe(false);
     await page.locator('#show-progress').focus();await page.keyboard.press('Space');
-    assert.equal(await page.locator('#show-progress').isChecked(),false);
-    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showProgress),false);
+    expect(await page.locator('#show-progress').isChecked()).toBe(false);
+    expect(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.showProgress)).toBe(false);
     await page.locator('#chrome-setup-link').click();
     await page.locator('#setup-guide').click();
     const help=await page.evaluate(()=>window.sent.at(-1));
-    assert.equal(help.event,'openUrl');
-    assert.equal(help.payload.url,new URL('https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/faq.ja.md#chrome-連携').href);
-    assert.equal(await page.locator('#chrome-enabled').isEnabled(),true);
-    assert.equal(await page.locator('#chrome-extension-id').inputValue(),'a'.repeat(32));
+    expect(help.event).toBe('openUrl');
+    expect(help.payload.url).toBe(new URL('https://github.com/Neko7sora/streamdeck-media-controls/blob/main/docs/faq.ja.md#chrome-連携').href);
+    expect(await page.locator('#chrome-enabled').isEnabled()).toBe(true);
+    expect(await page.locator('#chrome-extension-id').inputValue()).toBe('a'.repeat(32));
     await page.locator('#chrome-enabled').focus();await page.keyboard.press('Space');
     const request=await page.evaluate(()=>sent.at(-1).payload);
-    assert.equal(request.request,'setChromeIntegration');assert.equal(request.enabled,false);
-    assert.equal(await page.locator('#register-chrome').isDisabled(),true);
+    expect(request.request).toBe('setChromeIntegration');expect(request.enabled).toBe(false);
+    expect(await page.locator('#register-chrome').isDisabled()).toBe(true);
     await page.evaluate(requestId=>receive({response:'chromeIntegration',requestId,chromeIntegration:{enabled:false,ready:true,state:'disabled',extensionId:'a'.repeat(32)},chromeConnection:{state:'unavailable'}}),request.requestId);
-    assert.equal(await page.locator('#chrome-enabled').isChecked(),false);
-    assert.equal(await page.locator('#chrome-connection').getAttribute('data-state'),'disabled');
+    expect(await page.locator('#chrome-enabled').isChecked()).toBe(false);
+    expect(await page.locator('#chrome-connection').getAttribute('data-state')).toBe('disabled');
     await page.locator('#chrome-extension-id').fill('b'.repeat(32));
     await page.locator('#chrome-extension-id').press('Enter');
     const register=await page.evaluate(()=>sent.at(-1).payload);
-    assert.equal(register.request,'registerChromeHost');assert.equal(register.extensionId,'b'.repeat(32));
+    expect(register.request).toBe('registerChromeHost');expect(register.extensionId).toBe('b'.repeat(32));
     await page.evaluate(requestId=>receive({response:'chromeHostRegistration',requestId,status:'registered',message:'OK',chromeIntegration:{enabled:true,ready:true,state:'running',extensionId:'b'.repeat(32)},chromeConnection:{state:'disconnected'}}),register.requestId);
-    assert.equal(await page.locator('#chrome-enabled').isChecked(),true);
-    assert.equal(await page.locator('#chrome-enabled').isEnabled(),true);
+    expect(await page.locator('#chrome-enabled').isChecked()).toBe(true);
+    expect(await page.locator('#chrome-enabled').isEnabled()).toBe(true);
     for(const width of [280,320,420]) {
       await page.setViewportSize({width,height:900});
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${language} ${width}: horizontal overflow`);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${language} ${width}: horizontal overflow`).toBe(true);
     }
     if(process.argv.includes('--screenshot')&&language==='ja') {
       await page.setViewportSize({width:360,height:1100});
       await page.locator('#chrome-setup').screenshot({path:fileURLToPath(new URL('../.generated/chrome-settings.png',import.meta.url))});
     }
     await page.evaluate(()=>window.connectInspector('playback-time'));
-    assert.match(await page.locator('#target-note').textContent(),/1[倍×]/);
+    expect(await page.locator('#target-note').textContent()).toMatch(/1[倍×]/);
     await page.evaluate(()=>window.connectInspector('seek-forward'));
-    assert.equal(await page.locator('#seek-step').inputValue(),'5');
-    assert.equal(await page.locator('#dial-mode').isVisible(),false);
+    expect(await page.locator('#seek-step').inputValue()).toBe('5');
+    expect(await page.locator('#dial-mode').isVisible()).toBe(false);
     await page.locator('#speed-key').selectOption('adjust');
-    assert.equal(await page.locator('#seek-step').isVisible(),false);
+    expect(await page.locator('#seek-step').isVisible()).toBe(false);
     await page.locator('#speed-step').selectOption('0.1');
-    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.speedStep),0.1);
+    expect(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.speedStep)).toBe(0.1);
     await page.locator('#speed-key').selectOption('seek');
-    assert.equal(await page.locator('#speed-step').isVisible(),false);
+    expect(await page.locator('#speed-step').isVisible()).toBe(false);
     await page.locator('#seek-step').selectOption('10');
-    assert.equal(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.seekStep),10);
+    expect(await page.evaluate(()=>sent.findLast(message=>message.event==='setSettings').payload.seekStep)).toBe(10);
     await page.evaluate(()=>window.connectInspector('now-playing-dial'));
-    assert.equal(await page.locator('#dial-press').count(),0);
+    expect(await page.locator('#dial-press').count()).toBe(0);
     await page.locator('#hide-all').click();
-    assert.equal(await page.locator('#show-pip').isChecked(),false);
-    assert.equal(await page.locator('#show-progress').isChecked(),false);
+    expect(await page.locator('#show-pip').isChecked()).toBe(false);
+    expect(await page.locator('#show-progress').isChecked()).toBe(false);
     await page.locator('#show-all').click();
-    assert.equal(await page.locator('#show-pip').isChecked(),true);
-    assert.deepEqual(errors,[]);
+    expect(await page.locator('#show-pip').isChecked()).toBe(true);
+    expect(errors).toStrictEqual([]);
     await page.close();
   }
   console.log(`Settings Chromium (${noIcue?'without iCUE':'full plugin'}): Japanese/English, keyboard disconnect, registration, display controls and widths 280/320/420 passed.`);

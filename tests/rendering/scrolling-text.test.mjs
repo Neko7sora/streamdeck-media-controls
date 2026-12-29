@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test, vi} from 'vitest';
 import sharp from 'sharp';
 import {load} from '../support/load.mjs';
 const {ScrollingText}=await load('rendering/scrolling-text');
@@ -13,23 +12,23 @@ test('short and empty text stay still without enabling the animation clock',asyn
  const scrolling=new ScrollingText(),wide={...style,width:188};
  const a=await scrolling.frame('key','title',' Hello\nworld ',wide,'A',0);
  const b=await scrolling.frame('key','title',' Hello\nworld ',wide,'A',50000);
- assert.equal(a.distance,0);assert.equal(a.image,b.image);assert.equal(scrolling.active,false);
+ expect(a.distance).toBe(0);expect(a.image).toBe(b.image);expect(scrolling.active).toBe(false);
  const empty=await pixels((await scrolling.frame('key','artist','',style,'A',0)).image);
- assert.equal(empty.info.width,style.width);assert.equal(empty.info.height,style.height);
- assert.ok(empty.data.every(value=>value===0));
+ expect(empty.info.width).toBe(style.width);expect(empty.info.height).toBe(style.height);
+ expect(empty.data.every(value=>value===0)).toBeTruthy();
 });
 
 test('long text holds both ends and reaches the entire suffix before looping',async()=>{
  const scrolling=new ScrollingText();
  const frame=now=>scrolling.frame('dial','title',text,style,'A',now);
  const first=await frame(0);
- assert.ok(first.distance>30);assert.equal(first.offset,0);assert.equal(scrolling.active,true);
- assert.equal((await frame(HOLD-1)).image,first.image);
+ expect(first.distance>30).toBeTruthy();expect(first.offset).toBe(0);expect(scrolling.active).toBe(true);
+ expect((await frame(HOLD-1)).image).toBe(first.image);
  const end=HOLD+first.distance/SPEED*1000;
  const last=await frame(end+1);
- assert.equal(last.offset,first.distance);
- assert.equal((await frame(end+HOLD-1)).image,last.image);
- assert.equal((await frame(end+HOLD+1)).image,first.image);
+ expect(last.offset).toBe(first.distance);
+ expect((await frame(end+HOLD-1)).image).toBe(last.image);
+ expect((await frame(end+HOLD+1)).image).toBe(first.image);
 });
 
 test('animation wakes only the display whose next pixel offset changed, including after a hold',async()=>{
@@ -38,19 +37,19 @@ test('animation wakes only the display whose next pixel offset changed, includin
  const first=await frame(0);
  await scrolling.frame('static','title',text,{...style,scroll:false},'A',0);
  const end=HOLD+first.distance/SPEED*1000;
- for(let now=0;now<=HOLD;now+=INTERVAL) assert.equal(scrolling.needsFrame('dial',now),false);
- assert.equal(scrolling.needsFrame('static',HOLD+INTERVAL),false);
- assert.equal(scrolling.needsFrame('dial',HOLD+INTERVAL),true);
+ for(let now=0;now<=HOLD;now+=INTERVAL) expect(scrolling.needsFrame('dial',now)).toBe(false);
+ expect(scrolling.needsFrame('static',HOLD+INTERVAL)).toBe(false);
+ expect(scrolling.needsFrame('dial',HOLD+INTERVAL)).toBe(true);
  await frame(HOLD+INTERVAL);
- assert.equal(scrolling.needsFrame('dial',HOLD+INTERVAL+1),false);
- assert.equal(scrolling.needsFrame('dial',end),true);
+ expect(scrolling.needsFrame('dial',HOLD+INTERVAL+1)).toBe(false);
+ expect(scrolling.needsFrame('dial',end)).toBe(true);
  await frame(end);
- assert.equal(scrolling.needsFrame('dial',end+HOLD-1),false);
- assert.equal(scrolling.needsFrame('dial',end+HOLD+1),true);
+ expect(scrolling.needsFrame('dial',end+HOLD-1)).toBe(false);
+ expect(scrolling.needsFrame('dial',end+HOLD+1)).toBe(true);
  await frame(end+HOLD+1);
- assert.equal(scrolling.needsFrame('dial',end+HOLD+INTERVAL),false);
+ expect(scrolling.needsFrame('dial',end+HOLD+INTERVAL)).toBe(false);
  scrolling.clear('dial');
- assert.equal(scrolling.needsFrame('dial',end+HOLD*2+INTERVAL),false);
+ expect(scrolling.needsFrame('dial',end+HOLD*2+INTERVAL)).toBe(false);
 });
 
 test('turning scrolling off fixes long text at the start and on restarts its hold independently per action',async()=>{
@@ -58,19 +57,19 @@ test('turning scrolling off fixes long text at the start and on restarts its hol
  const frame=(id,scroll,now)=>scrolling.frame(id,'title',text,{...style,scroll},'A',now);
  const first=await frame('one',undefined,0);
  await frame('two',true,0);
- assert.ok((await frame('one',undefined,HOLD+500)).offset>0);
+ expect((await frame('one',undefined,HOLD+500)).offset>0).toBeTruthy();
  const moving=await frame('two',true,HOLD+500);
- assert.ok(moving.offset>0);
+ expect(moving.offset>0).toBeTruthy();
  const stopped=await frame('two',false,HOLD+500);
- assert.equal(stopped.image,first.image);assert.equal(stopped.offset,0);assert.ok(stopped.distance>0);
- assert.equal(scrolling.active,true,'other actions keep animating');
- scrolling.clear('one');assert.equal(scrolling.active,false);
- assert.equal((await frame('two',false,50000)).image,stopped.image);
- assert.equal(scrolling.active,false);
- assert.equal((await frame('two',true,50000)).offset,0);
- assert.equal(scrolling.active,true);
- assert.equal((await frame('two',true,50000+HOLD-1)).offset,0);
- assert.ok((await frame('two',true,50000+HOLD+500)).offset>0);
+ expect(stopped.image).toBe(first.image);expect(stopped.offset).toBe(0);expect(stopped.distance>0).toBeTruthy();
+ expect(scrolling.active, 'other actions keep animating').toBe(true);
+ scrolling.clear('one');expect(scrolling.active).toBe(false);
+ expect((await frame('two',false,50000)).image).toBe(stopped.image);
+ expect(scrolling.active).toBe(false);
+ expect((await frame('two',true,50000)).offset).toBe(0);
+ expect(scrolling.active).toBe(true);
+ expect((await frame('two',true,50000+HOLD-1)).offset).toBe(0);
+ expect((await frame('two',true,50000+HOLD+500)).offset>0).toBeTruthy();
 });
 
 test('successive 10fps frames preserve scroll speed and the same shaped glyphs',async()=>{
@@ -78,35 +77,35 @@ test('successive 10fps frames preserve scroll speed and the same shaped glyphs',
  const frame=now=>scrolling.frame('dial','title',text,style,'A',now);
  const first=await frame(0),next=await frame(HOLD+INTERVAL);
  const step=SPEED*INTERVAL/1000;
- assert.equal(INTERVAL,100);assert.equal(next.offset,step);assert.notEqual(first.image,next.image);
+ expect(INTERVAL).toBe(100);expect(next.offset).toBe(step);expect(first.image).not.toBe(next.image);
  const a=await pixels(first.image),b=await pixels(next.image);
  for(let y=0;y<style.height;y++) {
   const row=y*style.width*4;
-  assert.deepEqual(b.data.subarray(row,row+(style.width-step)*4),a.data.subarray(row+step*4,row+style.width*4));
+  expect(b.data.subarray(row,row+(style.width-step)*4)).toStrictEqual(a.data.subarray(row+step*4,row+style.width*4));
  }
- for(let i=2;i<=20;i++) assert.equal((await frame(HOLD+i*INTERVAL)).offset,i*step);
+ for(let i=2;i<=20;i++) expect((await frame(HOLD+i*INTERVAL)).offset).toBe(i*step);
 });
 
 test('fields and actions have independent clocks; changes and disappearance reset and release animation',async()=>{
  const scrolling=new ScrollingText();
  const frame=(id,field,identity,now)=>scrolling.frame(id,field,text,style,identity,now);
  await frame('one','title','A',0);await frame('one','artist','A',500);await frame('two','title','A',1000);
- assert.equal((await frame('one','title','A',HOLD+500)).offset,15);
- assert.equal((await frame('one','artist','A',HOLD+500)).offset,0);
- assert.equal((await frame('two','title','A',HOLD+500)).offset,0);
- assert.equal((await frame('one','title','B',HOLD+1000)).offset,0);
- scrolling.clear('one');scrolling.clear('two');assert.equal(scrolling.active,false);
+ expect((await frame('one','title','A',HOLD+500)).offset).toBe(15);
+ expect((await frame('one','artist','A',HOLD+500)).offset).toBe(0);
+ expect((await frame('two','title','A',HOLD+500)).offset).toBe(0);
+ expect((await frame('one','title','B',HOLD+1000)).offset).toBe(0);
+ scrolling.clear('one');scrolling.clear('two');expect(scrolling.active).toBe(false);
  const pending=frame('gone','title','A',0);scrolling.clear('gone');await pending;
- assert.equal(scrolling.active,false);
+ expect(scrolling.active).toBe(false);
 });
 
 test('markup, Japanese, combining characters and emoji render as a bounded PNG',async()=>{
  const scrolling=new ScrollingText();
  const frame=await scrolling.frame('dial','title','<b>A&B</b> か\u3099 👨‍👩‍👧‍👦 🇯🇵 🎵 終点',style,'A',0);
  const image=await pixels(frame.image);
- assert.equal(image.info.width,style.width);assert.equal(image.info.height,style.height);
- assert.ok(image.data.some(value=>value>0));
- scrolling.clear('dial');assert.equal(scrolling.active,false);
+ expect(image.info.width).toBe(style.width);expect(image.info.height).toBe(style.height);
+ expect(image.data.some(value=>value>0)).toBeTruthy();
+ scrolling.clear('dial');expect(scrolling.active).toBe(false);
 });
 
 test('Play / Pause text scrolls over stable album artwork and remains inside its image',async()=>{
@@ -119,9 +118,9 @@ test('Play / Pause text scrolls over stable album artwork and remains inside its
  const first=await render(title.image);
  const nextTitle=await scrolling.frame('key','title',text,keyStyle,'A',HOLD+INTERVAL);
  const next=await render(nextTitle.image);
- assert.equal(first.info.width,144);assert.equal(first.info.height,144);
- assert.deepEqual(first.data.subarray(0,144*72*4),next.data.subarray(0,144*72*4));
- assert.notDeepEqual(first.data,next.data);
+ expect(first.info.width).toBe(144);expect(first.info.height).toBe(144);
+ expect(first.data.subarray(0,144*72*4)).toStrictEqual(next.data.subarray(0,144*72*4));
+ expect(first.data).not.toStrictEqual(next.data);
 });
 
 test('adding emoji does not resize the surrounding text',async()=>{
@@ -133,8 +132,8 @@ test('adding emoji does not resize the surrounding text',async()=>{
   return sharp(cropped).trim().ensureAlpha().raw().toBuffer({resolveWithObject:true});
  };
  const a=await prefix(plain.image),b=await prefix(mixed.image);
- assert.equal(a.info.width,b.info.width);assert.equal(a.info.height,b.info.height);
- assert.deepEqual(a.data,b.data);
+ expect(a.info.width).toBe(b.info.width);expect(a.info.height).toBe(b.info.height);
+ expect(a.data).toStrictEqual(b.data);
 });
 
 test('application badge changes and clears without changing album pixels elsewhere',async()=>{
@@ -143,9 +142,9 @@ test('application badge changes and clears without changing album pixels elsewhe
  const render=async icon=>pixels(await controlImage('play-pause',undefined,undefined,icon,false,false,false,{artwork:art}));
  const first=await render(await image(28,28,'red')),next=await render(await image(28,28,'blue')),cleared=await render(undefined);
  const at=(frame,x,y)=>[...frame.data.subarray((y*144+x)*4,(y*144+x)*4+4)];
- assert.deepEqual(at(first,120,16),[255,0,0,255]);assert.deepEqual(at(next,120,16),[0,0,255,255]);
- assert.deepEqual(at(cleared,120,16),[0,128,0,255]);
- assert.deepEqual(at(first,72,40),at(next,72,40));
+ expect(at(first,120,16)).toStrictEqual([255,0,0,255]);expect(at(next,120,16)).toStrictEqual([0,0,255,255]);
+ expect(at(cleared,120,16)).toStrictEqual([0,128,0,255]);
+ expect(at(first,72,40)).toStrictEqual(at(next,72,40));
 });
 
 test('Play / Pause can hide title, artist and application icon independently',async()=>{
@@ -155,35 +154,35 @@ test('Play / Pause can hide title, artist and application icon independently',as
  const at=(frame,x,y)=>[...frame.data.subarray((y*144+x)*4,(y*144+x)*4+4)];
  const all=await render(text,text,icon);
  const none=await render();
- assert.deepEqual(none.data,(await pixels(art)).data,'artwork-only keys preserve the original pixels');
+ expect(none.data, 'artwork-only keys preserve the original pixels').toStrictEqual((await pixels(art)).data);
  const noTitle=await render(undefined,text,icon);
- assert.deepEqual(at(noTitle,8,79),at(all,9,79));
- assert.deepEqual(at(noTitle,8,108),at(all,8,108));
+ expect(at(noTitle,8,79)).toStrictEqual(at(all,9,79));
+ expect(at(noTitle,8,108)).toStrictEqual(at(all,8,108));
  const noArtist=await render(text,undefined,icon);
- assert.deepEqual(at(noArtist,8,108),at(all,9,108));
- assert.deepEqual(at(noArtist,8,79),at(all,8,79));
+ expect(at(noArtist,8,108)).toStrictEqual(at(all,9,108));
+ expect(at(noArtist,8,79)).toStrictEqual(at(all,8,79));
  const noIcon=await render(text,text);
- assert.deepEqual(at(noIcon,120,16),at(none,120,16));
+ expect(at(noIcon,120,16)).toStrictEqual(at(none,120,16));
  const blank=await pixels(await controlImage('play-pause',undefined,undefined,undefined,false));
- assert.ok(blank.data.every((value,index)=>value===[16,16,24,255][index%4]));
+ expect(blank.data.every((value,index)=>value===[16,16,24,255][index%4])).toBeTruthy();
 });
 
 test('clearField stops only the cleared field animation and preserves other active fields',async()=>{
  const scrolling=new ScrollingText();
  await scrolling.frame('key','title',text,style,'A',0);
  await scrolling.frame('key','artist',text,style,'A',0);
- assert.equal(scrolling.active,true);
+ expect(scrolling.active).toBe(true);
  scrolling.clearField('key','artist');
- assert.equal(scrolling.active,true,'other scrolling fields continue animating');
+ expect(scrolling.active, 'other scrolling fields continue animating').toBe(true);
  scrolling.clearField('key','title');
- assert.equal(scrolling.active,false,'clearing the last field stops animation');
+ expect(scrolling.active, 'clearing the last field stops animation').toBe(false);
  scrolling.clearField('missing','artist');
 });
 
 test('a failed strip from a prior appearance leaves current scrolling intact',async t=>{
  const originalToBuffer=sharp.prototype.toBuffer;
  let failOldStrip;
- t.mock.method(sharp.prototype,'toBuffer',function(options){
+ vi.spyOn(sharp.prototype,'toBuffer').mockImplementation(function(options){
   if(options?.resolveWithObject&&!failOldStrip) {
    return new Promise((_,reject)=>{failOldStrip=reject;});
   }
@@ -191,13 +190,13 @@ test('a failed strip from a prior appearance leaves current scrolling intact',as
  });
  const scrolling=new ScrollingText();
  const oldFrame=scrolling.frame('key','artist',text,style,'old',0);
- const rejected=assert.rejects(oldFrame,/strip failed/);
+ const rejected=expect(oldFrame).rejects.toThrow(/strip failed/);
  scrolling.clear('key');
  await scrolling.frame('key','artist',text,style,'new',0);
- assert.equal(scrolling.active,true);
+ expect(scrolling.active).toBe(true);
  failOldStrip(new Error('strip failed'));
  await rejected;
  scrolling.clear('key');
- assert.equal(scrolling.active,false,'the new appearance can still clear its own animation');
+ expect(scrolling.active, 'the new appearance can still clear its own animation').toBe(false);
 });
 

@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {createServer as httpServer} from 'node:http';
 import {createServer as httpsServer} from 'node:https';
 import {once} from 'node:events';
@@ -38,7 +37,7 @@ async function host(t,port,certificate=tls.cert) {
     const current=++id,result=wait(m=>m.id===current),data=Buffer.from(JSON.stringify({id:current,path,body})),header=Buffer.alloc(4);
     header.writeUInt32LE(data.length);child.stdin.write(Buffer.concat([header,data]));return result;
   };
-  t.after(async()=>{
+  t.onTestFinished(async()=>{
     for(const w of waiters) clearTimeout(w.timer);
     const exited=once(child,'exit');child.kill();await exited;
     await rm(root,{recursive:true,force:true});
@@ -47,7 +46,7 @@ async function host(t,port,certificate=tls.cert) {
 }
 async function listen(t,server,port=0) {
   server.listen(port,'127.0.0.1');await once(server,'listening');
-  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+  t.onTestFinished(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
   return server.address().port;
 }
 
@@ -61,13 +60,13 @@ for(const kind of ['plaintext','wrong-certificate','classic-key-exchange','rsa-c
       {...untrustedTls,...chromeTlsPolicy},handler);
     server.on('connection',socket=>{connections++;socket.on('data',chunk=>wire.push(chunk));});
     const port=await listen(t,server),client=await host(t,port,kind==='rsa-certificate'?rsaTls.cert:tls.cert);
-    for(const path of ['/status','','/result']) assert.ok((await client.request(path,{title:privateMedia})).error);
+    for(const path of ['/status','','/result']) expect((await client.request(path,{title:privateMedia})).error).toBeTruthy();
     await client.request('/events');await client.wait(m=>m.event==='disconnected');await client.request('/unsubscribe');
-    assert.equal(requests,0,'TLS must reject the peer before HTTP headers or bodies');
-    assert.ok(connections>0,'exercise a real connection, not a sandbox/network failure');
+    expect(requests, 'TLS must reject the peer before HTTP headers or bodies').toBe(0);
+    expect(connections>0, 'exercise a real connection, not a sandbox/network failure').toBeTruthy();
     const observed=Buffer.concat(wire).toString('latin1');
-    assert.equal(observed.includes(token),false);assert.equal(observed.includes(privateMedia),false);
-    assert.equal(client.messages.some(m=>m.event==='ready'||m.event==='command'),false);
+    expect(observed.includes(token)).toBe(false);expect(observed.includes(privateMedia)).toBe(false);
+    expect(client.messages.some(m=>m.event==='ready'||m.event==='command')).toBe(false);
   });
 }
 
@@ -75,26 +74,26 @@ for(const certificate of [null,'not a certificate']) {
   test(`missing/malformed private trust file fails closed (${certificate===null?'missing':'malformed'})`,async t=>{
     let requests=0;const server=httpsServer(tls,(_req,res)=>{requests++;res.end('{}');});
     const port=await listen(t,server),client=await host(t,port,certificate);
-    assert.ok((await client.request('/status',{title:privateMedia})).error);
+    expect((await client.request('/status',{title:privateMedia})).error).toBeTruthy();
     await client.request('/events');await client.wait(m=>m.event==='disconnected');await client.request('/unsubscribe');
-    assert.equal(requests,0);
+    expect(requests).toBe(0);
   });
 }
 
 test('reconnect reloads the private pin and rejects replacement listeners',async t=>{
   let trusted=httpsServer(tls,(_req,res)=>res.end('{"ok":true}'));
   const port=await listen(t,trusted),client=await host(t,port);
-  assert.equal((await client.request('/status')).body.ok,true);
+  expect((await client.request('/status')).body.ok).toBe(true);
   trusted.closeAllConnections();await new Promise(resolve=>trusted.close(resolve));
   let requests=0;trusted=httpsServer(untrustedTls,(_req,res)=>{requests++;res.end('{"ok":true}');});
   await listen(t,trusted,port);
-  assert.ok((await client.request('/status',{title:privateMedia})).error);assert.equal(requests,0);
+  expect((await client.request('/status',{title:privateMedia})).error).toBeTruthy();expect(requests).toBe(0);
   // A legitimate identity replacement is read from the same private trust file.
   await writeFile(pinPath(client.directory),untrustedTls.cert);
-  assert.equal((await client.request('/status')).body.ok,true);assert.equal(requests,1);
+  expect((await client.request('/status')).body.ok).toBe(true);expect(requests).toBe(1);
 });
 
 test('bridge has no token-only plaintext server configuration',async()=>{
   const bridge=await load('chrome/chrome-server');
-  assert.throws(()=>bridge.startChromeServer(()=>{},{token,port:0}),/TLS credentials/);
+  expect(()=>bridge.startChromeServer(()=>{},{token,port:0})).toThrow(/TLS credentials/);
 });

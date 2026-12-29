@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {checkChromeSecurity,readChromePackage} from '../../scripts/check-chrome-security.mjs';
 
 const packaged=await readChromePackage();
@@ -17,7 +16,7 @@ test('the shipped extension uses only packaged code and a restrictive MV3 CSP',(
 
 test('rejects invalid JavaScript and TypeScript-only syntax',()=>{
   for(const code of ['const broken = ;','const value: string = "text";']) {
-    assert.throws(()=>check({code}),/invalid JavaScript/,code);
+    expect(()=>check({code}), code).toThrow(/invalid JavaScript/);
   }
 });
 
@@ -36,18 +35,18 @@ test('rejects string execution, aliases, string timers and remote code loaders',
     'chrome.tabs.executeScript({code:remote})',
     'document.createElement("script")',
     'importScripts("missing.js")', 'importScripts("../outside.js")'
-  ]) assert.throws(()=>check({code}),undefined,code);
+  ]) expect(()=>check({code}), code).toThrow();
 });
 
 test('allows packaged imports, function timers, image fetches and code-like data',()=>{
-  assert.doesNotThrow(()=>check({code:`
+  expect(()=>check({code:`
     importScripts("localization.js");
     import("./localization.js");
     setTimeout(()=>{},10);setInterval(tick,10);
     fetch("https://images.test/cover.png");
     const label="eval() new Function() https://example.test/code.js";
     // eval(remote); importScripts("https://cdn.test/library.js");
-  `}));
+  `})).not.toThrow();
 });
 
 test('rejects remote, inline and missing HTML resources while allowing support links',()=>{
@@ -62,13 +61,13 @@ test('rejects remote, inline and missing HTML resources while allowing support l
     '<link rel="stylesheet" href="https://cdn.test/style.css">',
     '<link rel="stylesheet" data-href="options.css" href="https://cdn.test/style.css">',
     '<iframe src="https://cdn.test/"></iframe>'
-  ]) assert.throws(()=>check({html}),undefined,html);
-  assert.doesNotThrow(()=>check({html:'<link rel="stylesheet" href="options.css"><script src="options.js"></script><a href="https://github.com/">Support</a>'}));
+  ]) expect(()=>check({html}), html).toThrow();
+  expect(()=>check({html:'<link rel="stylesheet" href="options.css"><script src="options.js"></script><a href="https://github.com/">Support</a>'})).not.toThrow();
 });
 
 test('rejects imported and remote CSS resources',()=>{
-  for(const css of ['@import "https://cdn.test/style.css";','a {background:url(//cdn.test/style.css)}']) assert.throws(()=>check({css}));
-  assert.doesNotThrow(()=>check({css:'a {background:url("icons/icon-16.png")}'}));
+  for(const css of ['@import "https://cdn.test/style.css";','a {background:url(//cdn.test/style.css)}']) expect(()=>check({css})).toThrow();
+  expect(()=>check({css:'a {background:url("icons/icon-16.png")}'})).not.toThrow();
 });
 
 test('rejects CSP relaxations including overriding directives and sandbox escapes',()=>{
@@ -79,9 +78,9 @@ test('rejects CSP relaxations including overriding directives and sandbox escape
     csp.replace("object-src 'none'","object-src https:"),
     csp+"; script-src-elem https:",csp+"; script-src-attr 'unsafe-inline'",
     csp+"; worker-src blob:",csp+"; child-src https:",csp+"; script-src 'none'"
-  ]) assert.throws(()=>check({csp:unsafe}),undefined,unsafe);
-  assert.throws(()=>check({manifest:{content_security_policy:csp}}));
-  assert.throws(()=>check({manifest:{sandbox:{pages:['options.html']}}}));
-  assert.throws(()=>check({manifest:{background:{service_worker:'https://cdn.test/worker.js'}}}));
-  assert.throws(()=>check({manifest:{content_scripts:[{js:['missing.js']}]}}));
+  ]) expect(()=>check({csp:unsafe}), unsafe).toThrow();
+  expect(()=>check({manifest:{content_security_policy:csp}})).toThrow();
+  expect(()=>check({manifest:{sandbox:{pages:['options.html']}}})).toThrow();
+  expect(()=>check({manifest:{background:{service_worker:'https://cdn.test/worker.js'}}})).toThrow();
+  expect(()=>check({manifest:{content_scripts:[{js:['missing.js']}]}})).toThrow();
 });

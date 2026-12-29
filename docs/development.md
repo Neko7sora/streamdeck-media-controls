@@ -10,11 +10,11 @@
 
 `npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・シミュレーター・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、Oxlint、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
-`npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Node を直接使用します。
+`npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Vitest に引数を渡します。
 
 ```sh
-node --test tests/media/media-model.test.mjs
-node --test --test-name-pattern="seek" tests/media/media-seek.test.mjs
+npm test -- tests/media/media-model.test.mjs
+npm test -- -t "seek" tests/media/media-seek.test.mjs
 ```
 
 ### テストの配置

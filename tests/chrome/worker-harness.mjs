@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
@@ -21,13 +21,13 @@ export function worker(enabled=true,imageResponse,hooks={}){
       return hooks.statusResponse?hooks.statusResponse():{ok:true,json:async()=>({ok:true,...(hooks.protocol2?{protocol:2,epoch:'epoch-1'}:{})})};
     }
     requests.push({url,options});
-    assert.ok(String(url).startsWith("http://127.0.0.1:39761/chrome"));
+    expect(String(url).startsWith("http://127.0.0.1:39761/chrome")).toBeTruthy();
     const body=JSON.parse(options.body);
     if(hooks.bridgeResponse) return hooks.bridgeResponse(url,body);
     return {ok:true,json:async()=>({ok:true,commands:hooks.protocol2||String(url).endsWith("/result")?[]:[{id:"cmd",tab_id:body.tab_id,frame_id:body.frame_id,document_id:body.document_id,title:"Track",command:"play-pause"}]})};
   };
   chrome.runtime.connectNative=name=>{
-    assert.equal(name,'dev.n7s.media_controls');connections++;
+    expect(name).toBe('dev.n7s.media_controls');connections++;
     let receive;
     return {onMessage:{addListener(fn){receive=fn;receiveEvent=fn;}},onDisconnect:{addListener(fn){disconnect=fn;}},postMessage(message){nativeMessages.push(message);
       if(hooks.failStream&&message.path==='/events') {receive({id:message.id,error:'unsupported'});return;}

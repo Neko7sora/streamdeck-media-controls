@@ -1,5 +1,4 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
+import {expect, afterEach, test, vi} from "vitest";
 import {setImmediate} from "node:timers/promises";
 import {load,mockModules} from "../support/load.mjs";
 
@@ -14,8 +13,8 @@ const {ConfiguredAction}=await load("streamdeck/configured-action",[ports]);
 
 function setup(t,render) {
   let now=0;
-  t.mock.timers.enable({apis:["setTimeout","Date"],now:10000});
-  t.mock.method(performance,"now",()=>now);
+  vi.useFakeTimers({toFake:["setTimeout","Date","clearTimeout"],now:10000});
+  vi.spyOn(performance,"now").mockImplementation(()=>now);
   const visual=new ConfiguredAction();
   visual.render=render;
   const appear=async(id,settings={})=>{
@@ -28,11 +27,13 @@ function setup(t,render) {
   const advance=async ms=>{
     await setImmediate();
     now+=ms;
-    t.mock.timers.tick(ms);
+    vi.advanceTimersByTime(ms);
     await setImmediate();
   };
   return {visual,appear,advance};
 }
+
+afterEach(()=>vi.useRealTimers());
 
 test("a slow display does not stall another copy of the same action",async t=>{
   const gate=Promise.withResolvers(),renders=[];
@@ -40,20 +41,20 @@ test("a slow display does not stall another copy of the same action",async t=>{
     renders.push([id,settings.audioTarget]);
     if(id==="slow") await gate.promise;
   });
-  t.after(gate.resolve);
+  t.onTestFinished(gate.resolve);
   await appear("slow",{audioTarget:"first"});
   const fast=await appear("fast",{audioTarget:"second"});
-  assert.deepEqual(renders,[["slow","first"],["fast","second"]]);
+  expect(renders).toStrictEqual([["slow","first"],["fast","second"]]);
   visual.refresh();
   await advance(20); // The fast display is already waiting for its 100 ms budget.
   for(let i=0;i<30;i++) visual.onDidReceiveSettings({action:fast,payload:{settings:{audioTarget:String(i)}}});
   await advance(79);
-  assert.equal(renders.length,2);
+  expect(renders.length).toBe(2);
   await advance(1);
-  assert.deepEqual(renders.slice(2),[["fast","29"]]);
+  expect(renders.slice(2)).toStrictEqual([["fast","29"]]);
   gate.resolve();
   await advance(100);
-  assert.deepEqual(renders.slice(3),[["slow","first"]],"each display collects only its own pending updates");
+  expect(renders.slice(3), "each display collects only its own pending updates").toStrictEqual([["slow","first"]]);
 });
 
 test("a reused context waits for its old send without inheriting queued work or retries",async t=>{
@@ -62,17 +63,17 @@ test("a reused context waits for its old send without inheriting queued work or 
     renders.push(audioTarget);
     if(audioTarget==="old") await gate.promise;
   });
-  t.after(gate.resolve);
+  t.onTestFinished(gate.resolve);
   const old=await appear("dial",{audioTarget:"old"});
   visual.onDidReceiveSettings({action:old,payload:{settings:{audioTarget:"discarded"}}});
   visual.onWillDisappear({action:old});
   await appear("dial",{audioTarget:"new"});
-  assert.deepEqual(renders,["old"]);
+  expect(renders).toStrictEqual(["old"]);
   gate.reject(Error("old display disconnected"));
   await advance(250);
   visual.refresh("tick");
   await advance(250);
-  assert.deepEqual(renders,["old","new"]);
+  expect(renders).toStrictEqual(["old","new"]);
 });
 
 test("settings, gestures and scrolling refresh only the affected display",async t=>{
@@ -93,7 +94,7 @@ test("settings, gestures and scrolling refresh only the affected display",async 
   visual.onWillDisappear({action:dial});
   visual.animate();
   await advance(100);
-  assert.deepEqual(renders,["dial","dial","dial"]);
+  expect(renders).toStrictEqual(["dial","dial","dial"]);
 });
 
 test("interpolation ticks skip static displays but retry failed sends",async t=>{
@@ -112,10 +113,10 @@ test("interpolation ticks skip static displays but retry failed sends",async t=>
   await advance(250);
   visual.refresh("tick");
   await advance(250);
-  assert.deepEqual(renders.slice(initial),["retry","playing","playing"]);
+  expect(renders.slice(initial)).toStrictEqual(["retry","playing","playing"]);
   visual.refresh();
   await advance(250);
-  assert.deepEqual(renders.slice(-3),["static","retry","playing"]);
+  expect(renders.slice(-3)).toStrictEqual(["static","retry","playing"]);
 });
 
 test("a second boundary takes priority over an interpolation tick without delaying after a no-op",async t=>{
@@ -133,14 +134,14 @@ test("a second boundary takes priority over an interpolation tick without delayi
   await advance(25);
   visual.refresh("tick");
   await advance(24);
-  assert.deepEqual(renders,[10000,10250]);
+  expect(renders).toStrictEqual([10000,10250]);
   await advance(1);
-  assert.deepEqual(renders,[10000,10250,10300],"do not wait for the next 250 ms poll");
+  expect(renders, "do not wait for the next 250 ms poll").toStrictEqual([10000,10250,10300]);
   await advance(30);
   await advance(69);
-  assert.equal(renders.length,3,"actual sends still respect the 100 ms limit");
+  expect(renders.length, "actual sends still respect the 100 ms limit").toBe(3);
   await advance(1);
-  assert.equal(renders.at(-1),10400);
+  expect(renders.at(-1)).toBe(10400);
 });
 
 test("pausing, disappearing and reusing a context cancel its pending second",async t=>{
@@ -162,5 +163,5 @@ test("pausing, disappearing and reusing a context cancel its pending second",asy
   await advance(300);
   visual.refresh("tick");
   await advance(300);
-  assert.deepEqual(renders,["pause","removed","reused","pause","reused"]);
+  expect(renders).toStrictEqual(["pause","removed","reused","pause","reused"]);
 });

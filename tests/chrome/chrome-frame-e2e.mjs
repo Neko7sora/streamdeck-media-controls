@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,basename} from 'node:path';
@@ -39,7 +39,7 @@ try {
       mirroredPattern:artworkUpgrade(pattern,await sample(320,180,'#246688',true,true))
     };
   });
-  assert.deepEqual(comparisons,{matchingLarger:true,differentLarger:false,matchingEqual:false,matchingSmaller:false,
+  expect(comparisons).toStrictEqual({matchingLarger:true,differentLarger:false,matchingEqual:false,matchingSmaller:false,
     matchingPattern:true,matchingCompressed:true,mirroredPattern:false});
   await context.route('https://media.test/**',route=>route.fulfill({
     contentType:'text/html',body:`<!doctype html><head><title>Frame fixture</title>
@@ -70,19 +70,19 @@ try {
   await page.goto('https://media.test/');
   for(const path of ['/','/regular','/sandbox']) {
     const frame=page.frames().find(frame=>frame.url()===`https://media.test${path}`);
-    assert.ok(frame,`${path}: fixture loaded`);
+    expect(frame, `${path}: fixture loaded`).toBeTruthy();
     if(path==='/sandbox') {
-      assert.deepEqual(await frame.evaluate(()=>({
+      expect(await frame.evaluate(()=>({
         origin:window.origin,urlOrigin:location.origin,
         wrapped:Object.hasOwn(navigator.mediaSession,'setPositionState'),
         messages:bridgeMessages.length,transports:bridgeTransports.length
-      })),{origin:'null',urlOrigin:'https://media.test',wrapped:false,messages:0,transports:0});
+      }))).toStrictEqual({origin:'null',urlOrigin:'https://media.test',wrapped:false,messages:0,transports:0});
     } else {
       await frame.waitForFunction(()=>bridgeMessages.some(message=>message.media.title==='Fixture track'));
       await frame.waitForFunction(()=>bridgeTransports.length>0);
-      assert.equal(await frame.evaluate(()=>Object.hasOwn(navigator.mediaSession,'setPositionState')),true);
-      assert.equal(await frame.evaluate(()=>bridgeMessages.every(message=>message.origin===location.origin)),true);
-      assert.equal(await frame.evaluate(()=>bridgeTransports.every(origin=>origin===location.origin)),true);
+      expect(await frame.evaluate(()=>Object.hasOwn(navigator.mediaSession,'setPositionState'))).toBe(true);
+      expect(await frame.evaluate(()=>bridgeMessages.every(message=>message.origin===location.origin))).toBe(true);
+      expect(await frame.evaluate(()=>bridgeTransports.every(origin=>origin===location.origin))).toBe(true);
       await frame.evaluate(()=>{
         window.trackCalls=[];
         navigator.mediaSession.setActionHandler('nexttrack',()=>trackCalls.push('old'));
@@ -98,7 +98,7 @@ try {
         return start;
       });
       await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.previous);
-      assert.equal(await frame.evaluate(start=>bridgeMessages.slice(start).every(m=>m.media.controls?.next),beforeReplacement),true);
+      expect(await frame.evaluate(start=>bridgeMessages.slice(start).every(m=>m.media.controls?.next),beforeReplacement)).toBe(true);
       await frame.evaluate(()=>{
         const {title,browser_media}=bridgeMessages.at(-1).media;
         for(const command of ['next','previous'])
@@ -106,11 +106,11 @@ try {
             command:{id:command,title,target_id:browser_media.target_id,command}},location.origin);
       });
       await frame.waitForFunction(()=>trackCalls.length===2);
-      assert.deepEqual(await frame.evaluate(()=>trackCalls),['nexttrack','previoustrack']);
+      expect(await frame.evaluate(()=>trackCalls)).toStrictEqual(['nexttrack','previoustrack']);
       await frame.evaluate(()=>MediaSession.prototype.setActionHandler.call(navigator.mediaSession,'nexttrack',null));
       await frame.waitForFunction(()=>bridgeMessages.at(-1).media.controls?.next===false);
       const artwork=await frame.evaluate(()=>bridgeMessages.at(-1).media.artwork_candidates);
-      assert.deepEqual(artwork,[{src:'https://media.test/cover.jpg',sizes:'1280x720',type:'',source:'opengraph'}]);
+      expect(artwork).toStrictEqual([{src:'https://media.test/cover.jpg',sizes:'1280x720',type:'',source:'opengraph'}]);
       await frame.evaluate(()=>{
         history.replaceState(null,'',location.pathname+'?track=next');
         document.dispatchEvent(new Event('play'));
@@ -137,16 +137,16 @@ try {
           window.postMessage('metadata-check',location.origin);
         });
       });
-      assert.equal(title,'Changed while paused');
+      expect(title).toBe('Changed while paused');
     }
   }
   // Cover the old one-second timer as well as the initial send.
   await page.waitForTimeout(1200);
-  assert.deepEqual(errors,[],'no postMessage origin mismatch or other script errors');
+  expect(errors, 'no postMessage origin mismatch or other script errors').toStrictEqual([]);
   console.log('Frame origins and OGP: regular page/iframe metadata and SPA artwork updates work; opaque HTTPS sandbox stays untouched without console errors.');
 } finally {
   await context?.close();
-  assert.equal(dirname(profile),resolve(tmpdir()));
-  assert.ok(basename(profile).startsWith('media-bridge-frames-'));
+  expect(dirname(profile)).toBe(resolve(tmpdir()));
+  expect(basename(profile).startsWith('media-bridge-frames-')).toBeTruthy();
   await rm(profile,{recursive:true,force:true});
 }

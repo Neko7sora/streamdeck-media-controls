@@ -15,7 +15,7 @@ const steps = [
   ['iCUE widget', ['scripts/check-icue.mjs']],
   ['Oxlint', ['node_modules/oxlint/bin/oxlint', '--quiet', 'app/src', 'scripts', 'tests']],
   ['TypeScript', ['node_modules/typescript/bin/tsc', '--noEmit']],
-  ['unit tests', ['--test', '--test-timeout=120000', 'tests/**/*.test.mjs']],
+  ['unit tests', ['node_modules/vitest/vitest.mjs', 'run']],
 ];
 
 for (const [label, args] of steps) {

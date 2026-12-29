@@ -1,5 +1,4 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
+import {expect, afterEach, test, vi} from "vitest";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {mkdtemp,mkdir,writeFile,rm,readFile} from "node:fs/promises";
@@ -14,6 +13,8 @@ const run=promisify(execFile);
 const first="a".repeat(32),second="b".repeat(32),other="c".repeat(32);
 const manifest={name:"Stream Deck Media Metadata Bridge (Local)",permissions:["nativeMessaging"],background:{service_worker:"background.js"}};
 
+afterEach(()=>vi.useRealTimers());
+
 test("registration ignores impostor labels and requires exactly one explicitly authorized ID",{skip:process.platform!=="win32"},async()=>{
   const root=await mkdtemp(join(tmpdir(),"chrome-registration-"));
   try {
@@ -23,16 +24,16 @@ test("registration ignores impostor labels and requires exactly one explicitly a
     await writeFile(prefPath,original);
     const args=["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",script,"-ChromeUserDataDir",root,"-NodePath","does-not-exist"];
     // Exercise normal mode: fail before any host or registry write.
-    await assert.rejects(run(powershell,args,{windowsHide:true}),error=>error.code===2&&error.stdout.includes("Specify -ExtensionId"));
+    await expect(run(powershell,args,{windowsHide:true})).rejects.toSatisfy(error=>error.code===2&&error.stdout.includes("Specify -ExtensionId"));
     const {stdout}=await run(powershell,[...args,"-DetectOnly","-ExtensionId",first],{windowsHide:true});
-    assert.equal(stdout.trim(),first);
-    assert.equal(await readFile(prefPath,"utf8"),original);
+    expect(stdout.trim()).toBe(first);
+    expect(await readFile(prefPath,"utf8")).toBe(original);
     for(const id of ["invalid",first+","+second,first+";whoami","A".repeat(32)]) {
-      await assert.rejects(run(powershell,[...args,"-DetectOnly","-ExtensionId",id],{windowsHide:true}),error=>error.code!==0);
+      await expect(run(powershell,[...args,"-DetectOnly","-ExtensionId",id],{windowsHide:true})).rejects.toSatisfy(error=>error.code!==0);
     }
     await rm(join(root,"Default"),{recursive:true,force:true});
     const explicit=await run(powershell,[...args,"-DetectOnly","-ExtensionId",first],{windowsHide:true});
-    assert.equal(explicit.stdout.trim(),first);
+    expect(explicit.stdout.trim()).toBe(first);
   } finally {await rm(root,{recursive:true,force:true});}
 });
 
@@ -42,31 +43,31 @@ test("registration runs only when requested, rejects concurrent work, and never 
     "node:child_process":`export function execFile(file,args,options,callback){const s=globalThis.__chromeRegistrationTest;s.calls.push({file,args,options,callback});return {kill(){s.kills++;}};}`
   });
   const {registerChromeHost,stopChromeRegistration}=await load("chrome/chrome-registration",[mockPort]);
-  t.mock.timers.enable({apis:["setTimeout"]});
+  vi.useFakeTimers({toFake:["setTimeout","clearTimeout"]});
   const logs=[],log=message=>logs.push(message);
   try {
-    t.mock.timers.tick(120000);assert.equal(state.calls.length,0,"loading the module must not register anything");
-    for(const id of [undefined,"", "invalid",first+second]) assert.equal((await registerChromeHost(id,log)).status,"failed");
-    assert.equal(state.calls.length,0);
+    vi.advanceTimersByTime(120000);expect(state.calls.length, "loading the module must not register anything").toBe(0);
+    for(const id of [undefined,"", "invalid",first+second]) expect((await registerChromeHost(id,log)).status).toBe("failed");
+    expect(state.calls.length).toBe(0);
     const firstAttempt=registerChromeHost(first,log);
-    assert.equal(state.calls.length,1);
-    assert.equal(state.calls[0].file,powershell);
-    assert.equal(state.calls[0].args[state.calls[0].args.indexOf("-ExtensionId")+1],first);
-    assert.equal(state.calls[0].args.at(-1),process.execPath);
-    assert.equal(state.calls[0].options.windowsHide,true);
-    assert.equal(state.calls[0].options.timeout,20000);
-    assert.equal((await registerChromeHost(second,log)).status,"failed","another ID cannot share a pending authorization");
-    t.mock.timers.tick(120000);assert.equal(state.calls.length,1);
-    state.calls[0].callback({code:2});assert.equal((await firstAttempt).status,"not-found");
-    t.mock.timers.tick(120000);assert.equal(state.calls.length,1,"missing extensions do not trigger polling");
-    const secondAttempt=registerChromeHost(first,log);assert.equal(state.calls.length,2);
-    state.calls[1].callback(null);assert.equal((await secondAttempt).status,"registered");
-    t.mock.timers.tick(120000);assert.equal(state.calls.length,2);
+    expect(state.calls.length).toBe(1);
+    expect(state.calls[0].file).toBe(powershell);
+    expect(state.calls[0].args[state.calls[0].args.indexOf("-ExtensionId")+1]).toBe(first);
+    expect(state.calls[0].args.at(-1)).toBe(process.execPath);
+    expect(state.calls[0].options.windowsHide).toBe(true);
+    expect(state.calls[0].options.timeout).toBe(20000);
+    expect((await registerChromeHost(second,log)).status, "another ID cannot share a pending authorization").toBe("failed");
+    vi.advanceTimersByTime(120000);expect(state.calls.length).toBe(1);
+    state.calls[0].callback({code:2});expect((await firstAttempt).status).toBe("not-found");
+    vi.advanceTimersByTime(120000);expect(state.calls.length, "missing extensions do not trigger polling").toBe(1);
+    const secondAttempt=registerChromeHost(first,log);expect(state.calls.length).toBe(2);
+    state.calls[1].callback(null);expect((await secondAttempt).status).toBe("registered");
+    vi.advanceTimersByTime(120000);expect(state.calls.length).toBe(2);
     const failedAttempt=registerChromeHost(first,log);state.calls[2].callback({code:1,message:"Access denied"});
-    assert.equal((await failedAttempt).status,"failed");assert.match(logs.at(-1),/Access denied/);
-    const stoppedAttempt=registerChromeHost(first,log);stopChromeRegistration();assert.equal(state.kills,1);
-    state.calls[3].callback({code:"ABORT_ERR",message:"Stopped"});assert.equal((await stoppedAttempt).status,"failed");
-    t.mock.timers.tick(120000);assert.equal(state.calls.length,4);
+    expect((await failedAttempt).status).toBe("failed");expect(logs.at(-1)).toMatch(/Access denied/);
+    const stoppedAttempt=registerChromeHost(first,log);stopChromeRegistration();expect(state.kills).toBe(1);
+    state.calls[3].callback({code:"ABORT_ERR",message:"Stopped"});expect((await stoppedAttempt).status).toBe("failed");
+    vi.advanceTimersByTime(120000);expect(state.calls.length).toBe(4);
   } finally {stopChromeRegistration();delete globalThis.__chromeRegistrationTest;}
 });
 
@@ -91,17 +92,17 @@ function Set-Item { param([string]$Path,[string]$Value) if ($Path -notlike 'HKCU
     const registerWith=nodePath=>run(powershell,["-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",harness,"-Script",script,"-Node",nodePath,"-Id",first],{windowsHide:true,env:{...process.env,LOCALAPPDATA:root}});
     const oldNode=join(root,"node24.cmd");
     await writeFile(oldNode,"@echo off\r\necho 24\r\nexit /b 0\r\n");
-    await assert.rejects(registerWith(oldNode),error=>error.code===1&&error.stderr.includes("Node.js 26 or newer is required"));
-    assert.equal(await readFile(installed,"utf8"),originalManifest);
-    assert.equal(await readFile(installedScript,"utf8"),"outdated native host");
-    await assert.rejects(readFile(join(root,"registry-target.txt")),{code:"ENOENT"});
+    await expect(registerWith(oldNode)).rejects.toSatisfy(error=>error.code===1&&error.stderr.includes("Node.js 26 or newer is required"));
+    expect(await readFile(installed,"utf8")).toBe(originalManifest);
+    expect(await readFile(installedScript,"utf8")).toBe("outdated native host");
+    await expect(readFile(join(root,"registry-target.txt"))).rejects.toMatchObject({code:"ENOENT"});
 
     await registerWith(process.execPath);
-    assert.deepEqual(JSON.parse(await readFile(installed,"utf8")).allowed_origins,[`chrome-extension://${first}/`]);
-    assert.equal(await readFile(join(root,"registry-target.txt"),"utf8"),installed);
-    assert.equal(await readFile(join(host,"chrome-native-host.mjs"),"utf8"),await readFile(new URL("../../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
+    expect(JSON.parse(await readFile(installed,"utf8")).allowed_origins).toStrictEqual([`chrome-extension://${first}/`]);
+    expect(await readFile(join(root,"registry-target.txt"),"utf8")).toBe(installed);
+    expect(await readFile(join(host,"chrome-native-host.mjs"),"utf8")).toBe(await readFile(new URL("../../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
     // Re-registering an already current host must also work without Get-FileHash.
     await registerWith(process.execPath);
-    assert.equal(await readFile(installedScript,"utf8"),await readFile(new URL("../../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
+    expect(await readFile(installedScript,"utf8")).toBe(await readFile(new URL("../../scripts/chrome-native-host.mjs",import.meta.url),"utf8"));
   } finally {await rm(root,{recursive:true,force:true});}
 });

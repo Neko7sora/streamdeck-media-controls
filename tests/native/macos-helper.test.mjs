@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 import {PassThrough} from 'node:stream';
 import {setImmediate} from 'node:timers/promises';
@@ -16,19 +15,19 @@ test('macOS drains commands received during a snapshot without waiting for anoth
     require:name=>name==='node:child_process'?{execFile}:{fileURLToPath},
     process:{stdin,stdout,stderr:new PassThrough()},Buffer,URL,setInterval(){}
   });
-  assert.equal(calls[0].request.command,'snapshot');
+  expect(calls[0].request.command).toBe('snapshot');
   for(const id of [1,2]) stdin.write(JSON.stringify({id,command:'next',session_id:'test',expires_at:Date.now()+5000})+'\n');
-  assert.equal(calls.length,1);
+  expect(calls.length).toBe(1);
   calls[0].done(null,'{"sessions":[],"current":null}');
   await setImmediate();
-  assert.equal(calls[1]?.request.id,1);
+  expect(calls[1]?.request.id).toBe(1);
   calls[1].done(null,'ok');
   await setImmediate();
-  assert.equal(calls[2]?.request.id,2);
+  expect(calls[2]?.request.id).toBe(2);
   calls[2].done(null,'ok');
   await setImmediate();
-  assert.equal(calls[3]?.request.command,'snapshot');
+  expect(calls[3]?.request.command).toBe('snapshot');
   calls[3].done(null,'{"sessions":[],"current":null}');
   await setImmediate();
-  assert.equal(calls.length,4);
+  expect(calls.length).toBe(4);
 });

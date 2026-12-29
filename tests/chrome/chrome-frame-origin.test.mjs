@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
@@ -14,9 +13,9 @@ for(const script of ['page-main.js','bridge-isolated.js']) {
     ]) {
       // Any API wrapping, timer, listener or message would access missing APIs
       // and fail. Even with no media, the old MAIN script attempted a send.
-      assert.doesNotThrow(()=>vm.runInNewContext(source,{
+      expect(()=>vm.runInNewContext(source,{
         window:{origin},location:{origin:urlOrigin}
-      }),`${origin} / ${urlOrigin}`);
+      })).not.toThrow(`${origin} / ${urlOrigin}`);
     }
   });
 }

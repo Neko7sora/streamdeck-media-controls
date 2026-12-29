@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import {expect} from "vitest";
 import {chromium} from "playwright";
 import {fileURLToPath} from "node:url";
 
@@ -7,22 +7,20 @@ const hosted = "https://static.example/media-controls/";
 const browser = await chromium.launch({args:["--enable-gpu"]});
 async function checkCompatibility(page) {
   const extension = page.getByRole("complementary", {name:"Chrome 拡張機能"});
-  assert.match(await extension.textContent(), /任意/);
-  assert.equal(await extension.getByRole("link", {name:"Chrome ウェブストア"}).getAttribute("href"),
-    "https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa");
-  assert.match(await extension.getByRole("link", {name:"設定手順"}).getAttribute("href"), /faq.ja.md#chrome-連携$/);
+  expect(await extension.textContent()).toMatch(/任意/);
+  expect(await extension.getByRole("link", {name:"Chrome ウェブストア"}).getAttribute("href")).toBe("https://chromewebstore.google.com/detail/stream-deck-media-metadat/iagfcpchjohmpnnlcgppdcadehinhdpa");
+  expect(await extension.getByRole("link", {name:"設定手順"}).getAttribute("href")).toMatch(/faq.ja.md#chrome-連携$/);
   const systems = page.locator(".systems");
-  assert.equal(await systems.locator("*:not(span, br)").count(), 0);
-  assert.match(await systems.textContent(), /Windows 11 以降（x64）\s*macOS 13 以降（Intel／Apple Silicon）/);
+  expect(await systems.locator("*:not(span, br)").count()).toBe(0);
+  expect(await systems.textContent()).toMatch(/Windows 11 以降（x64）\s*macOS 13 以降（Intel／Apple Silicon）/);
 }
 
 try {
   const staticPage = await browser.newPage({javaScriptEnabled:false, offline:true});
   await staticPage.goto(new URL("index.html", site).href);
-  assert.match(await staticPage.locator("h1").textContent(), /Media\s*Controls/);
-  assert.match(await staticPage.getByRole("link", {name:"Elgato Marketplaceからインストール"}).getAttribute("href"),
-    /^https:\/\/marketplace\.elgato\.com\//);
-  assert.equal(await staticPage.locator("iframe").isVisible(), false);
+  expect(await staticPage.locator("h1").textContent()).toMatch(/Media\s*Controls/);
+  expect(await staticPage.getByRole("link", {name:"Elgato Marketplaceからインストール"}).getAttribute("href")).toMatch(/^https:\/\/marketplace\.elgato\.com\//);
+  expect(await staticPage.locator("iframe").isVisible()).toBe(false);
   await checkCompatibility(staticPage);
   await staticPage.close();
   console.log("Astro HTML without JavaScript OK");
@@ -47,7 +45,7 @@ try {
       if ((url === start && direct) || (mode === "file" && url.startsWith(site.href))) return route.continue();
       if (!direct && url.startsWith(hosted)) {
         const file = new URL(url.slice(hosted.length) || "index.html", site);
-        assert.ok(file.href.startsWith(site.href));
+        expect(file.href.startsWith(site.href)).toBeTruthy();
         return route.fulfill({path:fileURLToPath(file)});
       }
       errors.push(url);
@@ -63,9 +61,9 @@ try {
     await checkCompatibility(page);
     await button("volume-dial XL #2 タッチ").getByText("80%").waitFor();
     await panel.locator("#keys img").nth(35).waitFor();
-    assert.equal(await panel.locator("#keys img").count(), 36);
-    assert.equal(await panel.locator(".knob").count(), 6);
-    assert.equal(await panel.locator(".screen").count(), 6);
+    expect(await panel.locator("#keys img").count()).toBe(36);
+    expect(await panel.locator(".knob").count()).toBe(6);
+    expect(await panel.locator(".screen").count()).toBe(6);
     await panel.locator("#front").evaluate(image => image.decode());
     await panel.locator(".deck img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
     const speed = button("speed-dial タッチ");
@@ -97,11 +95,11 @@ try {
     const cover = screen.locator('img[data-field="artwork"]');
     await cover.waitFor();
     const firstCover = await cover.getAttribute("src");
-    assert.match(firstCover, /^data:image\/jpeg;base64,/);
+    expect(firstCover).toMatch(/^data:image\/jpeg;base64,/);
     await button("next").click();
     await screen.locator(`img[data-field="artwork"]:not([src="${firstCover}"])`).waitFor();
     await cover.evaluate(image => image.decode());
-    assert.equal(await panel.locator(".device .toolbar [role=radiogroup]").count(), 0);
+    expect(await panel.locator(".device .toolbar [role=radiogroup]").count()).toBe(0);
     await button("rate-up").locator("img").waitFor();
     await button("rate-down").locator("img").waitFor();
     await button("volume-down").click();
@@ -121,7 +119,7 @@ try {
     await panel.locator("#model").waitFor();
     await button("3D 表示").click();
     await page.locator("#expand").click();
-    assert.equal(await page.locator("#expand").getAttribute("aria-expanded"), "true");
+    expect(await page.locator("#expand").getAttribute("aria-expanded")).toBe("true");
     await panel.locator("#frames").getByText("dialRotate").first().waitFor();
     await panel.getByRole("radio", {name:"アクション設定", exact:true}).click();
     await panel.getByRole("button", {name:/設定するアクション/}).click();
@@ -156,13 +154,13 @@ try {
     await screen.getByText("0:05 / 4:00").waitFor();
     for (const width of [320, 390, 790, 800, 1440]) {
       await page.setViewportSize({width, height:800});
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      assert.ok(await page.locator("nav").evaluate(nav =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      expect(await page.locator("nav").evaluate(nav =>
         [...nav.querySelectorAll("*")].every(el => !el.clientWidth || el.scrollWidth <= el.clientWidth + 1)
-      ), "Navigation should fit at " + width);
-      assert.ok(await panel.locator("html").evaluate(el => el.scrollWidth <= el.clientWidth));
+      ), "Navigation should fit at " + width).toBeTruthy();
+      expect(await panel.locator("html").evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
     }
-    assert.deepEqual(errors, []);
+    expect(errors).toStrictEqual([]);
     await page.close();
     console.log(mode + " OK");
   }

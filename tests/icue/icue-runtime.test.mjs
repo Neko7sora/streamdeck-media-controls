@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {once} from 'node:events';
 import {mkdir, mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -17,7 +16,7 @@ async function setup(t) {
   process.env.LOCALAPPDATA = directory;
   const fixture = icueBackend();
   globalThis.__icueRuntime = {...fixture, tls, credentialLoads:0, chromeCalls:[]};
-  t.after(async () => {
+  t.onTestFinished(async () => {
     if (previous === undefined) delete process.env.LOCALAPPDATA;
     else process.env.LOCALAPPDATA = previous;
     delete globalThis.__icueRuntime;
@@ -39,7 +38,7 @@ async function setup(t) {
   });
   const runtime = await load('icue/icue-runtime', [ports]);
   const servers = [];
-  t.after(async () => {
+  t.onTestFinished(async () => {
     for (const server of servers) {
       server.closeAllConnections();
       await new Promise(resolve => server.close(resolve));
@@ -55,30 +54,30 @@ test('embedded iCUE bridge reuses the shared media/Chrome backend and the standa
   const token = 'c'.repeat(64);
   await writeFile(f.tokenFile, token+'\n');
   const {server, tokenFile} = f.start({port:0});
-  assert.equal(tokenFile, f.tokenFile);
+  expect(tokenFile).toBe(f.tokenFile);
   await once(server, 'listening');
   const url = `https://127.0.0.1:${server.address().port}`;
-  assert.equal((await fetch(url+'/events')).status, 401);
+  expect((await fetch(url+'/events')).status).toBe(401);
   const response = await fetch(url+'/events?media='+encodeURIComponent(f.chrome.session_id), {
     headers:{authorization:`Bearer ${token}`, origin:'null'}});
   const reader = response.body.getReader();
   let data = '';
   while (!data.includes('\n')) data += new TextDecoder().decode((await reader.read()).value);
   const state = JSON.parse(data.split('\n')[0]);
-  assert.equal(state.media.title, f.chrome.title);
-  assert.deepEqual(state.chrome, {state:'connected'});
+  expect(state.media.title).toBe(f.chrome.title);
+  expect(state.chrome).toStrictEqual({state:'connected'});
   const result = await fetch(url+'/command', {method:'POST',
     headers:{authorization:`Bearer ${token}`, origin:'null', 'content-type':'application/json'},
     body:JSON.stringify({view:state.view, command:'play-pause'})});
-  assert.equal(result.status, 200);
-  assert.deepEqual(f.driver.chromeCalls, [[1, 0, 'doc', 'Browser Track', 'play-pause', undefined, 'media-1', undefined]]);
+  expect(result.status).toBe(200);
+  expect(f.driver.chromeCalls).toStrictEqual([[1, 0, 'doc', 'Browser Track', 'play-pause', undefined, 'media-1', undefined]]);
   await reader.cancel();
-  assert.equal(await readFile(f.tokenFile, 'utf8'), token+'\n');
+  expect(await readFile(f.tokenFile, 'utf8')).toBe(token+'\n');
   const duplicate = f.start({port:server.address().port});
   const [error] = await once(duplicate.server, 'error');
-  assert.equal(error.code, 'EADDRINUSE');
-  assert.equal(f.driver.credentialLoads, 2);
-  assert.equal(await readFile(f.tokenFile, 'utf8'), token+'\n');
+  expect(error.code).toBe('EADDRINUSE');
+  expect(f.driver.credentialLoads).toBe(2);
+  expect(await readFile(f.tokenFile, 'utf8')).toBe(token+'\n');
 });
 
 test('embedded iCUE bridge creates a separate token and fails closed on a damaged existing token', async t => {
@@ -86,9 +85,9 @@ test('embedded iCUE bridge creates a separate token and fails closed on a damage
   const {server} = f.start({port:0});
   await once(server, 'listening');
   const token = (await readFile(f.tokenFile, 'utf8')).trim();
-  assert.match(token, /^[a-f0-9]{64}$/);
-  assert.notEqual(token, 'a'.repeat(64), 'Chrome and iCUE must use different tokens');
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  expect(token, 'Chrome and iCUE must use different tokens').not.toBe('a'.repeat(64));
   await writeFile(f.tokenFile, 'damaged');
-  assert.throws(() => f.start({port:0}), /Invalid iCUE token/);
-  assert.equal(await readFile(f.tokenFile, 'utf8'), 'damaged');
+  expect(() => f.start({port:0})).toThrow(/Invalid iCUE token/);
+  expect(await readFile(f.tokenFile, 'utf8')).toBe('damaged');
 });

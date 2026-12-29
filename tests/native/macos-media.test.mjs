@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {load} from '../support/load.mjs';
@@ -16,28 +15,28 @@ function harness({running=true,denied=false,track='track-1',pid=42,clock=Date.no
 }
 test('macOS snapshots preserve unknown metadata and identify app process and track',async()=>{
   const h=harness(), snapshot=JSON.parse(h.run({command:'snapshot'}));
-  assert.equal(snapshot.sessions.length,1);assert.equal(snapshot.current.title,null);
-  assert.equal(snapshot.current.session_id,'macos:com.apple.Music:42:track-1');
+  expect(snapshot.sessions.length).toBe(1);expect(snapshot.current.title).toBe(null);
+  expect(snapshot.current.session_id).toBe('macos:com.apple.Music:42:track-1');
   const {validateSnapshot}=await load('media/media-validation');
-  assert.equal(validateSnapshot(snapshot,'macos').current.source,'macos');
+  expect(validateSnapshot(snapshot,'macos').current.source).toBe('macos');
 });
 test('macOS commands reject expired, changed-track and restarted-process targets',()=>{
   const h=harness();
-  for(const session_id of ['macos:com.apple.Music:42:old','macos:com.apple.Music:99:track-1','windows:wrong']) assert.throws(()=>h.run({command:'next',session_id}));
-  assert.throws(()=>h.run({command:'next',session_id:'macos:com.apple.Music:42:track-1',expires_at:0}));
-  assert.deepEqual(h.calls,[]);
-  h.run({command:'next',session_id:'macos:com.apple.Music:42:track-1'});assert.deepEqual(h.calls,['nextTrack']);
+  for(const session_id of ['macos:com.apple.Music:42:old','macos:com.apple.Music:99:track-1','windows:wrong']) expect(()=>h.run({command:'next',session_id})).toThrow();
+  expect(()=>h.run({command:'next',session_id:'macos:com.apple.Music:42:track-1',expires_at:0})).toThrow();
+  expect(h.calls).toStrictEqual([]);
+  h.run({command:'next',session_id:'macos:com.apple.Music:42:track-1'});expect(h.calls).toStrictEqual(['nextTrack']);
 });
 test('macOS does not launch closed apps or invent sessions on denied Automation',()=>{
-  assert.equal(JSON.parse(harness({running:false}).run({command:'snapshot'})).sessions.length,0);
+  expect(JSON.parse(harness({running:false}).run({command:'snapshot'})).sessions.length).toBe(0);
   const result=JSON.parse(harness({denied:true}).run({command:'snapshot'}));
-  assert.equal(result.sessions.length,0);assert.match(result.errors[0],/Automation denied/);
+  expect(result.sessions.length).toBe(0);expect(result.errors[0]).toMatch(/Automation denied/);
 });
 test('macOS rejects per-app volume targets and out-of-range seeking',()=>{
   const h=harness();
-  assert.throws(()=>h.run({command:'volume',target:'other',delta:0.02}));
-  assert.throws(()=>h.run({command:'seek',session_id:'macos:com.apple.Music:42:track-1',position:121}));
-  assert.deepEqual(h.calls,[]);
+  expect(()=>h.run({command:'volume',target:'other',delta:0.02})).toThrow();
+  expect(()=>h.run({command:'seek',session_id:'macos:com.apple.Music:42:track-1',position:121})).toThrow();
+  expect(h.calls).toStrictEqual([]);
 });
 
 test('macOS sets absolute system volume and still applies relative dial steps',()=>{
@@ -45,17 +44,17 @@ test('macOS sets absolute system volume and still applies relative dial steps',(
   const volume=fields=>h.run({command:'volume',target:'master',...fields});
   for(const value of [0,0.374,1]) volume({value});
   for(const delta of [-0.02,0.02,-0.64,0.64]) volume({delta});
-  assert.deepEqual(h.calls.map(([options])=>options.outputVolume),[0,37,100,48,52,0,100]);
+  expect(h.calls.map(([options])=>options.outputVolume)).toStrictEqual([0,37,100,48,52,0,100]);
 });
 
 test('macOS rejects ambiguous, missing and out-of-range volume without changing the output',()=>{
   const h=harness();
   for(const fields of [{},{value:0,delta:0},{value:0.3,delta:null},{value:null},{value:'0.5'},
     {value:-0.01},{value:1.01},{delta:'0.02'},{delta:0.65},{delta:-0.65}]) {
-    assert.throws(()=>h.run({command:'volume',target:'master',...fields}),/volume/i);
+    expect(()=>h.run({command:'volume',target:'master',...fields})).toThrow(/volume/i);
   }
-  assert.throws(()=>h.run({command:'volume',target:'other',value:0.5}),/system volume/);
-  assert.deepEqual(h.calls,[]);
+  expect(()=>h.run({command:'volume',target:'other',value:0.5})).toThrow(/system volume/);
+  expect(h.calls).toStrictEqual([]);
 });
 
 test('macOS global track keys post one down/up pair only for explicit global requests',()=>{
@@ -76,55 +75,55 @@ test('macOS global track keys post one down/up pair only for explicit global req
   const run=fields=>context.run([JSON.stringify({target:'global',command:'next',expires_at:Date.now()+5000,...fields})]);
   run({});
   run({command:'previous'});
-  assert.deepEqual(events,[
+  expect(events).toStrictEqual([
     [0,14,0xa00,8,0x130a00],[0,14,0xb00,8,0x130b00],
     [0,14,0xa00,8,0x140a00],[0,14,0xb00,8,0x140b00]
   ]);
-  assert.throws(()=>run({session_id:'stale'}),/Unknown media target/);
-  assert.throws(()=>run({expires_at:0}),/Expired/);
+  expect(()=>run({session_id:'stale'})).toThrow(/Unknown media target/);
+  expect(()=>run({expires_at:0})).toThrow(/Expired/);
   allowed=false;
-  assert.throws(()=>run({}),/Accessibility/);
-  assert.equal(events.length,4);
+  expect(()=>run({})).toThrow(/Accessibility/);
+  expect(events.length).toBe(4);
 });
 
 test('macOS does not infer volume or mute state from missing device readings',()=>{
   for(const outputVolume of [null,undefined,'50',-1,101]) {
     const h=harness({volumeSettings:{outputVolume,outputMuted:null}});
     const master=JSON.parse(h.run({command:'snapshot'})).audio.master;
-    assert.equal(master.volume,null);
-    assert.equal(master.muted,null);
-    assert.throws(()=>h.run({command:'volume',target:'master',delta:0.02}),/volume/i);
-    assert.throws(()=>h.run({command:'mute',target:'master'}),/mute/i);
-    assert.deepEqual(h.calls,[]);
+    expect(master.volume).toBe(null);
+    expect(master.muted).toBe(null);
+    expect(()=>h.run({command:'volume',target:'master',delta:0.02})).toThrow(/volume/i);
+    expect(()=>h.run({command:'mute',target:'master'})).toThrow(/mute/i);
+    expect(h.calls).toStrictEqual([]);
   }
   const h=harness({volumeSettings:{outputVolume:0,outputMuted:false}});
   h.run({command:'volume',target:'master',delta:0.02});
   h.run({command:'mute',target:'master'});
-  assert.equal(h.calls[0][0].outputVolume,2);
-  assert.equal(h.calls[1][0].outputMuted,true);
+  expect(h.calls[0][0].outputVolume).toBe(2);
+  expect(h.calls[1][0].outputMuted).toBe(true);
 });
 
 test('macOS requires numeric seek positions and known timeline samples',()=>{
   const seek={command:'seek',session_id:'macos:com.apple.Music:42:track-1',position:0};
   for(const options of [{position:NaN},{position:'10'},{duration:'120'}]) {
     const h=harness(options);
-    assert.equal(JSON.parse(h.run({command:'snapshot'})).current.controls.seek,false);
-    assert.throws(()=>h.run(seek),/seek/i);
+    expect(JSON.parse(h.run({command:'snapshot'})).current.controls.seek).toBe(false);
+    expect(()=>h.run(seek)).toThrow(/seek/i);
   }
   const h=harness();
-  for(const position of [null,false,'10']) assert.throws(()=>h.run({...seek,position}),/seek/i);
-  assert.equal(h.run(seek),'ok');
+  for(const position of [null,false,'10']) expect(()=>h.run({...seek,position})).toThrow(/seek/i);
+  expect(h.run(seek)).toBe('ok');
 });
 
 test('macOS never routes commands using a missing track ID',()=>{
   for(const track of [null,'','  ']) {
     const h=harness({track});
-    assert.equal(JSON.parse(h.run({command:'snapshot'})).current,null);
-    assert.throws(()=>h.run({command:'next',session_id:'macos:com.apple.Music:42:'+track}));
-    assert.deepEqual(h.calls,[]);
+    expect(JSON.parse(h.run({command:'snapshot'})).current).toBe(null);
+    expect(()=>h.run({command:'next',session_id:'macos:com.apple.Music:42:'+track})).toThrow();
+    expect(h.calls).toStrictEqual([]);
   }
   const h=harness({track:123});
-  assert.equal(h.run({command:'next',session_id:'macos:com.apple.Music:42:123'}),'ok');
+  expect(h.run({command:'next',session_id:'macos:com.apple.Music:42:123'})).toBe('ok');
 });
 
 test('macOS discards volume commands that expire while reading device state',()=>{
@@ -134,7 +133,7 @@ test('macOS discards volume commands that expire while reading device state',()=
       get outputVolume(){now=200;return 50;},
       get outputMuted(){now=200;return false;}
     }});
-    assert.throws(()=>h.run({command,target:'master',delta:0.02,expires_at:200}),/Expired/);
-    assert.deepEqual(h.calls,[]);
+    expect(()=>h.run({command,target:'master',delta:0.02,expires_at:200})).toThrow(/Expired/);
+    expect(h.calls).toStrictEqual([]);
   }
 });

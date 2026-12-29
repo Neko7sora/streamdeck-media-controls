@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {once} from 'node:events';
 import {spawn} from 'node:child_process';
 import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
@@ -34,35 +33,35 @@ test('real Native Messaging + pinned HTTPS stream pushes commands, reconnects, a
   });
   const request=async(path,body)=>{
     const current=++id,reply=waitFor(m=>m.id===current),data=Buffer.from(JSON.stringify({id:current,path,body})),header=Buffer.alloc(4);header.writeUInt32LE(data.length);
-    child.stdin.write(Buffer.concat([header,data]));const result=await reply;assert.equal(result.error,undefined);return result.body;
+    child.stdin.write(Buffer.concat([header,data]));const result=await reply;expect(result.error).toBe(undefined);return result.body;
   };
-  t.after(async()=>{child.kill();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});});
-  assert.equal((await fetch(`https://127.0.0.1:${port}/chrome/events`)).status,401);
-  assert.equal((await request('/status',{})).protocol,2);
+  t.onTestFinished(async()=>{child.kill();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});});
+  expect((await fetch(`https://127.0.0.1:${port}/chrome/events`)).status).toBe(401);
+  expect((await request('/status',{})).protocol).toBe(2);
   const contact=bridge.chromeConnectionStatus().lastSeen;
   let ready=waitFor(m=>m.event==='ready');await request('/events',{});const first=await ready;
-  assert.equal(bridge.chromeConnectionStatus().lastSeen,contact,'opening a native receive stream alone does not renew the Chrome worker lease');
+  expect(bridge.chromeConnectionStatus().lastSeen, 'opening a native receive stream alone does not renew the Chrome worker lease').toBe(contact);
   const media={protocol:2,tab_id:5,frame_id:2,document_id:'doc',sequence:Date.now(),base:null,media:{title:'Track',browser_media:{element_type:'audio',target_id:'media-1'},controls:{toggle:true,seek:true}},images:{}};
-  assert.equal((await request('',media)).ok,true);
+  expect((await request('',media)).ok).toBe(true);
   const latency=[];
   for(let sample=0;sample<20;sample++) {
     const pushed=waitFor(m=>m.event==='command'),started=performance.now();
     const done=bridge.chromeCommand(5,2,'doc','Track',sample%2?'seek':'play-pause',sample%2?20:undefined,'media-1');
     const message=await pushed;latency.push(performance.now()-started);
-    assert.equal(message.command.document_id,'doc');assert.equal(message.command.frame_id,2);
+    expect(message.command.document_id).toBe('doc');expect(message.command.frame_id).toBe(2);
     await request('/result',{id:message.command.id,ok:true});await done;
   }
-  latency.sort((a,b)=>a-b);assert.ok(latency[18]<500,`p95 ${latency[18]}ms must not depend on five-second state updates`);
-  t.diagnostic(JSON.stringify({command_samples:latency.length,p50_ms:latency[10],p95_ms:latency[18],max_ms:latency[19],state_updates_during_commands:0}));
+  latency.sort((a,b)=>a-b);expect(latency[18]<500, `p95 ${latency[18]}ms must not depend on five-second state updates`).toBeTruthy();
+  console.info(JSON.stringify({command_samples:latency.length,p50_ms:latency[10],p95_ms:latency[18],max_ms:latency[19],state_updates_during_commands:0}));
   ready=waitFor(m=>m.event==='ready');server.closeAllConnections();await ready;
   ready=waitFor(m=>m.event==='ready'&&m.epoch!==first.epoch);
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   server=bridge.startChromeServer(()=>{},{token,tls,port});await once(server,'listening');await ready;
-  const lost=await request('',{...media,base:media.sequence,sequence:media.sequence+1,media:{playback_state:'paused'}});assert.equal(lost.resync,true);
-  assert.equal((await request('',{...media,sequence:Date.now()})).ok,true);
+  const lost=await request('',{...media,base:media.sequence,sequence:media.sequence+1,media:{playback_state:'paused'}});expect(lost.resync).toBe(true);
+  expect((await request('',{...media,sequence:Date.now()})).ok).toBe(true);
   const pushed=waitFor(m=>m.event==='command'),done=bridge.chromeCommand(5,2,'doc','Track','stop',undefined,'media-1');
   const message=await pushed;await request('/result',{id:message.command.id,ok:true});await done;
   await request('/unsubscribe',{});const count=messages.filter(m=>m.event==='ready').length;
   ready=waitFor(m=>m.event==='ready');await request('/events',{});await ready;
-  assert.equal(messages.filter(m=>m.event==='ready').length,count+1);
+  expect(messages.filter(m=>m.event==='ready').length).toBe(count+1);
 });

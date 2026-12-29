@@ -175,7 +175,7 @@ Chrome連携は696px角を基準に画像候補を選び、350KBの取得上限�
 ## 検証
 
 ```powershell
-node --test tests/icue/icue-widget.test.mjs tests/icue/icue-server.test.mjs
+npm test -- tests/icue/icue-widget.test.mjs tests/icue/icue-server.test.mjs
 npm run check:fast
 npm run test:icue:e2e
 npm run icue:pack

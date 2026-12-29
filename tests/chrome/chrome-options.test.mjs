@@ -1,5 +1,4 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
+import {expect, test} from "vitest";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 
@@ -31,20 +30,20 @@ function statusPort(){
     disconnect(){this.disconnected=true;onDisconnect();}};
 }
 function assertDisabled(page,disabled,saveDisabled=disabled){
-  assert.equal(page.elements.get("enabled").disabled,disabled,"enabled");
-  assert.equal(page.elements.get("save").disabled,saveDisabled,"save");
+  expect(page.elements.get("enabled").disabled, "enabled").toBe(disabled);
+  expect(page.elements.get("save").disabled, "save").toBe(saveDisabled);
 }
 
 test('setup reads the installed extension identity even while settings and connection are unavailable',async()=>{
   for(const extensionId of ['iagfcpchjohmpnnlcgppdcadehinhdpa','p'.repeat(32)]) {
     const page=options({extensionId,load:Promise.reject(Error('storage unavailable')),connection:Promise.reject(Error('worker unavailable'))});
     await flush();
-    assert.equal(page.elements.get('extension-id').value,extensionId);
-    assert.equal(page.elements.get('extension-name').textContent,'Installed Media Bridge');
-    assert.equal(page.elements.get('extension-version').textContent,'1.2.3');
-    assert.equal(page.elements.get('copy-extension-id').disabled,false);
-    assert.equal(page.elements.get('open-streamdeck').href,`streamdeck://plugins/message/dev.n7s.media-controls/chrome/setup?extensionId=${extensionId}`);
-    assert.deepEqual(page.writes,[]);
+    expect(page.elements.get('extension-id').value).toBe(extensionId);
+    expect(page.elements.get('extension-name').textContent).toBe('Installed Media Bridge');
+    expect(page.elements.get('extension-version').textContent).toBe('1.2.3');
+    expect(page.elements.get('copy-extension-id').disabled).toBe(false);
+    expect(page.elements.get('open-streamdeck').href).toBe(`streamdeck://plugins/message/dev.n7s.media-controls/chrome/setup?extensionId=${extensionId}`);
+    expect(page.writes).toStrictEqual([]);
   }
 });
 
@@ -55,14 +54,14 @@ test('copy writes only the actual extension ID and reports completion after the 
   // Even a modified input cannot substitute another ID in the copy operation.
   page.elements.get('extension-id').value='b'.repeat(32);
   const copying=button.listeners.click();
-  assert.equal(button.disabled,true);
-  assert.equal(page.elements.get('copy-id-status').textContent,'');
+  expect(button.disabled).toBe(true);
+  expect(page.elements.get('copy-id-status').textContent).toBe('');
   await button.listeners.click();
-  assert.deepEqual(copied,['a'.repeat(32)]);
+  expect(copied).toStrictEqual(['a'.repeat(32)]);
   pending.resolve();await copying;
-  assert.equal(button.disabled,false);
-  assert.match(page.elements.get('copy-id-status').textContent,/コピーしました/);
-  assert.deepEqual(page.writes,[]);
+  expect(button.disabled).toBe(false);
+  expect(page.elements.get('copy-id-status').textContent).toMatch(/コピーしました/);
+  expect(page.writes).toStrictEqual([]);
 });
 
 test('unavailable or denied clipboard selects the ID for manual copying and permits retry',async()=>{
@@ -70,18 +69,18 @@ test('unavailable or denied clipboard selects the ID for manual copying and perm
     const page=options({clipboard:clipboard??{}});
     await page.elements.get('copy-extension-id').listeners.click();
     const input=page.elements.get('extension-id');
-    assert.equal(input.focused,true);assert.equal(input.selected,true);
-    assert.match(page.elements.get('copy-id-status').textContent,/コピーできませんでした/);
-    assert.equal(page.elements.get('copy-extension-id').disabled,false);
+    expect(input.focused).toBe(true);expect(input.selected).toBe(true);
+    expect(page.elements.get('copy-id-status').textContent).toMatch(/コピーできませんでした/);
+    expect(page.elements.get('copy-extension-id').disabled).toBe(false);
   }
 });
 
 test('missing extension metadata stays unknown without blocking settings',async()=>{
   const page=options({manifest:()=>{throw Error('extension reloaded');}});
   await flush();
-  for(const id of ['extension-name','extension-version']) assert.equal(page.elements.get(id).textContent,'取得できません');
-  assert.equal(page.elements.get('extension-id').value,'取得できません');
-  assert.equal(page.elements.get('copy-extension-id').disabled,true);
+  for(const id of ['extension-name','extension-version']) expect(page.elements.get(id).textContent).toBe('取得できません');
+  expect(page.elements.get('extension-id').value).toBe('取得できません');
+  expect(page.elements.get('copy-extension-id').disabled).toBe(true);
   assertDisabled(page,false,true);
 });
 
@@ -89,10 +88,10 @@ test('English and unsupported Chrome languages use English connection and save m
   for(const language of ['en-US','de']) {
     const page=options({language,connection:Promise.resolve({state:'connected'})});
     await flush();
-    assert.equal(page.elements.get('connection-title').textContent,'Connected to Stream Deck');
+    expect(page.elements.get('connection-title').textContent).toBe('Connected to Stream Deck');
     page.change(true);
     await page.save();
-    assert.equal(page.elements.get('status').textContent,'Settings saved.');
+    expect(page.elements.get('status').textContent).toBe('Settings saved.');
   }
 });
 
@@ -101,26 +100,26 @@ test('popup receives pushed changes and ignores an older status request after a 
   const port={onMessage:{addListener(fn){receive=fn;}},onDisconnect:{addListener(fn){disconnect=fn;}},postMessage(value){sent.push(value);}};
   const page=options({connection:gate.promise,connect:()=>port});
   receive({state:'connected'});gate.resolve({state:'disabled'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'connected');
-  page.poll();assert.equal(sent.at(-1).type,'status');
-  receive({state:'disabled'});assert.equal(page.elements.get('connection').dataset.state,'disabled');
-  disconnect();assert.equal(page.elements.get('connection').dataset.state,'unavailable');
+  expect(page.elements.get('connection').dataset.state).toBe('connected');
+  page.poll();expect(sent.at(-1).type).toBe('status');
+  receive({state:'disabled'});expect(page.elements.get('connection').dataset.state).toBe('disabled');
+  disconnect();expect(page.elements.get('connection').dataset.state).toBe('unavailable');
 });
 
 test('a disconnected status port invalidates pending replies before reconnecting',async()=>{
   const pending=deferred(),ports=[statusPort(),statusPort()];let connections=0,requests=0;
   const page=options({connect:()=>ports[connections++],connection:()=>++requests===1?pending.promise:Promise.resolve({state:'disabled'})});
   ports[0].disconnect();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
   pending.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable','pre-disconnect replies must not restore connected status');
+  expect(page.elements.get('connection').dataset.state, 'pre-disconnect replies must not restore connected status').toBe('unavailable');
   page.poll();await flush();
-  assert.equal(connections,2);
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(connections).toBe(2);
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
   ports[0].receive({state:'connected'});
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
   ports[1].receive({state:'connected'});
-  assert.equal(page.elements.get('connection').dataset.state,'connected');
+  expect(page.elements.get('connection').dataset.state).toBe('connected');
 });
 
 test('a silent status port is released and replaced while settings edits are preserved',async()=>{
@@ -128,20 +127,20 @@ test('a silent status port is released and replaced while settings edits are pre
   const page=options({connect:()=>ports[connections++],connection:()=>++requests===1?Promise.resolve({state:'connected'}):pending.promise});
   await flush();ports[0].receive({state:'connected'});page.change(true);
   page.advance(5000);
-  assert.equal(connections,1,'a healthy port should be reused');
-  assert.equal(ports[0].sent.at(-1).type,'status');
+  expect(connections, 'a healthy port should be reused').toBe(1);
+  expect(ports[0].sent.at(-1).type).toBe('status');
   page.advance(5000);
-  assert.equal(ports[0].disconnected,true);
-  assert.equal(connections,2,'a silent port must not permanently suppress reconnects');
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
+  expect(ports[0].disconnected).toBe(true);
+  expect(connections, 'a silent port must not permanently suppress reconnects').toBe(2);
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
   ports[1].receive({state:'disabled'});
   ports[0].disconnect();ports[0].receive({state:'connected'});
   pending.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
-  assert.equal(page.elements.get('enabled').checked,true);
-  assert.equal(page.elements.get('save').disabled,false);
-  assert.equal(page.elements.get('status').dataset.state,'dirty');
-  assert.deepEqual(page.writes,[]);
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
+  expect(page.elements.get('enabled').checked).toBe(true);
+  expect(page.elements.get('save').disabled).toBe(false);
+  expect(page.elements.get('status').dataset.state).toBe('dirty');
+  expect(page.writes).toStrictEqual([]);
 });
 
 test('a failed status-port send reconnects immediately without accepting its pending reply',async()=>{
@@ -149,47 +148,47 @@ test('a failed status-port send reconnects immediately without accepting its pen
   ports[0].postMessage=()=>{throw Error('port closed');};
   const page=options({connect:()=>ports[connections++],connection:()=>++requests===1?pending.promise:Promise.resolve({state:'disabled'})});
   page.poll();await flush();
-  assert.equal(ports[0].disconnected,true);
-  assert.equal(connections,2);
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(ports[0].disconnected).toBe(true);
+  expect(connections).toBe(2);
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
   pending.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
 });
 
 test('manual retry replaces a silent status port before starting a fresh connection check',async()=>{
   const pending=deferred(),ports=[statusPort(),statusPort()];let connections=0,requests=0;
   const page=options({connect:()=>ports[connections++],connection:()=>++requests===1?Promise.resolve({state:'connected'}):pending.promise});
   await flush();page.advance(8000,false);page.retry();
-  assert.equal(ports[0].disconnected,true);
-  assert.equal(connections,2);
-  assert.equal(page.elements.get('connection').dataset.state,'checking');
-  assert.equal(page.elements.get('retry-connection').disabled,true);
+  expect(ports[0].disconnected).toBe(true);
+  expect(connections).toBe(2);
+  expect(page.elements.get('connection').dataset.state).toBe('checking');
+  expect(page.elements.get('retry-connection').disabled).toBe(true);
   ports[0].receive({state:'disabled'});
   pending.resolve({state:'connected'});await flush();
   page.advance(2000);
-  assert.equal(page.elements.get('connection').dataset.state,'connected');
-  assert.equal(connections,2,'the next poll should keep the replacement port');
-  assert.equal(ports[1].sent.at(-1).type,'status');
+  expect(page.elements.get('connection').dataset.state).toBe('connected');
+  expect(connections, 'the next poll should keep the replacement port').toBe(2);
+  expect(ports[1].sent.at(-1).type).toBe('status');
 });
 
 test('popup shows live connection, disabled sending and connection failures separately from saved settings',async()=>{
   for(const [state,label] of [['connected','接続済み'],['disabled','送信は無効'],['disconnected','未接続']]) {
     const page=options({load:Promise.resolve({enabled:true}),connection:Promise.resolve({state})});await flush();
-    assert.equal(page.elements.get('connection').dataset.state,state);
-    assert.ok(page.elements.get('connection-title').textContent.includes(label));
-    assert.equal(page.elements.get('status').textContent,'');
+    expect(page.elements.get('connection').dataset.state).toBe(state);
+    expect(page.elements.get('connection-title').textContent.includes(label)).toBeTruthy();
+    expect(page.elements.get('status').textContent).toBe('');
   }
   const failure=deferred();const page=options({connection:failure.promise});failure.reject(Error('worker unavailable'));await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
-  assert.match(page.elements.get('connection-title').textContent,/確認できません/);
-  assert.doesNotMatch(page.elements.get('connection-detail').textContent,/連携を登録/);
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
+  expect(page.elements.get('connection-title').textContent).toMatch(/確認できません/);
+  expect(page.elements.get('connection-detail').textContent).not.toMatch(/連携を登録/);
 });
 
 test('missing or malformed worker responses do not claim that Stream Deck is disconnected',async()=>{
   for(const response of [undefined,{}, {state:'unknown'}]) {
     const page=options({connection:Promise.resolve(response)});await flush();
-    assert.equal(page.elements.get('connection').dataset.state,'unavailable');
-    assert.doesNotMatch(page.elements.get('connection-title').textContent,/未接続/);
+    expect(page.elements.get('connection').dataset.state).toBe('unavailable');
+    expect(page.elements.get('connection-title').textContent).not.toMatch(/未接続/);
   }
 });
 
@@ -197,52 +196,52 @@ test('a stalled connection check expires, ignores late success and recovers on t
   const initial=deferred(),stalled=deferred();let calls=0;
   const page=options({connection:()=>++calls===1?initial.promise:calls===2?stalled.promise:Promise.resolve({state:'disconnected'})});
   initial.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'connected');
+  expect(page.elements.get('connection').dataset.state).toBe('connected');
   page.poll();page.poll();
-  assert.equal(calls,2,'polling must not accumulate requests while the worker is silent');
+  expect(calls, 'polling must not accumulate requests while the worker is silent').toBe(2);
   page.timeout();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
   stalled.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable','an expired reply cannot revive a connected indicator');
+  expect(page.elements.get('connection').dataset.state, 'an expired reply cannot revive a connected indicator').toBe('unavailable');
   page.poll();await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'disconnected');
+  expect(page.elements.get('connection').dataset.state).toBe('disconnected');
 });
 
 test('manual connection retry gives immediate progress and can recover without changing settings',async()=>{
   const retried=deferred();let calls=0;
   const page=options({load:Promise.resolve({enabled:true}),connection:()=>++calls===1?Promise.resolve({state:'disconnected'}):retried.promise});
   await flush();
-  assert.equal(page.elements.get('retry-connection').disabled,false);
+  expect(page.elements.get('retry-connection').disabled).toBe(false);
   page.retry();
-  assert.equal(calls,2);
-  assert.equal(page.elements.get('connection').dataset.state,'checking');
-  assert.equal(page.elements.get('retry-connection').disabled,true);
+  expect(calls).toBe(2);
+  expect(page.elements.get('connection').dataset.state).toBe('checking');
+  expect(page.elements.get('retry-connection').disabled).toBe(true);
   retried.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'connected');
-  assert.equal(page.elements.get('retry-connection').disabled,false);
-  assert.deepEqual(page.writes,[]);
+  expect(page.elements.get('connection').dataset.state).toBe('connected');
+  expect(page.elements.get('retry-connection').disabled).toBe(false);
+  expect(page.writes).toStrictEqual([]);
 });
 
 test('manual connection retry times out and offers recovery again',async()=>{
   const stalled=deferred();let calls=0;
   const page=options({connection:()=>++calls===1?Promise.resolve({state:'disconnected'}):stalled.promise});
   await flush();page.retry();page.timeout();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
-  assert.equal(page.elements.get('retry-connection').disabled,false);
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
+  expect(page.elements.get('retry-connection').disabled).toBe(false);
   stalled.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'unavailable');
+  expect(page.elements.get('connection').dataset.state).toBe('unavailable');
 });
 
 test('setup collapses when connected and reopens for disconnected users',async()=>{
   let state='connected';
   const page=options({connection:async()=>({state})});
-  assert.equal(page.elements.get('setup').open,true);
+  expect(page.elements.get('setup').open).toBe(true);
   await flush();
-  assert.equal(page.elements.get('setup').open,false);
+  expect(page.elements.get('setup').open).toBe(false);
   page.retry();
-  assert.equal(page.elements.get('setup').open,false,'checking must not flash open the instructions');
+  expect(page.elements.get('setup').open, 'checking must not flash open the instructions').toBe(false);
   await flush();state='disconnected';page.poll();await flush();
-  assert.equal(page.elements.get('setup').open,true);
+  expect(page.elements.get('setup').open).toBe(true);
 });
 
 test('connection updates preserve a setup disclosure manually opened or closed',async()=>{
@@ -253,9 +252,9 @@ test('connection updates preserve a setup disclosure manually opened or closed',
     const chosen=page.elements.get('setup').open;
     state=initial==='connected'?'disconnected':'connected';
     page.poll();await flush();
-    assert.equal(page.elements.get('setup').open,chosen);
+    expect(page.elements.get('setup').open).toBe(chosen);
     state=initial;page.poll();await flush();
-    assert.equal(page.elements.get('setup').open,chosen);
+    expect(page.elements.get('setup').open).toBe(chosen);
   }
 });
 
@@ -264,27 +263,27 @@ test('saving settings starts a new connection check and an older response cannot
   const page=options({load:Promise.resolve({enabled:true}),connection:()=>++calls===1?earlier.promise:latest.promise});
   await flush();page.elements.get('enabled').checked=false;
   await page.save();
-  assert.equal(calls,2,'saving must not wait for the previous connection check');
+  expect(calls, 'saving must not wait for the previous connection check').toBe(2);
   latest.resolve({state:'disabled'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
   earlier.resolve({state:'connected'});await flush();
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
   page.timeout();
-  assert.equal(page.elements.get('connection').dataset.state,'disabled');
+  expect(page.elements.get('connection').dataset.state).toBe('disabled');
 });
 
 test("options cannot overwrite saved settings before their initial read finishes",async()=>{
   const load=deferred(),page=options({load:load.promise});
   assertDisabled(page,true);
   await page.save();
-  assert.equal(page.writes.length,0);
+  expect(page.writes.length).toBe(0);
   load.resolve({enabled:true});
   await flush();
   assertDisabled(page,false,true);
-  assert.equal(page.elements.get("enabled").checked,true);
+  expect(page.elements.get("enabled").checked).toBe(true);
   page.elements.get("enabled").checked=false;
   await page.save();
-  assert.deepEqual(page.writes,[{enabled:false}]);
+  expect(page.writes).toStrictEqual([{enabled:false}]);
 });
 
 test("failed initial reads keep controls disabled and never save empty defaults",async()=>{
@@ -292,9 +291,9 @@ test("failed initial reads keep controls disabled and never save empty defaults"
   load.reject(new Error("Storage unavailable"));
   await flush();
   assertDisabled(page,true);
-  assert.match(page.elements.get("status").textContent,/読み込めませんでした/);
+  expect(page.elements.get("status").textContent).toMatch(/読み込めませんでした/);
   await page.save();
-  assert.equal(page.writes.length,0);
+  expect(page.writes.length).toBe(0);
 });
 
 test("options serialize saves without a pairing token",async()=>{
@@ -304,11 +303,11 @@ test("options serialize saves without a pairing token",async()=>{
   const saved=page.save();
   assertDisabled(page,true);
   await page.save();
-  assert.deepEqual(page.writes,[{enabled:true}]);
+  expect(page.writes).toStrictEqual([{enabled:true}]);
   write.resolve();
   await saved;
   assertDisabled(page,false,true);
-  assert.match(page.elements.get("status").textContent,/保存しました/);
+  expect(page.elements.get("status").textContent).toMatch(/保存しました/);
 });
 
 test("failed saves preserve edits and release the form for retry",async()=>{
@@ -319,11 +318,11 @@ test("failed saves preserve edits and release the form for retry",async()=>{
   page.elements.get("token").value="c".repeat(64);
   await page.save();
   assertDisabled(page,false);
-  assert.equal(page.elements.get("enabled").checked,true);
-  assert.match(page.elements.get("status").textContent,/保存できませんでした/);
+  expect(page.elements.get("enabled").checked).toBe(true);
+  expect(page.elements.get("status").textContent).toMatch(/保存できませんでした/);
   await page.save();
-  assert.equal(page.writes.length,2);
-  assert.match(page.elements.get("status").textContent,/保存しました/);
+  expect(page.writes.length).toBe(2);
+  expect(page.elements.get("status").textContent).toMatch(/保存しました/);
 });
 
 test("Save is available only for changes and returning to the saved value clears the pending message",async()=>{
@@ -331,26 +330,26 @@ test("Save is available only for changes and returning to the saved value clears
   await flush();
   assertDisabled(page,false,true);
   await page.save();
-  assert.equal(page.writes.length,0,'unchanged settings must not write storage');
+  expect(page.writes.length, 'unchanged settings must not write storage').toBe(0);
 
   page.change(true);
   assertDisabled(page,false,false);
-  assert.equal(page.elements.get('status').dataset.state,'dirty');
-  assert.ok(page.elements.get('status').textContent);
+  expect(page.elements.get('status').dataset.state).toBe('dirty');
+  expect(page.elements.get('status').textContent).toBeTruthy();
   page.change(false);
   assertDisabled(page,false,true);
-  assert.equal(page.elements.get('status').textContent,'');
+  expect(page.elements.get('status').textContent).toBe('');
 
   page.change(true);
   await page.save();
   assertDisabled(page,false,true);
-  assert.equal(page.elements.get('status').dataset.state,'saved');
+  expect(page.elements.get('status').dataset.state).toBe('saved');
   await page.save();
-  assert.equal(page.writes.length,1,'saved settings must not be written again');
+  expect(page.writes.length, 'saved settings must not be written again').toBe(1);
   page.change(false);
   assertDisabled(page,false,false);
-  assert.equal(page.elements.get('status').dataset.state,'dirty');
+  expect(page.elements.get('status').dataset.state).toBe('dirty');
   page.change(true);
   assertDisabled(page,false,true);
-  assert.equal(page.elements.get('status').textContent,'');
+  expect(page.elements.get('status').textContent).toBe('');
 });

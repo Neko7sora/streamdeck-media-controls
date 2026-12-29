@@ -1,5 +1,4 @@
-import {test} from "node:test";
-import assert from "node:assert/strict";
+import {expect, test} from "vitest";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 
@@ -31,19 +30,19 @@ test("isolated bridge forwards media updates",async()=>{
   const send=bridge(message=>{sent.push(message);return Promise.resolve();});
   const media={title:"Track"};
   await send(media);
-  assert.equal(sent.length,1);
-  assert.equal(sent[0].type,"MEDIA_UPDATE");
-  assert.equal(sent[0].media,media);
+  expect(sent.length).toBe(1);
+  expect(sent[0].type).toBe("MEDIA_UPDATE");
+  expect(sent[0].media).toBe(media);
 });
 
 test("isolated bridge handles synchronous extension context invalidation",async()=>{
   const send=bridge(()=>{throw new Error("Extension context invalidated.");});
-  await assert.doesNotReject(()=>send({title:"Track"}));
+  await expect(send({title:"Track"})).resolves.toBeUndefined();
 });
 
 test("isolated bridge handles rejected runtime messages",async()=>{
   const send=bridge(()=>Promise.reject(new Error("Receiving end does not exist.")));
-  await assert.doesNotReject(()=>send({title:"Track"}));
+  await expect(send({title:"Track"})).resolves.toBeUndefined();
 });
 
 test("a pause and seek share the next fast update, superseding an ordinary sample",async()=>{
@@ -57,12 +56,12 @@ test("a pause and seek share the next fast update, superseding an ordinary sampl
   const latest={title:"Track",playback_state:"paused",timeline:{position_sec:40}};
   await send(latest);
   await send.advance(9);
-  assert.equal(sent.length,1);
+  expect(sent.length).toBe(1);
   await send.advance(1);
-  assert.equal(sent.length,2);
-  assert.equal(sent[1].media,latest);
+  expect(sent.length).toBe(2);
+  expect(sent[1].media).toBe(latest);
   await send.advance(1000);
-  assert.equal(sent.length,2);
+  expect(sent.length).toBe(2);
 });
 
 test("track changes and the end of a seek can overtake queued buffering data",async()=>{
@@ -72,16 +71,16 @@ test("track changes and the end of a seek can overtake queued buffering data",as
   await send(a);
   await send.advance(120);
   await send({...a,browser_media:{...a.browser_media,buffered_ranges:[[0,20]]}});
-  assert.equal(sent.length,1);
+  expect(sent.length).toBe(1);
   const b={...a,title:"B",browser_media:{target_id:"media-2",seeking:true}};
   await send(b);
-  assert.deepEqual(sent,[a,b]);
+  expect(sent).toStrictEqual([a,b]);
   const done={...b,browser_media:{...b.browser_media,seeking:false},timeline:{position_sec:42}};
   await send(done);
   await send.advance(100);
-  assert.deepEqual(sent,[a,b,done]);
+  expect(sent).toStrictEqual([a,b,done]);
   await send.advance(250);
-  assert.equal(sent.length,3,"the superseded timer must not replay stale data");
+  expect(sent.length, "the superseded timer must not replay stale data").toBe(3);
 });
 
 test("track controls becoming available or unavailable use the fast update interval",async()=>{
@@ -95,14 +94,14 @@ test("track controls becoming available or unavailable use the fast update inter
     await send.advance(50);
     await send(available);
     await send.advance(49);
-    assert.deepEqual(sent,[unavailable]);
+    expect(sent).toStrictEqual([unavailable]);
     await send.advance(1);
-    assert.deepEqual(sent,[unavailable,available]);
+    expect(sent).toStrictEqual([unavailable,available]);
     await send(unavailable);
     await send.advance(100);
-    assert.deepEqual(sent,[unavailable,available,unavailable]);
+    expect(sent).toStrictEqual([unavailable,available,unavailable]);
     await send.advance(250);
-    assert.equal(sent.length,3);
+    expect(sent.length).toBe(3);
   }
 });
 
@@ -112,12 +111,12 @@ test("ordinary samples still coalesce for 250 ms and forged title bursts are bou
   await send({title:"Track",timeline:{position_sec:0}});
   for(let i=0;i<20;i++) await send({title:"Track",timeline:{position_sec:i}});
   await send.advance(249);
-  assert.equal(sent.length,1);
+  expect(sent.length).toBe(1);
   await send.advance(1);
-  assert.equal(sent.at(-1).timeline.position_sec,19);
+  expect(sent.at(-1).timeline.position_sec).toBe(19);
   for(let i=0;i<100;i++) {await send({title:String(i)});await send.advance(10);}
-  assert.equal(sent.length,12);
-  assert.equal(sent.at(-1).title,"99");
+  expect(sent.length).toBe(12);
+  expect(sent.at(-1).title).toBe("99");
 });
 
 test("the first known position and recovery from buffering get a fast update",async()=>{
@@ -131,10 +130,10 @@ test("the first known position and recovery from buffering get a fast update",as
   const ready={...timed,browser_media:{ready_state:3}};
   await send(ready);
   await send.advance(100);
-  assert.deepEqual(sent,[track,timed,ready]);
+  expect(sent).toStrictEqual([track,timed,ready]);
   await send({...ready,browser_media:{ready_state:4}});
   await send.advance(100);
-  assert.equal(sent.length,3,"playing at readyState 3 or 4 uses the same clock");
+  expect(sent.length, "playing at readyState 3 or 4 uses the same clock").toBe(3);
 });
 
 test("invalid updates do not replace a pending valid media update",async()=>{
@@ -147,8 +146,8 @@ test("invalid updates do not replace a pending valid media update",async()=>{
   await send({title:"x".repeat(64000)});
   await send(undefined);
   await send.advance(200);
-  assert.equal(sent.length,2);
-  assert.equal(sent[1].media,latest);
+  expect(sent.length).toBe(2);
+  expect(sent[1].media).toBe(latest);
 });
 
 test("queued updates handle synchronous extension context invalidation",async()=>{
@@ -156,6 +155,6 @@ test("queued updates handle synchronous extension context invalidation",async()=
   const send=bridge(()=>{attempts++;throw new Error("Extension context invalidated.");});
   await send({title:"Track",playback_state:"playing"});
   await send({title:"Track",playback_state:"paused"});
-  await assert.doesNotReject(()=>send.advance(250));
-  assert.equal(attempts,2);
+  await expect(send.advance(250)).resolves.toBeUndefined();
+  expect(attempts).toBe(2);
 });

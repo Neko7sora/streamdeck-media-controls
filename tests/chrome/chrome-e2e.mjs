@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,basename} from 'node:path';
@@ -37,18 +37,18 @@ for(const language of ['en','ja']) {
     await page.goto(base+'options.html');
     await page.waitForFunction(()=>!document.getElementById('enabled').disabled).catch(async error=>{throw new Error(`${error.message}\n${errors.join('\n')}\n${await page.locator('body').innerText()}`);});
     await page.waitForFunction(()=>document.getElementById('connection').dataset.state==='disabled');
-    assert.equal(await page.locator('#enabled').isChecked(),false);
-    assert.equal(await page.locator('#save').isDisabled(),true);
-    assert.equal(await page.locator('html').getAttribute('lang'),language);
-    assert.equal(await page.evaluate(()=>chrome.runtime.getManifest().name),'Stream Deck Media Metadata Bridge (Local)');
-    assert.equal(await page.locator('#extension-id').inputValue(),id);
-    assert.equal(await page.locator('#extension-id').getAttribute('readonly'),'');
+    expect(await page.locator('#enabled').isChecked()).toBe(false);
+    expect(await page.locator('#save').isDisabled()).toBe(true);
+    expect(await page.locator('html').getAttribute('lang')).toBe(language);
+    expect(await page.evaluate(()=>chrome.runtime.getManifest().name)).toBe('Stream Deck Media Metadata Bridge (Local)');
+    expect(await page.locator('#extension-id').inputValue()).toBe(id);
+    expect(await page.locator('#extension-id').getAttribute('readonly')).toBe('');
     const manifest=await page.evaluate(()=>chrome.runtime.getManifest());
-    assert.equal(await page.locator('#extension-name').innerText(),manifest.name);
-    assert.equal(await page.locator('#extension-version').innerText(),manifest.version);
-    assert.equal(await page.locator('#copy-extension-id').isDisabled(),false);
-    assert.equal(await page.locator('#sharing-data').isVisible(),true);
-    assert.equal(await page.evaluate(()=>document.querySelector('#enabled').getAttribute('aria-describedby').split(' ').every(id=>!!document.getElementById(id))),true);
+    expect(await page.locator('#extension-name').innerText()).toBe(manifest.name);
+    expect(await page.locator('#extension-version').innerText()).toBe(manifest.version);
+    expect(await page.locator('#copy-extension-id').isDisabled()).toBe(false);
+    expect(await page.locator('#sharing-data').isVisible()).toBe(true);
+    expect(await page.evaluate(()=>document.querySelector('#enabled').getAttribute('aria-describedby').split(' ').every(id=>!!document.getElementById(id)))).toBe(true);
     // These are real browser screenshots of the disabled first-run state.
     if(capture) {
       const name=`setup-${language}.png`;
@@ -59,30 +59,30 @@ for(const language of ['en','ja']) {
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{globalThis.__copiedId=value;}}}));
     await page.locator('#copy-extension-id').click();
     await page.waitForFunction(()=>!!document.getElementById('copy-id-status').textContent);
-    assert.equal(await page.evaluate(()=>globalThis.__copiedId),id);
-    assert.equal(await page.locator('#copy-extension-id').isDisabled(),false);
+    expect(await page.evaluate(()=>globalThis.__copiedId)).toBe(id);
+    expect(await page.locator('#copy-extension-id').isDisabled()).toBe(false);
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('E2E: clipboard denied');}}}));
     await page.locator('#copy-extension-id').click();
     await page.waitForFunction(()=>document.activeElement===document.getElementById('extension-id'));
-    assert.equal(await page.locator('#extension-id').evaluate(input=>input.value.slice(input.selectionStart,input.selectionEnd)),id);
+    expect(await page.locator('#extension-id').evaluate(input=>input.value.slice(input.selectionStart,input.selectionEnd))).toBe(id);
     await page.evaluate(()=>delete navigator.clipboard);
     // Native checkbox semantics expose switch state without a second ARIA state
     // that can drift from checked. Exercise the keyboard in the real browser.
     await page.locator('#enabled').focus();await page.keyboard.press('Space');
-    assert.equal(await page.locator('#enabled').isChecked(),true);
-    assert.match(await page.locator('#enabled').ariaSnapshot(),/switch .*\[checked\]/);
+    expect(await page.locator('#enabled').isChecked()).toBe(true);
+    expect(await page.locator('#enabled').ariaSnapshot()).toMatch(/switch .*\[checked\]/);
     await page.keyboard.press('Space');
-    assert.equal(await page.locator('#enabled').isChecked(),false);
+    expect(await page.locator('#enabled').isChecked()).toBe(false);
     const setupOpen=await page.locator('#setup').evaluate(element=>element.open);
     await page.locator('#setup-summary').press('Enter');
-    assert.equal(await page.locator('#setup').evaluate(element=>element.open),!setupOpen);
+    expect(await page.locator('#setup').evaluate(element=>element.open)).toBe(!setupOpen);
     await page.locator('#setup-summary').press('Enter');
-    assert.equal(await page.locator('#setup').evaluate(element=>element.open),setupOpen);
+    expect(await page.locator('#setup').evaluate(element=>element.open)).toBe(setupOpen);
     for(const colorScheme of ['light','dark']) {
       await page.emulateMedia({colorScheme});
       for(const width of [320,420,1280]) {
         await page.setViewportSize({width,height:800});
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${language} ${width} ${colorScheme}: horizontal overflow`);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${language} ${width} ${colorScheme}: horizontal overflow`).toBe(true);
       }
     }
     await page.emulateMedia({colorScheme:'light'});
@@ -91,40 +91,40 @@ for(const language of ['en','ja']) {
     privacy.on('pageerror',error=>errors.push(error.message));
     privacy.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
     await privacy.waitForLoadState();
-    assert.equal(await privacy.locator('html').getAttribute('lang'),language);
+    expect(await privacy.locator('html').getAttribute('lang')).toBe(language);
     const article=privacy.getByRole('article');
-    assert.equal(await article.getByRole('heading',{level:1}).innerText(),await privacy.title());
-    assert.deepEqual(await article.getByRole('heading',{level:2}).evaluateAll(headings=>headings.map(heading=>heading.id)),[
+    expect(await article.getByRole('heading',{level:1}).innerText()).toBe(await privacy.title());
+    expect(await article.getByRole('heading',{level:2}).evaluateAll(headings=>headings.map(heading=>heading.id))).toStrictEqual([
       'policy-data','policy-network','policy-storage','policy-control','policy-permissions','policy-support','policy-limited-use'
     ]);
-    assert.equal(await privacy.locator('#policy-network').isVisible(),true);
-    assert.equal(await privacy.locator('#policy-limited-use').isVisible(),true);
-    assert.equal(await privacy.locator('#policy-support + p').isVisible(),true);
-    assert.match(await privacy.locator('[data-i18n="extension.policy.support"]').innerText(),/GitHub/);
-    assert.match(await privacy.locator('[data-i18n="extension.policy.limitedUse"]').innerText(),/Chrome Web Store User Data Policy/);
-    assert.equal(await privacy.locator('script[src^="http"]').count(),0);
+    expect(await privacy.locator('#policy-network').isVisible()).toBe(true);
+    expect(await privacy.locator('#policy-limited-use').isVisible()).toBe(true);
+    expect(await privacy.locator('#policy-support + p').isVisible()).toBe(true);
+    expect(await privacy.locator('[data-i18n="extension.policy.support"]').innerText()).toMatch(/GitHub/);
+    expect(await privacy.locator('[data-i18n="extension.policy.limitedUse"]').innerText()).toMatch(/Chrome Web Store User Data Policy/);
+    expect(await privacy.locator('script[src^="http"]').count()).toBe(0);
     await privacy.setViewportSize({width:320,height:800});
-    assert.ok(await privacy.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    expect(await privacy.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await privacy.close();
     // Exercise saving without a registered host: the error is presented as a
     // disconnected state and disabling remains available.
     await page.locator('#enabled').check();
     await page.locator('#save').click();
     await page.waitForFunction(()=>document.getElementById('connection').dataset.state==='disconnected');
-    assert.ok(await worker.evaluate(()=>globalThis.__nativeAttempts>0));
-    assert.equal(await page.evaluate(async()=>(await chrome.storage.local.get('enabled')).enabled),true);
+    expect(await worker.evaluate(()=>globalThis.__nativeAttempts>0)).toBeTruthy();
+    expect(await page.evaluate(async()=>(await chrome.storage.local.get('enabled')).enabled)).toBe(true);
     await page.locator('#enabled').uncheck();await page.locator('#save').click();
     await page.waitForFunction(()=>document.getElementById('connection').dataset.state==='disabled');
     await page.reload();await page.waitForFunction(()=>!document.getElementById('enabled').disabled);
-    assert.equal(await page.locator('#enabled').isChecked(),false);
-    assert.deepEqual(errors,[],`${language}: script or CSP errors`);
-    assert.deepEqual(violations,[],`${language}: no network requests expected`);
+    expect(await page.locator('#enabled').isChecked()).toBe(false);
+    expect(errors, `${language}: script or CSP errors`).toStrictEqual([]);
+    expect(violations, `${language}: no network requests expected`).toStrictEqual([]);
     console.log(`${language}: extension load, default-off, privacy/contact, keyboard and accessible switch state, save/reload, host-unavailable, narrow layout and color schemes OK`);
   } finally {
     await context?.close();
     // mkdtemp returned this exact disposable directory; no user profile is used.
-    assert.equal(dirname(profile),resolve(tmpdir()));
-    assert.ok(basename(profile).startsWith('media-bridge-e2e-'));
+    expect(dirname(profile)).toBe(resolve(tmpdir()));
+    expect(basename(profile).startsWith('media-bridge-e2e-')).toBeTruthy();
     await rm(profile,{recursive:true,force:true});
   }
 }

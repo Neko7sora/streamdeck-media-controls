@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {load,mockModules} from '../support/load.mjs';
 
 test('concurrent Chrome and iCUE saves merge into the latest global settings, and failures do not block later writes',async()=>{
@@ -11,9 +10,9 @@ test('concurrent Chrome and iCUE saves merge into the latest global settings, an
   try {
     const {updatePluginSettings}=await load('streamdeck/plugin-settings',[ports]);
     await Promise.all([updatePluginSettings({chromeBridgeEnabled:false}),updatePluginSettings({icueBridgeEnabled:false}),updatePluginSettings({chromeExtensionId:'a'.repeat(32)})]);
-    assert.deepEqual(driver.saved,{other:'keep',chromeBridgeEnabled:false,icueBridgeEnabled:false,chromeExtensionId:'a'.repeat(32)});
-    driver.fail=true;await assert.rejects(updatePluginSettings({chromeBridgeEnabled:true}),/save failed/);
+    expect(driver.saved).toStrictEqual({other:'keep',chromeBridgeEnabled:false,icueBridgeEnabled:false,chromeExtensionId:'a'.repeat(32)});
+    driver.fail=true;await expect(updatePluginSettings({chromeBridgeEnabled:true})).rejects.toThrow(/save failed/);
     driver.fail=false;await updatePluginSettings({icueBridgeEnabled:true});
-    assert.equal(driver.saved.chromeBridgeEnabled,false);assert.equal(driver.saved.icueBridgeEnabled,true);
+    expect(driver.saved.chromeBridgeEnabled).toBe(false);expect(driver.saved.icueBridgeEnabled).toBe(true);
   } finally {delete globalThis.__settingsTest;}
 });

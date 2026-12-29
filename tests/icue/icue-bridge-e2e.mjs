@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import {once} from 'node:events';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -62,13 +62,12 @@ try {
     await page.setViewportSize({width,height});
     const device = await geometry();
     const cover = device.find(box => box.id === '#cover');
-    assert.ok(cover.w >= Math.min(width * .25, height * .54), `${width}x${height}: cover should use the available area`);
-    if (width / height > 1.05) assert.ok(cover.w <= width * .3, `${width}x${height}: leave room for media controls`);
-    assert.ok(Math.abs(cover.w-cover.h) < 1, `${width}x${height}: square cover`);
+    expect(cover.w >= Math.min(width * .25, height * .54), `${width}x${height}: cover should use the available area`).toBeTruthy();
+    if (width / height > 1.05) expect(cover.w <= width * .3, `${width}x${height}: leave room for media controls`).toBeTruthy();
+    expect(Math.abs(cover.w-cover.h) < 1, `${width}x${height}: square cover`).toBeTruthy();
     for (const box of device) {
-      assert.ok(box.x >= -.5 && box.y >= -.5 && box.x+box.w <= width+.5 && box.y+box.h <= height+.5,
-        `${width}x${height} clipped ${JSON.stringify(box)}`);
-      if (interactive.includes(box.id)) assert.ok(box.w >= 47.5 && box.h >= 47.5,`${width}x${height}: touch target ${JSON.stringify(box)}`);
+      expect(box.x >= -.5 && box.y >= -.5 && box.x+box.w <= width+.5 && box.y+box.h <= height+.5, `${width}x${height} clipped ${JSON.stringify(box)}`).toBeTruthy();
+      if (interactive.includes(box.id)) expect(box.w >= 47.5 && box.h >= 47.5, `${width}x${height}: touch target ${JSON.stringify(box)}`).toBeTruthy();
     }
     if ((width===840 && height===344) || (width===696 && height===840)) await page.screenshot({path:fileURLToPath(new URL(`icue-bridge-${width}x${height}.png`,output))});
     for (const scale of [.5,.25]) {
@@ -76,7 +75,7 @@ try {
       await page.setViewportSize({width:width*scale,height:height*scale});
       const preview = await geometry();
       for (let i=0;i<device.length;i++) for (const key of ['x','y','w','h','font']) {
-        assert.ok(Math.abs(preview[i][key]/scale-device[i][key]) < 1.5,`${width}x${height} preview ${device[i].id} ${key}: ${preview[i][key]/scale} vs ${device[i][key]}`);
+        expect(Math.abs(preview[i][key]/scale-device[i][key]) < 1.5, `${width}x${height} preview ${device[i].id} ${key}: ${preview[i][key]/scale} vs ${device[i][key]}`).toBeTruthy();
       }
     }
     await page.evaluate(() => {window.iCUE.isPreview = false; window.icueEvents.onDataUpdated();});
@@ -86,27 +85,27 @@ try {
   fixture.master.muted = true; fixture.emit();
   await page.waitForFunction(() => document.getElementById('muteButton').textContent === 'ミュート解除');
   await checkDisplayPreferences(page, {bridge:true,sizes});
-  assert.equal(fixture.calls.length, callsBeforeSettings, 'display preferences never issue media commands');
+  expect(fixture.calls.length, 'display preferences never issue media commands').toBe(callsBeforeSettings);
   fixture.master.muted = false; fixture.emit();
   await page.setViewportSize({width:840,height:344});
-  assert.equal(await page.locator('#deck').evaluate(node => node.scrollHeight > node.clientHeight), false);
-  assert.equal(await page.locator('.connection-badge[data-connected="true"]').count(), 2);
+  expect(await page.locator('#deck').evaluate(node => node.scrollHeight > node.clientHeight)).toBe(false);
+  expect(await page.locator('.connection-badge[data-connected="true"]').count()).toBe(2);
   await page.locator('#audioTarget').click();
-  assert.equal(await page.locator('#audioTarget').evaluate(node => node.matches(':open')), true);
+  expect(await page.locator('#audioTarget').evaluate(node => node.matches(':open'))).toBe(true);
   await page.screenshot({path:fileURLToPath(new URL('icue-native-picker.png',output))});
   await page.keyboard.press('Escape');
   fixture.backend.chromeStatus = () => ({state:'disconnected'}); fixture.emit();
   await page.waitForFunction(() => document.querySelector('.connection-badge[data-connected="false"]')?.textContent === 'Chrome未接続（任意）');
   fixture.backend.chromeStatus = () => ({state:'connected'}); fixture.emit();
   await page.waitForFunction(() => document.querySelectorAll('.connection-badge[data-connected="true"]').length === 2);
-  assert.ok(parseFloat(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress'))) > 0);
+  expect(parseFloat(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress'))) > 0).toBeTruthy();
   await page.locator('#playPauseButton').focus(); await page.keyboard.press('Space');
   await page.waitForFunction(() => document.getElementById('statusText').textContent === '一時停止');
-  assert.notEqual(await page.locator('#playPauseButton').evaluate(node => getComputedStyle(node).outlineStyle),'none');
+  expect(await page.locator('#playPauseButton').evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
   await page.locator('#seekRange').focus();
   const seekResponse = page.waitForResponse(response => response.url().endsWith('/command'));
-  await page.keyboard.press('ArrowRight'); assert.equal((await seekResponse).status(),200);
-  assert.ok(fixture.calls.some(call => call.command === 'seek'));
+  await page.keyboard.press('ArrowRight'); expect((await seekResponse).status()).toBe(200);
+  expect(fixture.calls.some(call => call.command === 'seek')).toBeTruthy();
   await page.locator('#audioTarget').selectOption(fixture.audio.id);
   await page.waitForFunction(() => document.getElementById('volumeRange').value === '25');
   // Live snapshots preserve the drag preview, including the accessible value.
@@ -114,36 +113,36 @@ try {
   await page.locator('#volumeRange').evaluate(node => {node.value='73';node.dispatchEvent(new Event('input'));});
   fixture.audio.volume = .31; fixture.emit();
   await page.waitForFunction(() => document.getElementById('volumeRange').value === '73' && document.getElementById('volumeText').textContent === '73%');
-  assert.equal(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress')), '73%');
+  expect(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress'))).toBe('73%');
   // Wait for an observable change from this snapshot, not merely the local input event.
   fixture.audio.muted = true; fixture.emit();
   await page.waitForFunction(() => document.getElementById('muteButton').getAttribute('aria-pressed') === 'true');
-  assert.equal(await page.locator('#volumeText').textContent(), '73%');
-  assert.equal(await page.locator('#volumeRange').getAttribute('aria-valuetext'), '73%');
+  expect(await page.locator('#volumeText').textContent()).toBe('73%');
+  expect(await page.locator('#volumeRange').getAttribute('aria-valuetext')).toBe('73%');
   await page.locator('#volumeRange').dispatchEvent('pointercancel');
-  assert.equal(await page.locator('#volumeText').textContent(), '31%');
+  expect(await page.locator('#volumeText').textContent()).toBe('31%');
   fixture.audio.muted = false; fixture.emit();
   await page.waitForFunction(() => document.getElementById('muteButton').getAttribute('aria-pressed') === 'false');
   await page.locator('#volumeRange').focus();
   const volumeResponse = page.waitForResponse(response => response.url().endsWith('/command'));
-  await page.keyboard.press('End'); assert.equal((await volumeResponse).status(),200);
+  await page.keyboard.press('End'); expect((await volumeResponse).status()).toBe(200);
   await page.waitForFunction(() => document.getElementById('volumeText').textContent === '100%');
-  assert.equal(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress')), '100%');
-  assert.ok(fixture.calls.some(call => call.command === 'volume' && call.target === fixture.audio.id && call.value === 1));
+  expect(await page.locator('#volumeRange').evaluate(node => node.style.getPropertyValue('--range-progress'))).toBe('100%');
+  expect(fixture.calls.some(call => call.command === 'volume' && call.target === fixture.audio.id && call.value === 1)).toBeTruthy();
   await page.locator('#muteButton').click(); await page.waitForFunction(() => document.getElementById('muteButton').getAttribute('aria-pressed') === 'true');
   await page.locator('#mediaTarget').selectOption(fixture.chrome.session_id);
   await page.waitForFunction(() => document.getElementById('songName').textContent === 'Browser Track');
-  assert.equal(await page.locator('#nextButton').isDisabled(),true);
+  expect(await page.locator('#nextButton').isDisabled()).toBe(true);
   await page.locator('#rewindButton').click();
   await page.waitForTimeout(100);
-  assert.ok(fixture.calls.some(call => call.source === 'chrome' && call.command === 'seek' && call.position === 10));
+  expect(fixture.calls.some(call => call.source === 'chrome' && call.command === 'seek' && call.position === 10)).toBeTruthy();
   // A track changes after a gesture begins. The receipt must keep the old target and be rejected.
   await page.locator('#seekRange').dispatchEvent('pointerdown');
   fixture.chrome.title = 'Replacement';
   const before = fixture.calls.length;
   await page.locator('#seekRange').evaluate(node => {node.value='25';node.dispatchEvent(new Event('input'));node.dispatchEvent(new Event('change'));});
   await page.waitForFunction(() => document.getElementById('bridgeNotice').textContent.includes('操作できませんでした'));
-  assert.equal(fixture.calls.length,before);
+  expect(fixture.calls.length).toBe(before);
   fixture.emit();
   await page.waitForFunction(() => document.getElementById('songName').textContent === 'Replacement');
   // Disconnect immediately disables both transport and extended controls, then recovers.
@@ -151,48 +150,48 @@ try {
   await page.waitForFunction(() => document.getElementById('playPauseButton').disabled && document.getElementById('seekRange').disabled);
   await page.waitForFunction(() => document.getElementById('songName').textContent === 'Replacement');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  await page.waitForTimeout(100); assert.equal(fixture.listeners.size,0);
+  await page.waitForTimeout(100); expect(fixture.listeners.size).toBe(0);
   await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
   await page.waitForFunction(() => !document.getElementById('seekRange').disabled);
   // Incorrect/revoked credentials are recoverable and never fall back to iCUE's active player.
   await page.evaluate(() => {window.bridgeToken='e'.repeat(64);window.icueEvents.onDataUpdated();});
   await page.waitForFunction(() => document.getElementById('statusText').textContent.includes('トークンを確認'));
-  assert.equal(await page.locator('#songName').textContent(), '接続トークンを確認してください');
-  assert.equal(await page.locator('#volumeRange').getAttribute('aria-valuetext'), '音量不明');
-  assert.equal(await page.locator('#seekRange').getAttribute('aria-valuetext'), '再生位置不明');
-  assert.equal(await page.locator('#playPauseButton').isDisabled(),true);
+  expect(await page.locator('#songName').textContent()).toBe('接続トークンを確認してください');
+  expect(await page.locator('#volumeRange').getAttribute('aria-valuetext')).toBe('音量不明');
+  expect(await page.locator('#seekRange').getAttribute('aria-valuetext')).toBe('再生位置不明');
+  expect(await page.locator('#playPauseButton').isDisabled()).toBe(true);
   await page.evaluate(({token}) => {window.bridgeToken=token;window.icueEvents.onDataUpdated();},{token});
   await page.waitForFunction(() => !document.getElementById('playPauseButton').disabled);
   const selected = fixture.chrome.session_id;
   fixture.chrome.session_id = 'removed'; fixture.emit();
   await page.waitForFunction(() => document.getElementById('songName').textContent === '再生中のメディアはありません');
-  assert.equal(await page.locator('#mediaTarget').inputValue(),selected);
-  assert.equal(await page.locator('#playPauseButton').isDisabled(),true);
+  expect(await page.locator('#mediaTarget').inputValue()).toBe(selected);
+  expect(await page.locator('#playPauseButton').isDisabled()).toBe(true);
   fixture.chrome.session_id = selected; fixture.emit();
   await page.waitForFunction(() => !document.getElementById('playPauseButton').disabled);
   const timeline = fixture.chrome.timeline;
   fixture.chrome.timeline = null; fixture.audio.volume = null; fixture.audio.muted = null; fixture.emit();
   await page.waitForFunction(() => document.getElementById('positionText').textContent === '--:-- / --:--');
-  assert.equal(await page.locator('#seekRange').isDisabled(),true);
-  assert.equal(await page.locator('#volumeRange').isDisabled(),true);
-  assert.equal(await page.locator('#muteButton').isDisabled(),true);
+  expect(await page.locator('#seekRange').isDisabled()).toBe(true);
+  expect(await page.locator('#volumeRange').isDisabled()).toBe(true);
+  expect(await page.locator('#muteButton').isDisabled()).toBe(true);
   fixture.chrome.timeline = timeline;
   fixture.chrome.title = '<img src=https://example.com>長い曲名'.repeat(20); fixture.emit();
   await page.waitForFunction(() => document.getElementById('songName').dataset.overflow === 'true');
-  assert.equal(await page.locator('#songName img').count(),0);
-  assert.notEqual(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName),'none');
+  expect(await page.locator('#songName img').count()).toBe(0);
+  expect(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName)).not.toBe('none');
   await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName),'none');
+  expect(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
   // iCUE injects the switch's true default: that local choice must override
   // Windows disabling animations, for both preview and device rendering.
   for (const preview of [true, false]) {
     await page.evaluate(preview => {window.iCUE.isPreview=preview; window.scrollTitle=true; window.icueEvents.onDataUpdated();}, preview);
     await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.getElementById('songTitleText')).transform).m41 < -3, null, {timeout:4000});
     await page.evaluate(() => {window.scrollTitle=false; window.icueEvents.onDataUpdated();});
-    assert.equal(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName),'none');
-    assert.equal(await page.locator('#songName').evaluate(node => getComputedStyle(node).textOverflow),'ellipsis');
+    expect(await page.locator('#songTitleText').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
+    expect(await page.locator('#songName').evaluate(node => getComputedStyle(node).textOverflow)).toBe('ellipsis');
   }
-  assert.ok(!(await page.evaluate(() => localStorage.getItem('edge-media-deck:bridge-test:targets'))).includes(token));
+  expect(!(await page.evaluate(() => localStorage.getItem('edge-media-deck:bridge-test:targets'))).includes(token)).toBeTruthy();
   const restored = await context.newPage(); await restored.goto(entry);
   await restored.waitForFunction(({selected}) => document.getElementById('mediaTarget').value === selected,{selected});
   await restored.close();
@@ -204,25 +203,24 @@ try {
   for (const [width,height] of [[540,360],[320,568],[320,180],[280,320]]) {
     await compact.setViewportSize({width,height});
     const layout = await compact.locator('#deck').evaluate(node => ({width:node.clientWidth, content:node.scrollWidth}));
-    assert.ok(layout.content <= layout.width + 1, `${width}x${height}: no horizontal scrolling`);
+    expect(layout.content <= layout.width + 1, `${width}x${height}: no horizontal scrolling`).toBeTruthy();
     for (const selector of interactive) {
       const node = compact.locator(selector);
       await node.scrollIntoViewIfNeeded();
       const box = await node.boundingBox();
-      assert.ok(box.x >= -.5 && box.y >= -.5 && box.x+box.width <= width+.5 && box.y+box.height <= height+.5,
-        `${width}x${height}: unreachable ${selector} ${JSON.stringify(box)}`);
-      assert.ok(box.width >= 47.5 && box.height >= 47.5, `${width}x${height}: touch target ${selector}`);
+      expect(box.x >= -.5 && box.y >= -.5 && box.x+box.width <= width+.5 && box.y+box.height <= height+.5, `${width}x${height}: unreachable ${selector} ${JSON.stringify(box)}`).toBeTruthy();
+      expect(box.width >= 47.5 && box.height >= 47.5, `${width}x${height}: touch target ${selector}`).toBeTruthy();
     }
   }
   await compact.setViewportSize({width:320,height:568});
   await compact.locator('#deck').evaluate(node => {node.scrollTop=0;});
   await compact.screenshot({path:fileURLToPath(new URL('icue-bridge-compact.png',output))});
   await compact.emulateMedia({forcedColors:'active'});
-  assert.equal(await compact.locator('#mediaTarget').evaluate(node => getComputedStyle(node).appearance), 'auto');
+  expect(await compact.locator('#mediaTarget').evaluate(node => getComputedStyle(node).appearance)).toBe('auto');
   await compact.close();
-  assert.deepEqual(errors,[]);
-  assert.ok(requests.every(url => url.startsWith('https://127.0.0.1:39762/')));
-  assert.ok(requests.every(url => !url.includes(token)));
+  expect(errors).toStrictEqual([]);
+  expect(requests.every(url => url.startsWith('https://127.0.0.1:39762/'))).toBeTruthy();
+  expect(requests.every(url => !url.includes(token))).toBeTruthy();
   console.log('OK compact browser reflow, native range fill and text-labelled connection indicators');
   console.log('OK bridge keyboard, player/audio selection, absolute volume, mute, Chrome seeking, stale gesture rejection, disconnect/resume and token recovery');
   await context.close();
@@ -244,43 +242,42 @@ try {
     await legacy.setViewportSize({width,height});
     for (const selector of interactive.map(selector => selector.endsWith('Target') ? `${selector}Picker` : selector)) {
       const box = await legacy.locator(selector).boundingBox();
-      assert.ok(box.x >= -.5 && box.y >= -.5 && box.x+box.width <= width+.5 && box.y+box.height <= height+.5,
-        `${width}x${height}: compatible picker layout ${selector}`);
-      assert.ok(box.width >= 47.5 && box.height >= 47.5, `${width}x${height}: compatible touch target ${selector}`);
+      expect(box.x >= -.5 && box.y >= -.5 && box.x+box.width <= width+.5 && box.y+box.height <= height+.5, `${width}x${height}: compatible picker layout ${selector}`).toBeTruthy();
+      expect(box.width >= 47.5 && box.height >= 47.5, `${width}x${height}: compatible touch target ${selector}`).toBeTruthy();
     }
   }
   await legacy.setViewportSize({width:840,height:344});
   await checkDisplayPreferences(legacy, {bridge:true,sizes});
   await legacy.setViewportSize({width:840,height:344});
   await legacy.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  assert.equal(await audioPicker.getAttribute('aria-labelledby'), 'audioTargetLabel');
+  expect(await audioPicker.getAttribute('aria-labelledby')).toBe('audioTargetLabel');
   await audioPicker.focus(); await legacy.keyboard.press('Enter');
-  assert.equal(await audioPicker.getAttribute('aria-expanded'), 'true');
+  expect(await audioPicker.getAttribute('aria-expanded')).toBe('true');
   await legacy.keyboard.press('End');
-  assert.equal(await legacy.locator('#audioTargetOptions [data-active="true"]').textContent(), 'Player');
+  expect(await legacy.locator('#audioTargetOptions [data-active="true"]').textContent()).toBe('Player');
   await legacy.keyboard.press('Escape');
-  assert.equal(await legacy.locator('#audioTarget').inputValue(), 'master');
-  assert.equal(await audioPicker.getAttribute('aria-expanded'), 'false');
+  expect(await legacy.locator('#audioTarget').inputValue()).toBe('master');
+  expect(await audioPicker.getAttribute('aria-expanded')).toBe('false');
   await audioPicker.click();
   await legacy.evaluate(() => {window.showAudioTarget=false;window.icueEvents.onDataUpdated();});
-  assert.equal(await audioOptions.isVisible(), false, 'hiding a selector also closes its top-layer popup');
-  assert.equal(await audioPicker.isVisible(), false);
+  expect(await audioOptions.isVisible(), 'hiding a selector also closes its top-layer popup').toBe(false);
+  expect(await audioPicker.isVisible()).toBe(false);
   await legacy.evaluate(() => {window.showAudioTarget=true;window.icueEvents.onDataUpdated();});
   await legacy.keyboard.press('Space'); await legacy.keyboard.press('p'); await legacy.keyboard.press('Enter');
   await legacy.waitForFunction(() => document.getElementById('audioTarget').value === 'audio:player' && !document.getElementById('audioTargetPicker').disabled);
   await audioPicker.tap();
   await legacy.screenshot({path:fileURLToPath(new URL('icue-compatible-picker.png',output))});
   const box = await audioOptions.boundingBox();
-  assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 840 && box.y + box.height <= 344);
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= 840 && box.y + box.height <= 344).toBeTruthy();
   await audioOptions.getByRole('option', {name:'マスター音量'}).tap();
   await legacy.waitForFunction(() => document.getElementById('audioTarget').value === 'master' && !document.getElementById('audioTargetPicker').disabled);
   await audioPicker.click(); await legacy.locator('#songName').click();
-  assert.equal(await audioPicker.getAttribute('aria-expanded'), 'false');
+  expect(await audioPicker.getAttribute('aria-expanded')).toBe('false');
   await audioPicker.click();
   fixture.audio.name = 'Renamed <player>'; fixture.emit();
   await legacy.waitForFunction(() => document.getElementById('audioTargetOptions').textContent.includes('Renamed <player>'));
-  assert.equal(await audioPicker.getAttribute('aria-expanded'), 'false');
-  assert.equal(await audioOptions.locator('player').count(), 0);
+  expect(await audioPicker.getAttribute('aria-expanded')).toBe('false');
+  expect(await audioOptions.locator('player').count()).toBe(0);
   await legacy.locator('#mediaTargetPicker').click();
   await legacy.locator('#mediaTargetOptions').getByRole('option', {name:'自動選択',exact:true}).click();
   await legacy.waitForFunction(() => !document.getElementById('mediaTargetPicker').disabled);
@@ -297,12 +294,12 @@ try {
     await legacy.locator('#mediaTargetPicker').click();
     const list = legacy.locator('#mediaTargetOptions');
     const compact = await list.getByRole('option', {name:'自動選択',exact:true}).boundingBox();
-    assert.ok(compact.height >= 24 && compact.height < normal * .7, `${width}x${height}: compact menu row follows text size`);
-    assert.equal(await list.getByRole('option').evaluateAll(nodes => nodes.every(node => {
+    expect(compact.height >= 24 && compact.height < normal * .7, `${width}x${height}: compact menu row follows text size`).toBeTruthy();
+    expect(await list.getByRole('option').evaluateAll(nodes => nodes.every(node => {
       const range = document.createRange(); range.selectNodeContents(node);
       const text = range.getBoundingClientRect(), box = node.getBoundingClientRect();
       return text.top >= box.top - 1 && text.bottom <= box.bottom + 1 && node.scrollWidth <= node.clientWidth + 1;
-    })), true, `${width}x${height}: wrapped compact menu labels fit their rows`);
+    })), `${width}x${height}: wrapped compact menu labels fit their rows`).toBe(true);
     if (width === 2536) await legacy.screenshot({path:fileURLToPath(new URL('icue-min-compatible-picker.png',output))});
     await legacy.keyboard.press('Escape');
   }
@@ -312,8 +309,8 @@ try {
   await audioPicker.click();
   await legacy.evaluate(() => {window.bridgeToken='e'.repeat(64);window.icueEvents.onDataUpdated();});
   await legacy.waitForFunction(() => document.getElementById('audioTargetPicker').disabled);
-  assert.equal(await audioPicker.getAttribute('aria-expanded'), 'false');
-  assert.deepEqual(pickerErrors, []);
+  expect(await audioPicker.getAttribute('aria-expanded')).toBe('false');
+  expect(pickerErrors).toStrictEqual([]);
   fixture.audio.name = 'Player';
   await legacyContext.close();
   console.log('OK native styled picker and Chromium 130 fallback: keyboard, touch, cancel, live choices and disconnect');
@@ -336,14 +333,14 @@ try {
   await writeFile(hostEntry,html);
   await scoped.goto(hostEntry.href);
   await scoped.waitForFunction(()=>!document.getElementById('playPauseButton').disabled);
-  assert.equal(await scoped.evaluate(()=>typeof window.bridgeToken),'undefined');
-  assert.equal(await scoped.evaluate(()=>typeof window.scrollTitle),'undefined');
-  assert.equal(await scoped.evaluate(()=>window.hostEvents===window.icueEvents),true);
-  assert.equal(await scoped.evaluate(()=>window.hostMediaEvents===window.pluginMediadataproviderEvents),true);
-  assert.equal(await scoped.locator('#songName').textContent(),fixture.windows.title);
+  expect(await scoped.evaluate(()=>typeof window.bridgeToken)).toBe('undefined');
+  expect(await scoped.evaluate(()=>typeof window.scrollTitle)).toBe('undefined');
+  expect(await scoped.evaluate(()=>window.hostEvents===window.icueEvents)).toBe(true);
+  expect(await scoped.evaluate(()=>window.hostMediaEvents===window.pluginMediadataproviderEvents)).toBe(true);
+  expect(await scoped.locator('#songName').textContent()).toBe(fixture.windows.title);
   fixture.windows.title = 'Packaged host-local scrolling title '.repeat(20); fixture.emit();
   await scoped.waitForFunction(() => new DOMMatrix(getComputedStyle(document.getElementById('songTitleText')).transform).m41 < -3, null, {timeout:4000});
-  assert.deepEqual(scopedErrors,[]);
+  expect(scopedErrors).toStrictEqual([]);
   await scopedContext.close();
   console.log('OK packaged iCUE scripts read host-local credentials and register host-local event handlers');
 } finally {

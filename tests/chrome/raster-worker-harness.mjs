@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+import {expect} from 'vitest';
 import sharp from 'sharp';
 
 // Decode real raster fixtures and resample/encode them with Sharp in the Node VM.
@@ -15,9 +15,9 @@ export function rasterWorkerHooks() {
     OffscreenCanvas:class {
       constructor(width,height) {this.width=width;this.height=height;}
       getContext(type) {
-        assert.equal(type,'2d');
+        expect(type).toBe('2d');
         return {drawImage:bitmap=>{this.image=bitmap;},getImageData:()=>{
-          assert.equal(this.width,32);assert.equal(this.height,32);
+          expect(this.width).toBe(32);expect(this.height).toBe(32);
           return {data:this.image.pixels};
         }};
       }
@@ -27,6 +27,6 @@ export function rasterWorkerHooks() {
         return new Blob([data],{type});
       }
     },
-    assertClosed() {assert.equal(closed,opened,'decoded bitmaps must be released');}
+    assertClosed() {expect(closed, 'decoded bitmaps must be released').toBe(opened);}
   };
 }

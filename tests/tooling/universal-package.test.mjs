@@ -1,5 +1,4 @@
-import {test} from 'node:test';
-import assert from 'node:assert/strict';
+import {expect, test} from 'vitest';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
@@ -9,7 +8,7 @@ import sourceManifest from '../../app/src/plugin/manifest.json' with {type:'json
 
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'sdmc-universal-'));
-  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  t.onTestFinished(()=>rmSync(root,{recursive:true,force:true}));
   const input=join(root,'input'),output=join(root,'output','dev.n7s.media-controls.sdPlugin');
   const lock={packages:{}};
   function write(path,text) {mkdirSync(dirname(path),{recursive:true});writeFileSync(path,text);}
@@ -36,11 +35,11 @@ test('universal packaging preserves all three native runtimes, helpers and licen
   const {input,output,lock}=fixture(t);
   assembleUniversal(input,output,lock);
   checkUniversalBundle(output,lock);
-  assert.equal(readFileSync(join(output,'bin/plugin.js'),'utf8'),'shared runtime');
-  assert.equal(existsSync(join(output,'THIRD_PARTY_NOTICES.macos.txt')),false);
-  assert.match(readFileSync(join(output,'THIRD_PARTY_NOTICES.macos-x64.txt'),'utf8'),/sharp-darwin-x64/);
-  assert.throws(()=>assembleUniversal(input,output,lock),/Output already exists/);
-  assert.equal(readFileSync(join(output,'bin/plugin.js'),'utf8'),'shared runtime');
+  expect(readFileSync(join(output,'bin/plugin.js'),'utf8')).toBe('shared runtime');
+  expect(existsSync(join(output,'THIRD_PARTY_NOTICES.macos.txt'))).toBe(false);
+  expect(readFileSync(join(output,'THIRD_PARTY_NOTICES.macos-x64.txt'),'utf8')).toMatch(/sharp-darwin-x64/);
+  expect(()=>assembleUniversal(input,output,lock)).toThrow(/Output already exists/);
+  expect(readFileSync(join(output,'bin/plugin.js'),'utf8')).toBe('shared runtime');
 });
 
 test('Windows Git checkout settings preserve identical shared bundle files',t=>{
@@ -62,43 +61,39 @@ test('Windows Git checkout settings preserve identical shared bundle files',t=>{
     const windows=target==='win32-x64';
     git('-c',`core.autocrlf=${windows}`,'-c',`core.eol=${windows?'crlf':'lf'}`,
       'checkout-index','--all','--force',`--prefix=${directory.replaceAll('\\','/')}/`);
-    for(const [file,content] of contents) assert.deepEqual(readFileSync(join(directory,file)),content,`${target}: ${file}`);
+    for(const [file,content] of contents) expect(readFileSync(join(directory,file)), `${target}: ${file}`).toStrictEqual(content);
   }
   assembleUniversal(input,output,lock);
-  for(const [file,content] of contents) assert.deepEqual(readFileSync(join(output,file)),content,file);
+  for(const [file,content] of contents) expect(readFileSync(join(output,file)), file).toStrictEqual(content);
 });
 
-test('conflicting shared code or license text fails packaging and removes incomplete output',async t=>{
-  for(const file of ['bin/plugin.js','LICENSE']) {
-    await t.test(file,t=>{
-      const {input,output,lock,write}=fixture(t);
-      write(join(input,'win32-x64/dev.n7s.media-controls.sdPlugin',file),'original content\n');
-      write(join(input,'darwin-x64/dev.n7s.media-controls.sdPlugin',file),'different content\n');
-      assert.throws(()=>assembleUniversal(input,output,lock),/Conflicting bundle file/);
-      assert.equal(existsSync(output),false);
-    });
-  }
-});
+for(const file of ['bin/plugin.js','LICENSE']) {
+  test('conflicting shared code or license text fails packaging and removes incomplete output'+": "+file,t=>{
+    const {input,output,lock,write}=fixture(t);
+    write(join(input,'win32-x64/dev.n7s.media-controls.sdPlugin',file),'original content\n');
+    write(join(input,'darwin-x64/dev.n7s.media-controls.sdPlugin',file),'different content\n');
+    expect(()=>assembleUniversal(input,output,lock)).toThrow(/Conflicting bundle file/);
+    expect(existsSync(output)).toBe(false);
+  });
+}
 
-test('missing architectures, native binaries or licenses cannot produce a universal package',async t=>{
-  for(const missing of ['node_modules/@img/sharp-darwin-x64','node_modules/@img/sharp-libvips-darwin-x64/lib/example.dylib','native/media-info.exe','THIRD_PARTY_NOTICES.macos.txt']) {
-    await t.test(missing,t=>{
-      const {input,output,lock}=fixture(t);
-      const target=missing.endsWith('.exe')?'win32-x64':'darwin-x64';
-      rmSync(join(input,target,'dev.n7s.media-controls.sdPlugin',missing),{recursive:true});
-      assert.throws(()=>assembleUniversal(input,output,lock));
-      assert.equal(existsSync(output),false);
-    });
-  }
-});
+for(const missing of ['node_modules/@img/sharp-darwin-x64','node_modules/@img/sharp-libvips-darwin-x64/lib/example.dylib','native/media-info.exe','THIRD_PARTY_NOTICES.macos.txt']) {
+  test('missing architectures, native binaries or licenses cannot produce a universal package'+": "+missing,t=>{
+    const {input,output,lock}=fixture(t);
+    const target=missing.endsWith('.exe')?'win32-x64':'darwin-x64';
+    rmSync(join(input,target,'dev.n7s.media-controls.sdPlugin',missing),{recursive:true});
+    expect(()=>assembleUniversal(input,output,lock)).toThrow();
+    expect(existsSync(output)).toBe(false);
+  });
+}
 
 test('runtime versions and their license inventories must match the locked dependencies',t=>{
   const {input,output,lock,write}=fixture(t);
   lock.packages['node_modules/@img/sharp-darwin-x64'].version='9.9.9';
-  assert.throws(()=>assembleUniversal(input,output,lock),/Unexpected image runtime/);
+  expect(()=>assembleUniversal(input,output,lock)).toThrow(/Unexpected image runtime/);
   lock.packages['node_modules/@img/sharp-darwin-x64'].version='1.2.3';
   write(join(input,'darwin-x64/dev.n7s.media-controls.sdPlugin/THIRD_PARTY_NOTICES.macos.txt'),'incomplete licenses');
-  assert.throws(()=>assembleUniversal(input,output,lock),/Missing license inventory/);
+  expect(()=>assembleUniversal(input,output,lock)).toThrow(/Missing license inventory/);
 });
 
 test('the release package check rejects old manifests and iCUE files or code',t=>{
@@ -107,7 +102,7 @@ test('the release package check rejects old manifests and iCUE files or code',t=
   const check=()=>execFileSync(process.execPath,[
     'scripts/check-package.mjs','--universal','--no-icue','--plugin',output
   ],{windowsHide:true,stdio:'pipe'});
-  const expectRejection=message=>assert.throws(check,error=>error.status===1&&message.test(error.stderr.toString()));
+  const expectRejection=message=>expect(check).toThrow(expect.toSatisfy(error=>error.status===1&&message.test(error.stderr.toString())));
 
   write(manifest,JSON.stringify({...sourceManifest,Version:'0.0.0.0'}));
   expectRejection(/Package manifest must match the current release manifest/);
