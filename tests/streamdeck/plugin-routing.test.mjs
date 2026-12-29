@@ -25,8 +25,8 @@ test("Playback actions operate the session last sent to the display and reject r
     "artwork.js":mocks.art,
     "windows-media.js":mocks.keys
   });
-  await load("plugin",[plugin,{name:"image-path",load(id){
-    if(id.endsWith("/control-image.ts")) return readFileSync(id,"utf8").replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href));
+  await load("plugin",[plugin,{name:"image-path",transform(code,id){
+    if(/[\\/]control-image\.ts$/.test(id)) return code.replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href));
   }}]);
   expect(driver.icueStarts, "iCUE bridge starts with the plugin without a key or virtual device").toBe(1);
   driver.icueServer.emit('error',Object.assign(new Error('port in use'),{code:'EADDRINUSE'}));
@@ -123,13 +123,14 @@ test("Playback actions operate the session last sent to the display and reject r
   driver.onSendToPlugin({action:currentInspector,payload:{request:"registerChromeHost",requestId:"invalid"}});
   expect(driver.registrations).toBe(2);
   const action=driver.instances.find(x=>x.constructor.name==="PlayPause");
-  let alerts=0;
-  const key={id:"key",isKey:()=>true,isDial:()=>false,async setImage(){},async setTitle(){},async showAlert(){alerts++;}};
+  let alerts=0,initialImage;
+  const key={id:"key",isKey:()=>true,isDial:()=>false,async setImage(image){initialImage=image;},async setTitle(){},async showAlert(){alerts++;}};
   action.actions.push(key);await action.onWillAppear({action:key,payload:{settings:{}}});
   await waitForDisplay(action);
+  expect(initialImage, "PlayPause must display session A before the selection changes").toBeTruthy();
   driver.current=b;
   await action.onKeyDown({action:key,payload:{settings:{}}});
-  expect(driver.commands.at(-1).session_id).toBe("A");
+  expect(driver.commands.at(-1)).toMatchObject({session_id:"A"});
   driver.sessions=[b];
   await action.onKeyDown({action:key,payload:{settings:{}}});
   expect(driver.commands.length).toBe(1);expect(alerts).toBe(1);
