@@ -66,7 +66,7 @@ abstract class SeekKey extends ConfiguredAction {
     super.onDidReceiveSettings(ev);
   }
 
-  protected override async render(a:Instance,s:Settings,isCurrent:()=>boolean=()=>true,isVisible:()=>boolean=isCurrent):Promise<void> {
+  protected override async render(a:Instance,s:Settings,isCurrent:FrameCheck=()=>true,isVisible:()=>boolean=isCurrent):Promise<void|DisplayUpdate> {
     if(!a.isKey()) return;
     const media=currentMedia(s.mediaTarget);
     const forward=this.command==="seek-forward";
@@ -79,16 +79,18 @@ abstract class SeekKey extends ConfiguredAction {
       this.scrolling.frame(a.id,"target",s.showTarget===false?"":mediaTargetName(media),{width:128,height:28,fontSize:20,scale:2,scroll:s.scrollText,align:"center"},media?.session_id),
       s.showSeekAmount===false?undefined:this.scrolling.frame(a.id,"step",detail,{width:128,height:24,fontSize:22,scroll:false,align:"center",bold:true})
     ]);
-    if(!isCurrent()) return;
+    if(!isCurrent(media)) return {sent:false};
     const showIcon=s.showControlIcon!==false;
-    if(this.changed(a,{icon,target:target.image,amount:amount?.image,showIcon},"image")) {
+    const sent=this.changed(a,{icon,target:target.image,amount:amount?.image,showIcon},"image");
+    if(sent) {
       const image=await controlImage(icon,target.image,amount?.image,undefined,showIcon);
-      if(!isCurrent()) return;
+      if(!isCurrent(media)) return {sent:false};
       await a.setImage(image);
     }
     if(!isVisible()) return;
     this.displaySession(a,media?.session_id);
     this.displayRouting(a,s);
+    return {sent};
   }
 
   override async onKeyDown(ev:KeyDownEvent<Settings>):Promise<void> {

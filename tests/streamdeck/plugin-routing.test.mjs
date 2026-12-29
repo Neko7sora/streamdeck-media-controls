@@ -952,6 +952,24 @@ test("Playback actions operate the session last sent to the display and reject r
     expect(visual.displayedSessions.get(instance.id)).toBe(chrome.session_id);
     visual.onWillDisappear({action:instance});
   }
+  // Automatic selection can switch players while the key label is being drawn.
+  for(const visual of [forward,backward]) {
+    const sent=[],instance={...key,id:'switch-'+visual.constructor.name,async setImage(image){sent.push(image);}};
+    const previous={...timed,app_id:'Previous.exe'};
+    const latest={...timed,session_id:'B',app_id:'Latest.exe'};
+    driver.sessions=[previous,latest];driver.current=previous;
+    visual.onWillAppear({action:instance,payload:{settings:{}}});
+    await Promise.resolve(); // The first render has started and is awaiting its text.
+    driver.current=latest;
+    visual.refresh();
+    await waitForDisplay(visual);
+    expect(sent.length, 'a superseded player must never flash on a seek key').toBe(1);
+    const beforePress=driver.commands.length;
+    await press(visual,instance);
+    expect(driver.commands.length).toBe(beforePress+1);
+    expect(driver.commands.at(-1).session_id).toBe('B');
+    visual.onWillDisappear({action:instance});
+  }
   // Burst notifications must coalesce and retain the latest settings. Exercise
   // the real refresh loop without the cost of font/artwork rendering.
   const originalRender=volume.render,originalActions=volume.actions;
