@@ -1,3 +1,4 @@
+import {sharpPrebuilt} from "./sharp-prebuilt.mjs";
 import {minifyCSS} from "./minify.mjs";
 import {build as bundle,watch as watchBundle} from "rolldown";
 import {cpSync,readdirSync,mkdirSync,readFileSync,existsSync,rmSync,writeFileSync} from "node:fs";
@@ -72,11 +73,7 @@ if(noIcue) {
     input:require.resolve("sharp"),platform:"node",transform:{target:`node${manifest.Nodejs.Version}`},
     output:{file:resolve(sharpDir,"index.cjs"),format:"cjs",minify:true},
     external:[/^@img\/sharp-/],
-    plugins:[{name:"sharp-prebuilt",load(id) {
-      // Only ship prebuilt @img binaries.
-      if(id.endsWith("/sharp/dist/sharp.cjs"))
-        return readFileSync(id,"utf8").replace(/require\(`\.\.\/src\/build\/Release\/[^`]+`\)/g,"undefined");
-    }}],
+    plugins:[sharpPrebuilt],
   });
   const {name,version,license}=JSON.parse(readFileSync("node_modules/sharp/package.json","utf8"));
   writeFileSync(resolve(sharpDir,"package.json"),JSON.stringify({name,version,license,main:"index.cjs"}));

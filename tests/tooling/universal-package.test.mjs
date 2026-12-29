@@ -1,3 +1,4 @@
+import {sharpPrebuilt} from '../../scripts/sharp-prebuilt.mjs';
 import {expect, test} from 'vitest';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -67,7 +68,18 @@ test('Windows Git checkout settings preserve identical shared bundle files',t=>{
   for(const [file,content] of contents) expect(readFileSync(join(output,file)), file).toStrictEqual(content);
 });
 
-for(const file of ['bin/plugin.js','LICENSE']) {
+test('Sharp uses the same prebuilt loader for Windows and macOS module paths',()=>{
+  const path='node_modules/sharp/dist/sharp.cjs';
+  const source=readFileSync(path,'utf8');
+  const mac=sharpPrebuilt.transform(source,'/project/'+path);
+  const win=sharpPrebuilt.transform(source,'C:\\project\\'+path.replaceAll('/','\\'));
+  expect(win).toBe(mac);
+  expect(mac).not.toContain('../src/build/Release/');
+  for(const target of bundleTargets) expect(mac).toContain(`@img/sharp-${target}/sharp.node`);
+  expect(sharpPrebuilt.transform(source,'/project/other/dist/sharp.cjs')).toBeUndefined();
+});
+
+for(const file of ['bin/plugin.js','LICENSE','node_modules/sharp/index.cjs']) {
   test('conflicting shared code or license text fails packaging and removes incomplete output'+": "+file,t=>{
     const {input,output,lock,write}=fixture(t);
     write(join(input,'win32-x64/dev.n7s.media-controls.sdPlugin',file),'original content\n');
