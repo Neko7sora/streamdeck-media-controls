@@ -11,6 +11,7 @@
     "node": "26.14.0"
   },
   "scripts": {
+    "lint": "oxlint app/src scripts tests",
     "doctor": "node scripts/doctor.mjs",
     "test": "node --test \"tests/**/*.test.mjs\"",
     "check:fast": "node scripts/check-fast.mjs",
@@ -79,12 +80,15 @@
     "@types/node": "^26.6.12",
     "acorn": "^8.19.2",
     "astro": "^7.5.3",
-    "esbuild": "^0.28.2",
     "icuewidget-cli": "0.5.2",
+    "lightningcss": "^1.33.0",
+    "oxlint": "^1.99.0",
     "playwright": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rolldown": "^1.5.1",
     "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "ws": "^8.23.4"
   },
   "overrides": {

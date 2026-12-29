@@ -1,16 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {setImmediate} from "node:timers/promises";
-import {load} from "../support/load.mjs";
+import {load,mockModules} from "../support/load.mjs";
 
-const ports={name:"display-ports",setup(build){
-  build.onResolve({filter:/^@elgato\/streamdeck$|\/property-inspector\.js$/},()=>({path:"sdk",namespace:"test"}));
-  build.onLoad({filter:/.*/,namespace:"test"},()=>({contents:`
+const ports=mockModules({
+    "@elgato/streamdeck":`
     export class SingletonAction {actions=[];}
-    export async function notifySettingsChanged() {}
     export default {logger:{warn(){}}};
-  `}));
-}};
+  `,
+    "property-inspector.js":"export async function notifySettingsChanged() {}"
+  });
 const {ConfiguredAction}=await load("streamdeck/configured-action",[ports]);
 
 function setup(t,render) {

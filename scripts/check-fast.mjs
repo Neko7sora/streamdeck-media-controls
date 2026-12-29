@@ -13,6 +13,7 @@ const steps = [
   ['syntax: macOS automation', ['--check', 'app/native/macos/media.js']],
   ['syntax: macOS helper', ['--check', 'app/native/macos/media-info.mjs']],
   ['iCUE widget', ['scripts/check-icue.mjs']],
+  ['Oxlint', ['node_modules/oxlint/bin/oxlint', '--quiet', 'app/src', 'scripts', 'tests']],
   ['TypeScript', ['node_modules/typescript/bin/tsc', '--noEmit']],
   ['unit tests', ['--test', '--test-timeout=120000', 'tests/**/*.test.mjs']],
 ];

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {load} from '../support/load.mjs';
+import {load,mockModules} from '../support/load.mjs';
 import {tls,fetch} from './chrome-tls-fixture.mjs';
 
 async function setup(t,saved={}) {
@@ -17,10 +17,11 @@ async function setup(t,saved={}) {
     logger:{info:s=>d.logs.push(s),warn:s=>d.logs.push(s),error:s=>d.logs.push(s)}};`,
     bridge:`export const PORT=39761;export const startChromeServer=()=>globalThis.__chromeIntegrationTest.start();`,
     registration:`export const registerChromeHost=id=>globalThis.__chromeIntegrationTest.register(id);`};
-  const ports={name:'chrome-integration-ports',setup(build){
-    build.onResolve({filter:/@elgato\/streamdeck$|\/chrome-server\.js$|\/chrome-registration\.js$/},args=>({path:args.path.includes('chrome-server')?'bridge':args.path.includes('chrome-registration')?'registration':'sdk',namespace:'test'}));
-    build.onLoad({filter:/.*/,namespace:'test'},args=>({contents:mocks[args.path],loader:'js'}));
-  }};
+  const ports=mockModules({
+    "@elgato/streamdeck":mocks.sdk,
+    "chrome-server.js":mocks.bridge,
+    "chrome-registration.js":mocks.registration
+  });
   const services=[];
   const fresh=async()=>{const service=await load('streamdeck/chrome-integration',[ports]);services.push(service);return service;};
   t.after(async()=>{const closing=servers.filter(s=>s.listening).map(s=>once(s,'close'));for(const s of services) s.stopChromeIntegration();await Promise.all(closing);delete globalThis.__chromeIntegrationTest;});

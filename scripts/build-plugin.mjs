@@ -1,4 +1,5 @@
-import {build,context,transform} from "esbuild";
+import {minifyCSS} from "./minify.mjs";
+import {build as bundle,watch as watchBundle} from "rolldown";
 import {cpSync,readdirSync,mkdirSync,readFileSync,existsSync,rmSync,writeFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createRequire} from "node:module";
@@ -29,11 +30,12 @@ if(noIcue) {
   const settingsHtml=html.replace(/^[ \t]*<!-- iCUE settings -->[\s\S]*?<!-- End iCUE settings -->\r?\n/m,"");
   if(settingsHtml===html) throw new Error("Could not find the iCUE settings section to exclude.");
   writeFileSync(resolve(root,"ui/settings.html"),settingsHtml);
-  const settings=await transform(readFileSync(resolve(source,"ui/settings.js"),"utf8"),{define,format:"iife",minify:true});
-  writeFileSync(resolve(root,"ui/settings.js"),settings.code);
+  const settings=await bundle({input:resolve(source,"ui/settings.js"),write:false,
+    transform:{define},output:{format:"iife",minify:true}});
+  writeFileSync(resolve(root,"ui/settings.js"),settings.output[0].code);
   const css=readFileSync(resolve(source,"ui/settings.css"),"utf8");
   const styles=css.replace(/^#icue-toggle-row\s*\{[^}]*\}\r?\n/m,"");
-  writeFileSync(resolve(root,"ui/settings.css"),(await transform(styles,{loader:"css",minify:true})).code);
+  writeFileSync(resolve(root,"ui/settings.css"),minifyCSS(styles));
 }
 // Stream Deck requires file-backed layouts with immutable rectangles.
 const layoutsDir=resolve(root,"bin/layouts");
@@ -66,15 +68,14 @@ function copy(name,from=process.cwd()) {
 if(noIcue) {
   // Use the same CommonJS bundle for ESM imports and the package smoke test.
   const sharpDir=resolve(runtime,"sharp");
-  await build({
-    entryPoints:[require.resolve("sharp")],outfile:resolve(sharpDir,"index.cjs"),
-    platform:"node",target:`node${manifest.Nodejs.Version}`,format:"cjs",
-    bundle:true,minify:true,external:["@img/sharp-*"],
-    plugins:[{name:"sharp-prebuilt",setup(builder) {
-      // Avoid globbing sharp's optional local source builds. Only ship prebuilt @img binaries.
-      builder.onLoad({filter:/[/\\]sharp[/\\]dist[/\\]sharp\.cjs$/},({path})=>({
-        contents:readFileSync(path,"utf8").replace(/require\(`\.\.\/src\/build\/Release\/[^`]+`\)/g,"undefined")
-      }));
+  await bundle({
+    input:require.resolve("sharp"),platform:"node",transform:{target:`node${manifest.Nodejs.Version}`},
+    output:{file:resolve(sharpDir,"index.cjs"),format:"cjs",minify:true},
+    external:[/^@img\/sharp-/],
+    plugins:[{name:"sharp-prebuilt",load(id) {
+      // Only ship prebuilt @img binaries.
+      if(id.endsWith("/sharp/dist/sharp.cjs"))
+        return readFileSync(id,"utf8").replace(/require\(`\.\.\/src\/build\/Release\/[^`]+`\)/g,"undefined");
     }}],
   });
   const {name,version,license}=JSON.parse(readFileSync("node_modules/sharp/package.json","utf8"));
@@ -93,20 +94,25 @@ if(noIcue) {
 } else copy("sharp");
 mkdirSync(resolve(root,"native"),{recursive:true});
 for(const file of ["register-chrome-native-host.ps1","register-chrome-native-host-macos.mjs","chrome-native-host.mjs"]) cpSync(resolve("scripts",file),resolve(root,"native",file));
-// Bundled CommonJS dependencies (including ws) still require Node built-ins.
-const options={entryPoints:["app/src/plugin.ts"],bundle:true,platform:"node",format:"esm",target:`node${manifest.Nodejs.Version}`,banner:{js:'import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);'},external:["sharp"],define,minify:noIcue,plugins:localeData?[localeData]:[],outfile:resolve(root,"bin/plugin.js")};
+const options={
+  input:"app/src/plugin.ts",platform:"node",external:["sharp"],
+  transform:{decorator:{legacy:true},target:`node${manifest.Nodejs.Version}`,define},
+  output:{file:resolve(root,"bin/plugin.js"),format:"esm",minify:noIcue,codeSplitting:false},
+  plugins:localeData?[localeData]:[]
+};
 if(watch) {
-  options.plugins.push({name:"plugin-assets",setup(builder) {
-    builder.onStart(copyAssets);
-    builder.onLoad({filter:/[\\/]src[\\/]plugin\.ts$/},()=>({
-      watchFiles:readdirSync(source,{recursive:true,withFileTypes:true})
-        .filter(entry=>entry.isFile()).map(entry=>resolve(entry.parentPath,entry.name)),
-      watchDirs:[source,...["imgs","imgs/actions","layouts","ui"].map(dir=>resolve(source,dir))]
-    }));
+  options.plugins.push({name:"plugin-assets",buildStart() {
+    copyAssets();
+    this.addWatchFile(source);
+    for(const entry of readdirSync(source,{recursive:true,withFileTypes:true}))
+      this.addWatchFile(resolve(entry.parentPath,entry.name));
   }});
-  const ctx=await context(options);
-  await ctx.watch();
-}
-else await build(options);
+  const watcher=watchBundle(options);
+  watcher.on("event",async event=>{
+    await event.result?.close();
+    if(event.code==="ERROR") console.error(event.error);
+    if(event.code==="BUNDLE_END") console.log("Plugin rebuilt.");
+  });
+} else await bundle(options);
 if(noIcue) checkNoIcue(root);
-console.log(`Plugin built at ${root}; ${copied.size} image runtime packages included.`);
+if(!watch) console.log(`Plugin built at ${root}; ${copied.size} image runtime packages included.`);

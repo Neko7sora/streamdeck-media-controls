@@ -1,3 +1,4 @@
+import {execFileSync} from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -52,6 +53,7 @@ for (const file of [m.CodePath, ...(process.platform==="darwin"?["native/media-i
   if (!existsSync(join(plugin,file))) throw new Error(`Missing build output: ${file}`);
 }
 console.log(`Manifest and assets: OK (${m.Actions.length} actions)`);
+execFileSync(process.execPath, ["--check", join(plugin,m.CodePath)], {stdio:"inherit"});
 const require=createRequire(join(plugin,m.CodePath));
 if(!require.resolve("sharp").startsWith(join(plugin,"node_modules"))) throw new Error("Image runtime missing from plugin");
 if(process.platform==="win32"&&!existsSync(join(plugin,`node_modules/@img/sharp-win32-${process.arch}/package.json`))) throw new Error("Native image runtime missing");

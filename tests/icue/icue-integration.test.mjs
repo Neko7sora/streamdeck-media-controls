@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {load} from '../support/load.mjs';
+import {load,mockModules} from '../support/load.mjs';
 import {tls, httpsFetch as fetch} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 const {startIcueServer} = await load('icue/icue-server');
@@ -23,11 +23,10 @@ async function setup(t, saved = {}) {
       onDidReceiveGlobalSettings(fn){d.receive=fn;return {dispose(){d.disposed=true;}};}},
     logger:{info:s=>d.logs.push(s),error:s=>d.logs.push(s)}};`,
     runtime:`export const startIcueBridge=()=>globalThis.__icueIntegrationTest.start();`};
-  const ports = {name:'integration-ports', setup(build) {
-    build.onResolve({filter:/@elgato\/streamdeck$|\/icue-runtime\.js$/}, args => ({
-      path:args.path.includes('icue-runtime')?'runtime':'sdk', namespace:'test'}));
-    build.onLoad({filter:/.*/, namespace:'test'}, args => ({contents:mocks[args.path], loader:'js'}));
-  }};
+  const ports=mockModules({
+    "@elgato/streamdeck":mocks.sdk,
+    "icue-runtime.js":mocks.runtime
+  });
   const services = [];
   const fresh = async () => {const service=await load('streamdeck/icue-integration',[ports]); services.push(service); return service;};
   t.after(async () => {

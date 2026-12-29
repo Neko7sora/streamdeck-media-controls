@@ -4,7 +4,11 @@
 
 ## 日常の検証
 
-`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・シミュレーター・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
+プラグイン本体と iCUE ブリッジは Rolldown でバンドルします。`npm run watch` はプラグインのコードとアセットを監視します。翻訳の生成、sharp のパッケージ化、テスト用モジュールの読み込みにも Rolldown を使います。シミュレーターとサイトの UI は Vite 8 経由で Rolldown を使い、単独の CSS は Lightning CSS で圧縮します。
+
+`npm run lint` は Oxlint で `app/src`、`scripts`、`tests` を検査します。高速チェックではエラーのみを表示します。
+
+`npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・シミュレーター・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、Oxlint、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
 `npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Node を直接使用します。
 

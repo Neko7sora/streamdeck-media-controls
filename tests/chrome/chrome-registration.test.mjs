@@ -6,7 +6,7 @@ import {mkdtemp,mkdir,writeFile,rm,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
-import {load} from "../support/load.mjs";
+import {load,mockModules} from "../support/load.mjs";
 
 const script=fileURLToPath(new URL("../../scripts/register-chrome-native-host.ps1",import.meta.url));
 const powershell=join(process.env.SystemRoot??"C:\\Windows","System32","WindowsPowerShell","v1.0","powershell.exe");
@@ -38,10 +38,9 @@ test("registration ignores impostor labels and requires exactly one explicitly a
 
 test("registration runs only when requested, rejects concurrent work, and never retries automatically",{skip:process.platform!=="win32"},async t=>{
   const state={calls:[],kills:0};globalThis.__chromeRegistrationTest=state;
-  const mockPort={name:"registration-process",setup(build){
-    build.onResolve({filter:/^node:child_process$/},()=>({path:"process",namespace:"registration-test"}));
-    build.onLoad({filter:/.*/,namespace:"registration-test"},()=>({contents:`export function execFile(file,args,options,callback){const s=globalThis.__chromeRegistrationTest;s.calls.push({file,args,options,callback});return {kill(){s.kills++;}};}`}));
-  }};
+  const mockPort=mockModules({
+    "node:child_process":`export function execFile(file,args,options,callback){const s=globalThis.__chromeRegistrationTest;s.calls.push({file,args,options,callback});return {kill(){s.kills++;}};}`
+  });
   const {registerChromeHost,stopChromeRegistration}=await load("chrome/chrome-registration",[mockPort]);
   t.mock.timers.enable({apis:["setTimeout"]});
   const logs=[],log=message=>logs.push(message);

@@ -1,6 +1,6 @@
 import {readFile, writeFile, mkdir, copyFile, cp} from "node:fs/promises";
 import {resolve, join} from "node:path";
-import {transform} from "esbuild";
+import {minifyCSS,minifyScript} from "../minify.mjs";
 import {buildUI} from "../streamdeck-simulator/build-ui.mjs";
 import {tracks} from "../streamdeck-simulator/demo-tracks.mjs";
 import {build as buildAstro} from "astro";
@@ -28,18 +28,15 @@ await buildAstro({
   configFile: false,
   vite: {build: {emptyOutDir: true}}
 });
-async function minify(source, loader) {
-  return (await transform(source, {loader, minify:true, target:"es2022"})).code;
-}
-await writeFile(join(pages, "site.css"), await minify(await read(join(import.meta.dirname, "site.css")), "css"));
+await writeFile(join(pages, "site.css"), minifyCSS(await read(join(import.meta.dirname, "site.css"))));
 await mkdir(output, {recursive:true});
 const dataUrl = async (file, type) => "data:" + type + ";base64," + (await readFile(file)).toString("base64");
 const artwork = await dataUrl(join(plugin, "imgs/actions/play-pause.png"), "image/png");
 await copyFile(join(simulator, "xl.webp"), join(output, "xl.webp"));
 const mesh = await readFile(join(simulator, "xl.mesh.gz"));
 await emit("mesh.js", generated + 'window.deckMesh = "' + mesh.toString("base64") + '";\n');
-await emit("panel.css", await minify(await read(join(simulator, "panel.css")) + "\n" +
-  await read(join(import.meta.dirname, "compact.css")), "css"));
+await emit("panel.css", minifyCSS(await read(join(simulator, "panel.css")) + "\n" +
+  await read(join(import.meta.dirname, "compact.css"))));
 
 await buildUI(join(import.meta.dirname, "app.jsx"), join(output, "app.js"), {banner:generated});
 let panel = await read(join(simulator, "index.html"));
@@ -62,9 +59,9 @@ function script(source) {
   return "<script>" + source.replaceAll(/<\/script/gi, "<\\/script") + "</script>";
 }
 inspectorHtml = replace(inspectorHtml, '<link rel="stylesheet" href="settings.css">',
-  "<style>" + await minify(await read(join(ui, "settings.css")), "css") + "</style>");
-inspectorHtml = replace(inspectorHtml, '<script src="localization.js"></script>', script(await minify(await read(join(ui, "localization.js")), "js")));
-inspectorHtml = replace(inspectorHtml, '<script src="settings.js"></script>', script(await minify(inspector, "js")));
+  "<style>" + minifyCSS(await read(join(ui, "settings.css"))) + "</style>");
+inspectorHtml = replace(inspectorHtml, '<script src="localization.js"></script>', script(await minifyScript(await read(join(ui, "localization.js")))));
+inspectorHtml = replace(inspectorHtml, '<script src="settings.js"></script>', script(await minifyScript(inspector)));
 
 const icons = {};
 for (const key of ["previous", "play-pause", "next", "stop", "seek-backward", "seek-forward", "mute", "volume-down", "volume-up"]) {
@@ -77,20 +74,17 @@ await buildUI(join(simulator, "panel.jsx"), join(output, "simulator.js"), {
   banner:generated, define:{"process.platform":'"win32"', __INCLUDE_ICUE__:"false"},
   plugins:[{
     name:"static-simulator",
-    setup(builder) {
-      const local = file => () => ({path:join(import.meta.dirname, file)});
-      builder.onResolve({filter:/^\.\/transport\.js$/}, local("transport.js"));
-      builder.onResolve({filter:/^(@elgato\/streamdeck|node:crypto)$|\/(chrome-server|chrome-integration|chrome-deep-link)\.js$/}, local("sdk.js"));
-      builder.onResolve({filter:/\/(native-client|windows-media)\.js$/}, () => ({path:join(simulator, "media.mjs")}));
-      builder.onResolve({filter:/\/(artwork|control-image|playback-time-image|scrolling-text)\.js$/}, local("render.js"));
-      builder.onResolve({filter:/^site-assets$/}, () => ({path:"site-assets", namespace:"website"}));
-      // Generate the covers in Node and embed only the resulting track data.
-      builder.onLoad({filter:/[\\/]demo-tracks\.mjs$/}, () => ({
-        contents:JSON.stringify({tracks}), loader:"json"
-      }));
-      builder.onLoad({filter:/.*/, namespace:"website"}, () => ({
-        contents:`export const artwork=${JSON.stringify(artwork)}, icons=${JSON.stringify(icons)}, inspectorHtml=${JSON.stringify(inspectorHtml)};`
-      }));
+    enforce:"pre",
+    resolveId(id) {
+      if(id==="./transport.js") return join(import.meta.dirname, "transport.js");
+      if(/^(@elgato\/streamdeck|node:crypto)$|\/(chrome-server|chrome-integration|chrome-deep-link)\.js$/.test(id)) return join(import.meta.dirname,"sdk.js");
+      if(/\/(native-client|windows-media)\.js$/.test(id)) return join(simulator,"media.mjs");
+      if(/\/(artwork|control-image|playback-time-image|scrolling-text)\.js$/.test(id)) return join(import.meta.dirname,"render.js");
+      if(id==="site-assets") return "\0site-assets";
+    },
+    load(id) {
+      if(id.endsWith("/demo-tracks.mjs")) return `export const tracks=${JSON.stringify(tracks)};`;
+      if(id==="\0site-assets") return `export const artwork=${JSON.stringify(artwork)}, icons=${JSON.stringify(icons)}, inspectorHtml=${JSON.stringify(inspectorHtml)};`;
     }
   }]
 });

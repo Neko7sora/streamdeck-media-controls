@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import {readFileSync} from "node:fs";
-import {load} from "../support/load.mjs";
+import {load,mockModules} from "../support/load.mjs";
 test("Playback actions operate the session last sent to the display and reject removed sessions",async()=>{
   const a={source:"windows",session_id:"A",title:"Track",controls:{toggle:true}},b={...a,session_id:"B"};
   const driver={instances:[],commands:[],mediaKeys:[],audioRequests:[],inspectorReplies:[],current:a,sessions:[a,b]};globalThis.__mediaTest=driver;
@@ -16,12 +16,19 @@ test("Playback actions operate the session last sent to the display and reject r
     art:`export async function sessionArtwork(m){await globalThis.__mediaTest.artwork?.();return m?.artwork_data_url;} export async function applicationIcon(m){return m?.favicon_data_url??m?.app_icon_data_url;}`,
     keys:`export async function sendMediaKey(command,count=1){globalThis.__mediaTest.mediaKeys.push({command,count});}`
   };
-  const plugin={name:"test-ports",setup(build){
-    build.onLoad({filter:/control-image\.ts$/},args=>({contents:readFileSync(args.path,"utf8").replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href)),loader:"ts"}));
-    build.onResolve({filter:/@elgato\/streamdeck$|\/media-state\.js$|\/native-client\.js$|\/chrome-server\.js$|\/icue-runtime\.js$|\/chrome-registration\.js$|\/artwork\.js$|\/windows-media\.js$/},args=>({path:args.path==="@elgato/streamdeck"?"sdk":args.path.includes("media-state")?"state":args.path.includes("native-client")?"native":args.path.includes("chrome-server")?"chrome":args.path.includes("icue-runtime")?"icue":args.path.includes("chrome-registration")?"registration":args.path.includes("windows-media")?"keys":"art",namespace:"test"}));
-    build.onLoad({filter:/.*/,namespace:"test"},args=>({contents:mocks[args.path],loader:"js"}));
-  }};
-  await load("plugin",[plugin]);
+  const plugin=mockModules({
+    "@elgato/streamdeck":mocks.sdk,
+    "media-state.js":mocks.state,
+    "native-client.js":mocks.native,
+    "chrome-server.js":mocks.chrome,
+    "icue-runtime.js":mocks.icue,
+    "chrome-registration.js":mocks.registration,
+    "artwork.js":mocks.art,
+    "windows-media.js":mocks.keys
+  });
+  await load("plugin",[plugin,{name:"image-path",load(id){
+    if(id.endsWith("/control-image.ts")) return readFileSync(id,"utf8").replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href));
+  }}]);
   assert.equal(driver.icueStarts,1,"iCUE bridge starts with the plugin without a key or virtual device");
   driver.icueServer.emit('error',Object.assign(new Error('port in use'),{code:'EADDRINUSE'}));
   assert.equal(driver.icueCloses,1,"a bridge bind failure closes only the iCUE listener");

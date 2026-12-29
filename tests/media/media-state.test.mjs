@@ -1,20 +1,17 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {load} from "../support/load.mjs";
+import {load,mockModules} from "../support/load.mjs";
 const state=await load("media/media-state"), model=await load("media/media-model"), validation=await load("media/media-validation");
 
 async function withNativeSnapshots(...snapshots) {
-  const mock={name:"native-snapshot",setup(build){
-    build.onResolve({filter:/\/native-client\.js$/},()=>({path:"native",namespace:"test"}));
-    build.onLoad({filter:/.*/,namespace:"test"},()=>({
-      contents:`export function startNative(receive){
+  const mock=mockModules({
+    "native-client.js":`export function startNative(receive){
         const [first,...rest]=${JSON.stringify(snapshots)};
         receive(first);
         for(const next of rest) queueMicrotask(()=>receive(next));
         return ()=>{};
       }`
-    }));
-  }};
+  });
   return load("media/media-state",[mock]);
 }
 

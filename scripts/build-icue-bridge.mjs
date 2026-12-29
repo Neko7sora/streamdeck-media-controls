@@ -1,4 +1,4 @@
-import {build} from 'esbuild';
+import {build} from 'rolldown';
 import {execFileSync} from 'node:child_process';
 import {copyFileSync, mkdirSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -12,8 +12,8 @@ export async function buildIcueBridge() {
     {stdio:'inherit', windowsHide:true});
   mkdirSync(join(bridgeOutput, 'bin'), {recursive:true});
   mkdirSync(join(bridgeOutput, 'native'), {recursive:true});
-  await build({entryPoints:['app/src/icue-bridge.ts'], bundle:true, platform:'node', format:'esm', target:'node24',
-    outfile:join(bridgeOutput, 'bin/icue-bridge.mjs')});
+  await build({input:'app/src/icue-bridge.ts', platform:'node', transform:{target:'node24'},
+    output:{format:'esm', file:join(bridgeOutput, 'bin/icue-bridge.mjs'), codeSplitting:false}});
   if (mac) {
     for (const file of ['media.js', 'media-info.mjs']) copyFileSync(join('app/native/macos', file), join(bridgeOutput, 'native', file));
   } else copyFileSync('app/native/media-info/target/release/media-info.exe', join(bridgeOutput, 'native/media-info.exe'));

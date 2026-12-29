@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {mkdir, mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join, relative, isAbsolute} from 'node:path';
-import {load} from '../support/load.mjs';
+import {load,mockModules} from '../support/load.mjs';
 import {tls, httpsFetch as fetch} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 
@@ -31,12 +31,12 @@ async function setup(t) {
     chrome:`const d=globalThis.__icueRuntime;export const chromeConnectionStatus=d.backend.chromeStatus;export async function chromeCommand(...args){d.chromeCalls.push(args);}`,
     credentials:`export function loadIcueTls(){const d=globalThis.__icueRuntime;d.credentialLoads++;return d.tls;}`
   };
-  const ports = {name:'runtime-ports', setup(build) {
-    build.onResolve({filter:/\/(media-state|native-client|chrome-server|icue-credentials)\.js$/}, args => ({
-      path:args.path.includes('media-state')?'state':args.path.includes('native-client')?'native':
-        args.path.includes('icue-credentials')?'credentials':'chrome', namespace:'test'}));
-    build.onLoad({filter:/.*/, namespace:'test'}, args => ({contents:mocks[args.path], loader:'js'}));
-  }};
+  const ports=mockModules({
+    "media-state.js":mocks.state,
+    "native-client.js":mocks.native,
+    "chrome-server.js":mocks.chrome,
+    "icue-credentials.js":mocks.credentials
+  });
   const runtime = await load('icue/icue-runtime', [ports]);
   const servers = [];
   t.after(async () => {

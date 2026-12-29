@@ -1,4 +1,4 @@
-import {build} from "esbuild";
+import {build} from "rolldown";
 import sharp from "sharp";
 import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
@@ -30,13 +30,17 @@ export async function buildMarketplace() {
   // An in-memory bundle resolves the renderer's .js TypeScript imports without
   // starting Stream Deck, the native helper or the browser bridge.
   const bundled=await build({
-    stdin:{contents:'export {controlImage} from "./app/src/rendering/control-image.ts"; export {ScrollingText} from "./app/src/rendering/scrolling-text.ts";',resolveDir:root},
-    define:{"import.meta.url":JSON.stringify(new URL("../app/src/plugin/bin/plugin.js",import.meta.url).href)},
-    bundle:true,platform:"node",format:"cjs",packages:"external",write:false,logLevel:"silent"
+    cwd:root,input:"marketplace-renderers",platform:"node",external:["sharp"],write:false,
+    output:{format:"cjs"},
+    transform:{define:{"import.meta.url":JSON.stringify(new URL("../app/src/plugin/bin/plugin.js",import.meta.url).href)}},
+    plugins:[{name:"marketplace-renderers",
+      resolveId(id){if(id==="marketplace-renderers") return resolve(root,"marketplace-renderers.js");},
+      load(id){if(id===resolve(root,"marketplace-renderers.js")) return 'export {controlImage} from "./app/src/rendering/control-image.ts"; export {ScrollingText} from "./app/src/rendering/scrolling-text.ts";';}
+    }]
   });
   const {createRequire}=await import("node:module");
   const module={exports:{}};
-  new Function("module","exports","require",bundled.outputFiles[0].text)(module,module.exports,createRequire(new URL("../package.json",import.meta.url)));
+  new Function("module","exports","require",bundled.output[0].code)(module,module.exports,createRequire(new URL("../package.json",import.meta.url)));
   const {controlImage,ScrollingText}=module.exports;
   const scrolling=new ScrollingText();
   const line=async(field,value,width,height,fontSize,scale=2,align="left")=>(await scrolling.frame("sample",field,value,{width,height,fontSize,scale,scroll:false,align},"sample",0)).image;

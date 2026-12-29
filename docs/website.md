@@ -14,7 +14,7 @@ Node.js 26 以降でリポジトリのルートから初回は `npm ci`、続い
 - `dist/media-controls.html` は単体でオフライン配布できます。
 - `dist/astro-site/index.html` と `dist/astro-site/static/` はビルド後に直接開くための生成物です。
 
-ページの編集元は `scripts/website/pages/index.astro`、背景は `scripts/website/Wave.astro`、スタイルは `scripts/website/site.css` です。React の操作部品は `scripts/website/app.jsx` にあります。ローカルファイルでも読み込めるように、esbuild で通常のスクリプトにまとめています。埋め込み時だけの表示は `scripts/website/compact.css` で調整します。
+ページの編集元は `scripts/website/pages/index.astro`、背景は `scripts/website/Wave.astro`、スタイルは `scripts/website/site.css` です。React の操作部品は `scripts/website/app.jsx` にあります。ローカルファイルでも読み込めるように、Vite 8 と Rolldown で通常のスクリプトにまとめています。埋め込み時だけの表示は `scripts/website/compact.css` で調整します。
 
 初回は `npm run test:chrome:install` で Chromium を準備します。`npm run test:website` で再生成し、JavaScript 無効時の表示、ファイルの直接表示、単体 HTML、サブディレクトリ配信を確認できます。
 

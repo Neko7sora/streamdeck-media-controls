@@ -1,6 +1,6 @@
 import {readFileSync, writeFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
-import {build} from "esbuild";
+import {build} from "rolldown";
 import {chromium} from "playwright";
 import sharp from "sharp";
 
@@ -9,12 +9,12 @@ const packed = readFileSync(new URL(large ? "./xl.mesh.gz" : "./plus.mesh.gz", i
 const bytes = gunzipSync(packed);
 // Use the same renderer for the default view. Opening the panel then needs
 // neither WebGL nor the mesh download until the user actually selects 3D.
-const {outputFiles} = await build({absWorkingDir:import.meta.dirname, entryPoints:["model.js"],
-  bundle:true, write:false, format:"iife", globalName:"model"});
+const {output} = await build({cwd:import.meta.dirname, input:"model.js",
+  write:false, output:{format:"iife", name:"model"}});
 const browser = await chromium.launch({headless:true});
 try {
   const page = await browser.newPage();
-  await page.addScriptTag({content:outputFiles[0].text});
+  await page.addScriptTag({content:output[0].code});
   const url = await page.evaluate(({data, large}) => {
     const canvas = document.createElement("canvas");
     canvas.width = large ? 4100 : 1401*2;

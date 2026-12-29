@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {EventEmitter} from "node:events";
 import {PassThrough,Writable} from "node:stream";
 import {setImmediate} from "node:timers/promises";
-import {load} from "../support/load.mjs";
+import {load,mockModules} from "../support/load.mjs";
 
 async function harness(platform="win32") {
   const driver={children:[],spawn(...args){
@@ -19,12 +19,10 @@ async function harness(platform="win32") {
     driver.children.push(child);return child;
   }};
   globalThis.__nativeClientTest=driver;
-  const mocks={name:"native-process",setup(build){
-    build.initialOptions.define={"process.platform":JSON.stringify(platform)};
-    build.onResolve({filter:/^node:child_process$/},()=>({path:"child-process",namespace:"native-test"}));
-    build.onLoad({filter:/.*/,namespace:"native-test"},()=>({contents:"const driver=globalThis.__nativeClientTest;export const spawn=(...args)=>driver.spawn(...args);",loader:"js"}));
-  }};
-  try {return {driver,client:await load("native/native-client",[mocks])};}
+  const mocks=mockModules({
+    "node:child_process":"const driver=globalThis.__nativeClientTest;export const spawn=(...args)=>driver.spawn(...args);"
+  });
+  try {return {driver,client:await load("native/native-client",[mocks],{"process.platform":JSON.stringify(platform)})};}
   finally {delete globalThis.__nativeClientTest;}
 }
 

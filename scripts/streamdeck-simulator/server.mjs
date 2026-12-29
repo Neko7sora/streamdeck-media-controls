@@ -5,7 +5,7 @@ import {cp, readFile, mkdir, mkdtemp, rm} from "node:fs/promises";
 import {createReadStream} from "node:fs";
 import {createServer} from "node:http";
 import {join, resolve} from "node:path";
-import {build} from "esbuild";
+import {build} from "rolldown";
 import {WebSocketServer} from "ws";
 import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
 import {buildUI} from "./build-ui.mjs";
@@ -20,13 +20,14 @@ async function buildSimulator(directory) {
   await cp(join(source, "manifest.json"), join(directory, "manifest.json"));
   await cp(join(source, "imgs/actions"), join(directory, "imgs/actions"), {recursive:true});
   await build({
-    absWorkingDir:root, entryPoints:["app/src/plugin.ts"], outfile:join(directory, manifest.CodePath),
-    bundle:true, platform:"node", format:"esm", packages:"external", target:"node" + manifest.Nodejs.Version,
-    define:{__INCLUDE_ICUE__:"true"},
+    cwd:root, input:"./app/src/plugin.ts", platform:"node",
+    output:{file:join(directory, manifest.CodePath),format:"esm",codeSplitting:false},
+    external:[/^(@elgato\/|sharp$|ws$)/],
+    transform:{decorator:{legacy:true},target:"node" + manifest.Nodejs.Version,define:{__INCLUDE_ICUE__:"true"}},
     plugins:[{
       name:"simulated-media",
-      setup(builder) {
-        builder.onResolve({filter:/\/(native-client|windows-media)\.js$/}, () => ({path:join(import.meta.dirname, "media.mjs")}));
+      resolveId(id) {
+        if(/\/(native-client|windows-media)\.js$/.test(id)) return join(import.meta.dirname, "media.mjs");
       }
     }]
   });
