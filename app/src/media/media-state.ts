@@ -7,7 +7,9 @@ let windows:MediaSnapshot={current:null,sessions:[]};
 let autoSession:string|undefined;
 // Share the merged item (including artwork) across displays for one provider snapshot.
 const resolvedMedia=new Map<string,MediaItem>();
-const chrome=new Map<string,{item:MediaItem;lastSeen:number;sequence:number}>();
+const chrome=new Map<string,{item:MediaItem;expiresAt:number;sequence:number}>();
+// Refreshes and removals may leave this bound early, but never late.
+let nextChromeExpiry=Infinity;
 export type MediaUpdate="change"|"tick";
 const listeners=new Set<(update:MediaUpdate)=>void>();
 const changeListeners=new Set<()=>void>();
@@ -34,20 +36,28 @@ export function publish(changed=true):void {
   }
 }
 function expireChromeSessions(now:number):boolean {
+  if(now<nextChromeExpiry) return false;
   const count=chrome.size;
-  for(const [id,v] of chrome) if(now-v.lastSeen>=CHROME_TTL) chrome.delete(id);
+  nextChromeExpiry=Infinity;
+  for(const [id,{expiresAt}] of chrome) {
+    if(now>=expiresAt) chrome.delete(id);
+    else nextChromeExpiry=Math.min(nextChromeExpiry,expiresAt);
+  }
   return chrome.size!==count;
 }
 export function chromeSessions(now=Date.now()):MediaItem[] {
   if(expireChromeSessions(now)) publish();
-  return [...chrome.values()].map(v=>v.item);
+  return chromeItems();
+}
+function chromeItems():MediaItem[] {
+  return Array.from(chrome.values(),v=>v.item);
 }
 export function currentMedia(selected="auto"):MediaItem|null {
   // Even a cached command target must pass expiry checks before the next poll.
-  const pages=chromeSessions();
+  if(expireChromeSessions(Date.now())) publish();
   const cached=resolvedMedia.get(selected);
   if(cached) return cached;
-  const media=chooseCurrent(windows,pages,selected,autoSession);
+  const media=chooseCurrent(windows,chromeItems(),selected,autoSession);
   if(selected==="auto") autoSession=media?.session_id;
   if(media) resolvedMedia.set(selected,media);
   return media;
@@ -74,7 +84,9 @@ export function ingestChrome(tabId:number,frameId:number,data:unknown,sequence=0
   if(!previous && chrome.size>=256) chrome.delete(chrome.keys().next().value!);
   item.session_id=documentId?`${id}:${documentId}`:id;item.document_id=documentId;item.tab_id=tabId;item.frame_id=frameId;item.observed_at=Date.now();
   if(clientId) item.client_id=clientId;
-  chrome.set(id,{item,lastSeen:Date.now(),sequence});publish();return true;
+  const expiresAt=Date.now()+CHROME_TTL;
+  nextChromeExpiry=Math.min(nextChromeExpiry,expiresAt);
+  chrome.set(id,{item,expiresAt,sequence});publish();return true;
 }
 export function startMediaPolling(onError:(s:string)=>void):()=>void {
   const stop=startNative(s=>{windows=s;publish();},onError);

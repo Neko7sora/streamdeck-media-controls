@@ -47,6 +47,31 @@ test("the 250 ms poll promotes an expired Chrome session to one display change",
   expect(frames).toStrictEqual(["change","tick"]);
 });
 
+test("a heartbeat extends only its own cached session across staggered expirations",async t=>{
+  const media=await withNativeSnapshots();
+  vi.useFakeTimers({toFake:["Date"],now:10000});
+  const first="chrome:1:0:a",second="chrome:2:0:b";
+  media.ingestChrome(1,0,{title:"First"},1,"a");
+  vi.setSystemTime(11000);
+  media.ingestChrome(2,0,{title:"Second"},1,"b");
+  vi.setSystemTime(12000);
+  media.ingestChrome(1,0,{title:"First"},2,"a");
+  const cached=media.currentMedia(first);
+  expect(cached.title).toBe("First");
+  expect(media.currentMedia(second).title).toBe("Second");
+  const changes=[];
+  t.onTestFinished(media.subscribeChanges(()=>changes.push(media.chromeSessions().map(item=>item.title))));
+  vi.setSystemTime(10000+media.CHROME_TTL);
+  expect(media.currentMedia(first)).toBe(cached);
+  expect(changes).toStrictEqual([]);
+  vi.setSystemTime(11000+media.CHROME_TTL);
+  expect(media.currentMedia(second)).toBeNull();
+  expect(media.currentMedia(first).title).toBe("First");
+  vi.setSystemTime(12000+media.CHROME_TTL);
+  expect(media.currentMedia(first)).toBeNull();
+  expect(changes).toStrictEqual([["First"],[]]);
+});
+
 test("shared Windows and Chrome display data changes on every new sample, ambiguity or expiry",async t=>{
   const native={source:"windows",session_id:"windows",title:"Track",artist:"Artist",app_id:"chrome.exe",
     artwork_data_url:"data:image/png;base64,AAAA",controls:{toggle:true}};
