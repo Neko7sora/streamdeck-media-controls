@@ -3,14 +3,14 @@ import {createServer as httpServer} from 'node:http';
 import {createServer as httpsServer} from 'node:https';
 import {once} from 'node:events';
 import {spawn} from 'node:child_process';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {tls,untrustedTls,chromeTlsPolicy,installPin,pinPath} from './chrome-tls-fixture.mjs';
 import {tls as rsaTls} from '../support/tls-fixture.mjs';
-import {load} from '../support/load.mjs';
+import * as bridge from '../../app/src/chrome/chrome-server.ts';
+import source from '../../scripts/chrome-native-host.mjs?raw';
 
-const source=await readFile(new URL('../../scripts/chrome-native-host.mjs',import.meta.url),'utf8');
 const token='e'.repeat(64),privateMedia='private-media-must-not-reach-an-impostor';
 async function host(t,port,certificate=tls.cert) {
   await mkdir(new URL('../.generated/',import.meta.url),{recursive:true});
@@ -94,6 +94,5 @@ test('reconnect reloads the private pin and rejects replacement listeners',async
 });
 
 test('bridge has no token-only plaintext server configuration',async()=>{
-  const bridge=await load('chrome/chrome-server');
   expect(()=>bridge.startChromeServer(()=>{},{token,port:0})).toThrow(/TLS credentials/);
 });

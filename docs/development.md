@@ -4,28 +4,49 @@
 
 ## 日常の検証
 
-プラグイン本体と iCUE ブリッジは Rolldown でバンドルします。`npm run watch` はプラグインのコードとアセットを監視します。翻訳の生成、sharp のパッケージ化、テスト用モジュールの読み込みにも Rolldown を使います。シミュレーターとサイトの UI は Vite 8 経由で Rolldown を使い、単独の CSS は Lightning CSS で圧縮します。
+プラグイン本体と iCUE ブリッジは Rolldown でバンドルします。`npm run watch` はプラグインのコードとアセットを監視して再ビルドします。翻訳の生成と sharp のパッケージ化にも Rolldown を使います。シミュレーターとサイトの UI は Vite 8 経由で Rolldown を使い、単独の CSS は Lightning CSS で圧縮します。
 
-`npm run lint` は Oxlint で `app/src`、`scripts`、`tests` を検査します。高速チェックではエラーのみを表示します。
+`npm run lint` は Oxlint で `app/src`、`scripts`、`tests`、`vitest.config.mjs` を検査します。高速チェックではエラーのみを表示します。
 
 `npm run check:fast` は整合性、翻訳生成物、Chrome・設定画面・シミュレーター・iCUE・macOS ヘルパーの JS 構文、iCUE 公式 CLI によるソース検証、Oxlint、TypeScript、全単体テストを順番に確認します。CI は高速チェックとストア素材の検査を実行してから、配布構成をビルド・検査します。依存が導入済みなら `node scripts/check-fast.mjs` でも直接実行できます。
 
-`npm test` と `npm run test:unit` は `tests/**/*.test.mjs` を実行します。単一ファイルやテスト名で絞る場合は Vitest に引数を渡します。
+### Vitest で変更を確認する
+
+`npm test` と `npm run test:unit` は `tests/**/*.test.mjs` をすべて実行します。編集中は目的に合わせて次のコマンドを使えます。
+
+| 目的 | コマンド |
+|---|---|
+| 保存するたびに関連テストを再実行 | `npm run test:watch` |
+| ブラウザでテストを選んで結果を確認 | `npm run test:ui` |
+| Git の未コミットの変更を確認 | `npm run test:changed` |
+| 比較元のコミットやブランチを指定 | `npm run test:changed -- origin/main` |
+| 編集前にソースを指定して関連テストを実行 | `npm run test:related -- app/src/media/media-seek.ts` |
+| カバレッジを集計 | `npm run test:coverage` |
+
+ローカルのポートを開かずにテストするには `--project offline`、Stream Deck・Chrome・iCUE の通信テストだけを実行するには `--project loopback` を指定します。UI 自体にはローカルサーバーが必要です。監視と UI は端末で `q` を押すと終了します。
 
 ```sh
+npm run test:watch -- --project offline
+npm test -- --project loopback
 npm test -- tests/media/media-model.test.mjs
 npm test -- -t "seek" tests/media/media-seek.test.mjs
 ```
+
+関連テストの選択には Vite が追跡する依存関係を使います。動的なパスや新しいファイルを検出できない場合があるため、提出前は `npm run check:fast` で両方のプロジェクトを検証します。
+
+カバレッジは `tests/.generated/coverage/index.html` と `tests/.generated/coverage/lcov.info` に出力します。対象は `app/src/**/*.ts` のうち生成コードと型宣言を除いたファイルです。別プロセスの SDK、ブラウザ内のスクリプト、Rust の実行分は含みません。V8 の計測を有効にすると Node.js の `vm` で動く iCUE テストの変数参照に差が出たため、Istanbul を使っています。
 
 ### テストの配置
 
 - 機能別のテストと専用の補助コードは、`src` に対応する `tests/chrome/`、`icue/`、`media/`、`native/`、`rendering/`、`streamdeck/` に置きます。ブラウザの E2E は同じフォルダーに `*-e2e.mjs` として置き、単体テストとは別に実行します。
 - 複数機能にまたがる通信テストは `tests/integration/`、ビルド・配布やリポジトリの整合性テストは `tests/tooling/` に置きます。
 - 共通の補助コードは `tests/support/`、固定のテストデータは `tests/fixtures/`、実行時の生成物は `tests/.generated/` にまとめます。
+- Vitest からは `import {seekPosition} from "../../app/src/media/media-seek.ts"` のようにソースを直接読み込みます。依存の差し替えには `vi.mock`、テストごとに初期状態から読み直す場合は `vi.resetModules()` と `await import(...)` を使います。
+- `vm` に渡すスクリプトは Vite の `?raw` で読み込みます。子プロセスやファイル操作だけで参照する入力は [Vitest 設定](../vitest.config.mjs) の `inputs` に、ローカルで待ち受けるテストは `loopback` に追加します。単独の Node.js 計測スクリプトから Vite の変換が必要な場合は [importSource](../scripts/import-source.mjs) を使えます。
 
 ## 実機なしで Stream Deck の通信を試す
 
-依存パッケージの導入後、ブラウザで操作するには `npm run streamdeck:simulate`、端末で自動操作するには `npm run streamdeck:simulate -- --demo` を実行します。機種の切り替え、通信ログの記録、表示データの再生成は [Stream Deck シミュレーター](simulator.md) を参照してください。
+編集中は `npm run dev` で [プラグイン本体と画面の変更を自動反映](simulator.md#保存した変更を自動反映する) できます。通常のブラウザ操作には `npm run streamdeck:simulate`、端末での自動操作には `npm run streamdeck:simulate -- --demo` を使います。機種の切り替え、通信ログの記録、表示データの再生成は [Stream Deck シミュレーター](simulator.md) を参照してください。
 
 ## セットアップと検証のトラブル対応
 
@@ -36,7 +57,7 @@ npm test -- -t "seek" tests/media/media-seek.test.mjs
 | Node.js のバージョンが [package.json](../package.json) の Volta 設定と異なる | リポジトリのルートで `volta which node` と `node --version` を実行します。必要に応じて `volta setup` を実行してターミナルを開き直します。 |
 | `doctor` が Git を `MISSING` と表示する | Git をインストールし、ターミナルを開き直して `git --version` で PATH を確認します。 |
 | `doctor` が依存を `MISSING` と表示する、またはモジュールを読み込めない | リポジトリのルートで `npm ci` を実行し、成功してからチェックを再実行します。 |
-| テストで `listen EPERM` が出る | Stream Deck・Chrome・iCUE の通信テストは `127.0.0.1` を使います。ローカル待ち受けを許可する環境で再実行します。環境を変更できない場合は、実行結果をプルリクエストに記録します。 |
+| テストで `listen EPERM` が出る | `npm test -- --project offline` で通信以外のテストを進めます。`127.0.0.1` の待ち受けを許可する環境で `npm run check:fast` を再実行し、未実施の検査があればプルリクエストに記録します。 |
 | Playwright が Chromium を見つけられない | ブラウザテストを行う場合は `npm run test:chrome:install` で準備します。 |
 
 ## 変更に応じた追加検査

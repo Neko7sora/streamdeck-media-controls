@@ -1,9 +1,8 @@
 import {expect, test, vi} from 'vitest';
 import sharp from 'sharp';
-import {load} from '../support/load.mjs';
-const {ScrollingText}=await load('rendering/scrolling-text');
-const {SCROLL_HOLD_MS:HOLD,SCROLL_PIXELS_PER_SECOND:SPEED,DISPLAY_UPDATE_INTERVAL_MS:INTERVAL}=await load('rendering/display-guidelines');
-const {controlImage}=await load('rendering/control-image');
+import {ScrollingText} from '../../app/src/rendering/scrolling-text.ts';
+import {SCROLL_HOLD_MS as HOLD,SCROLL_PIXELS_PER_SECOND as SPEED,DISPLAY_UPDATE_INTERVAL_MS as INTERVAL} from '../../app/src/rendering/display-guidelines.ts';
+import {controlImage} from '../../app/src/rendering/control-image.ts';
 const style={width:60,height:22,fontSize:14};
 const text='春夏秋冬東西南北朝昼夕夜';
 const pixels=image=>sharp(Buffer.from(image.split(',')[1],'base64')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
@@ -179,7 +178,7 @@ test('clearField stops only the cleared field animation and preserves other acti
  scrolling.clearField('missing','artist');
 });
 
-test('a failed strip from a prior appearance leaves current scrolling intact',async t=>{
+test('a failed strip from a prior appearance leaves current scrolling intact',async()=>{
  const originalToBuffer=sharp.prototype.toBuffer;
  let failOldStrip;
  vi.spyOn(sharp.prototype,'toBuffer').mockImplementation(function(options){

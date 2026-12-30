@@ -1,9 +1,8 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {once} from 'node:events';
 import {mkdir, mkdtemp, readFile, writeFile, rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join, relative, isAbsolute} from 'node:path';
-import {load,mockModules} from '../support/load.mjs';
 import {tls, httpsFetch as fetch} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 
@@ -12,31 +11,27 @@ async function setup(t) {
   await mkdir(root, {recursive:true});
   const directory = await mkdtemp(join(root, 'icue-runtime-'));
   await mkdir(join(directory, 'StreamDeckMediaControls'));
-  const previous = process.env.LOCALAPPDATA;
-  process.env.LOCALAPPDATA = directory;
+  vi.stubEnv('LOCALAPPDATA',directory);
   const fixture = icueBackend();
-  globalThis.__icueRuntime = {...fixture, tls, credentialLoads:0, chromeCalls:[]};
+  const {backend} = fixture;
+  const loadIcueTls = vi.fn(()=>tls);
+  const chromeCommand = vi.fn(async()=>{});
   t.onTestFinished(async () => {
-    if (previous === undefined) delete process.env.LOCALAPPDATA;
-    else process.env.LOCALAPPDATA = previous;
-    delete globalThis.__icueRuntime;
     const inside = relative(root, directory);
     if (!inside || inside.startsWith('..') || isAbsolute(inside)) throw new Error('Unsafe test cleanup path');
     await rm(directory, {recursive:true, force:true, maxRetries:5, retryDelay:100});
   });
-  const mocks = {
-    state:`const b=globalThis.__icueRuntime.backend;export const currentMedia=b.media,availableSessions=b.sessions,audioTarget=b.audio,audioTargets=b.audioTargets,subscribeChanges=b.subscribe;`,
-    native:`export const nativeCommand=globalThis.__icueRuntime.backend.native;`,
-    chrome:`const d=globalThis.__icueRuntime;export const chromeConnectionStatus=d.backend.chromeStatus;export async function chromeCommand(...args){d.chromeCalls.push(args);}`,
-    credentials:`export function loadIcueTls(){const d=globalThis.__icueRuntime;d.credentialLoads++;return d.tls;}`
-  };
-  const ports=mockModules({
-    "media-state.js":mocks.state,
-    "native-client.js":mocks.native,
-    "chrome-server.js":mocks.chrome,
-    "icue-credentials.js":mocks.credentials
-  });
-  const runtime = await load('icue/icue-runtime', [ports]);
+  vi.resetModules();
+  vi.doMock(import('../../app/src/media/media-state.ts'),()=>({
+    currentMedia:backend.media, availableSessions:backend.sessions, audioTarget:backend.audio,
+    audioTargets:backend.audioTargets, subscribeChanges:backend.subscribe
+  }));
+  vi.doMock(import('../../app/src/native/native-client.ts'),()=>({nativeCommand:backend.native}));
+  vi.doMock(import('../../app/src/chrome/chrome-server.ts'),()=>({
+    chromeConnectionStatus:backend.chromeStatus, chromeCommand
+  }));
+  vi.doMock(import('../../app/src/icue/icue-credentials.ts'),()=>({loadIcueTls}));
+  const runtime = await import('../../app/src/icue/icue-runtime.ts');
   const servers = [];
   t.onTestFinished(async () => {
     for (const server of servers) {
@@ -45,7 +40,7 @@ async function setup(t) {
     }
   });
   const start = options => {const result = runtime.startIcueBridge(options); servers.push(result.server); return result;};
-  return {...fixture, start, driver:globalThis.__icueRuntime,
+  return {...fixture, start, chromeCommand, loadIcueTls,
     tokenFile:join(directory, 'StreamDeckMediaControls', 'icue-token.txt')};
 }
 
@@ -70,13 +65,13 @@ test('embedded iCUE bridge reuses the shared media/Chrome backend and the standa
     headers:{authorization:`Bearer ${token}`, origin:'null', 'content-type':'application/json'},
     body:JSON.stringify({view:state.view, command:'play-pause'})});
   expect(result.status).toBe(200);
-  expect(f.driver.chromeCalls).toStrictEqual([[1, 0, 'doc', 'Browser Track', 'play-pause', undefined, 'media-1', undefined]]);
+  expect(f.chromeCommand).toHaveBeenCalledExactlyOnceWith(1, 0, 'doc', 'Browser Track', 'play-pause', undefined, 'media-1', undefined);
   await reader.cancel();
   expect(await readFile(f.tokenFile, 'utf8')).toBe(token+'\n');
   const duplicate = f.start({port:server.address().port});
   const [error] = await once(duplicate.server, 'error');
   expect(error.code).toBe('EADDRINUSE');
-  expect(f.driver.credentialLoads).toBe(2);
+  expect(f.loadIcueTls).toHaveBeenCalledTimes(2);
   expect(await readFile(f.tokenFile, 'utf8')).toBe(token+'\n');
 });
 

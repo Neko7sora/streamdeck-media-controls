@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
-import {load} from '../support/load.mjs';
-const {receiveChromeDeepLink,takeChromeDeepLink}=await load('chrome/chrome-deep-link');
+import {receiveChromeDeepLink,takeChromeDeepLink} from '../../app/src/chrome/chrome-deep-link.ts';
 const id='a'.repeat(32);
 function link(href) {
   const url=new URL(href,'https://local.invalid');

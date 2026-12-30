@@ -1,36 +1,45 @@
-import {spawn} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {once} from "node:events";
 import {cp, readFile, mkdir, mkdtemp, rm} from "node:fs/promises";
 import {createReadStream} from "node:fs";
 import {createServer} from "node:http";
-import {join, resolve} from "node:path";
-import {build} from "rolldown";
+import {dirname, join, resolve} from "node:path";
+import {build, watch as watchBundle} from "rolldown";
 import {WebSocketServer} from "ws";
 import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
-import {buildUI} from "./build-ui.mjs";
-import {Deck} from "./deck.mjs";
+import {buildUI, watchUIBundle} from "./build-ui.mjs";
+import {startPluginSession} from "./plugin-session.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const pluginName = manifest.UUID + ".sdPlugin";
 const source = join(root, "app/src/plugin");
+const panelEntry = join(import.meta.dirname, "panel.jsx");
 
-async function buildSimulator(directory) {
-  await mkdir(directory);
-  await cp(join(source, "manifest.json"), join(directory, "manifest.json"));
-  await cp(join(source, "imgs/actions"), join(directory, "imgs/actions"), {recursive:true});
-  await build({
+function pluginOptions(directory) {
+  return {
     cwd:root, input:"./app/src/plugin.ts", platform:"node",
     output:{file:join(directory, manifest.CodePath),format:"esm",codeSplitting:false},
     external:[/^(@elgato\/|sharp$|ws$)/],
     transform:{decorator:{legacy:true},target:"node" + manifest.Nodejs.Version,define:{__INCLUDE_ICUE__:"true"}},
     plugins:[{
       name:"simulated-media",
+      async buildStart() {
+        await mkdir(directory, {recursive:true});
+        await cp(join(source, "manifest.json"), join(directory, "manifest.json"));
+        await cp(join(source, "imgs/actions"), join(directory, "imgs/actions"), {recursive:true});
+      },
       resolveId(id) {
         if(/\/(native-client|windows-media)\.js$/.test(id)) return join(import.meta.dirname, "media.mjs");
       }
     }]
-  });
+  };
+}
+
+export async function buildSimulatorBundle(directory) {
+  await Promise.all([
+    build(pluginOptions(join(directory, pluginName))),
+    buildUI(panelEntry, join(directory, "panel-ui.js")),
+  ]);
 }
 
 function assets() {
@@ -65,11 +74,12 @@ function read(socket, bytes, binary, limit = maxControlFrame) {
   socket.close(1008, "Expected a JSON event");
 }
 
-export async function startSimulator({onFrame} = {}) {
+export async function startSimulator({onFrame, bundle, watch = false, onWatchError = console.error} = {}) {
+  if (watch && bundle) throw new Error("Watch mode requires a source build.");
   const files = assets();
-  const deck = new Deck(onFrame);
+  const settings = new Map();
   const token = randomUUID();
-  let host;
+  let host, port;
   const server = createServer((req, res) => {
     const file = files.get(req.url);
     if (req.headers.host !== host || req.method !== "GET" || !file) return res.writeHead(404).end();
@@ -89,9 +99,8 @@ export async function startSimulator({onFrame} = {}) {
     stream.pipe(res);
   });
   const ws = new WebSocketServer({noServer:true, maxPayload:maxPluginFrame});
-  const registered = Promise.withResolvers();
   const done = Promise.withResolvers();
-  let child, exited, closing;
+  let active, pending, closing, uiWatcher, pluginWatcher;
   const parent = join(root, "tests/.generated");
   await mkdir(parent, {recursive:true});
   const temporary = await mkdtemp(join(parent, "streamdeck-"));
@@ -99,20 +108,69 @@ export async function startSimulator({onFrame} = {}) {
 
   function close(error) {
     return closing ??= (async () => {
-      if (error) registered.reject(error);
       for (const socket of ws.clients) socket.terminate();
       ws.close();
       server.close();
       server.closeAllConnections();
-      if (child?.pid && child.exitCode === null && child.signalCode === null) {
-        child.kill();
-        const force = setTimeout(() => child.kill("SIGKILL"), 2000).unref();
-        await exited;
-        clearTimeout(force);
-      }
+      await Promise.all([uiWatcher?.close(), pluginWatcher?.close(), active?.stop(), pending?.stop()]);
       await rm(temporary, {recursive:true, force:true, maxRetries:3});
       done.resolve(error);
     })();
+  }
+
+  async function activate(path) {
+    if (closing) return;
+    const session = startPluginSession({
+      directory:path, port, settings, onFrame,
+      onFailure(error) { if (session === active) void close(error); }
+    });
+    pending = session;
+    try {
+      await session.ready;
+    } catch (error) {
+      await session.stop();
+      throw error;
+    } finally {
+      pending = undefined;
+    }
+    const previous = active;
+    active = session;
+    if (previous) {
+      previous.deck.reloadPanel();
+      await previous.stop();
+      await rm(previous.directory, {recursive:true, force:true, maxRetries:3});
+    }
+  }
+
+  // A broken edit must leave the last registered SDK and its panel running.
+  function watchPlugin() {
+    const first = Promise.withResolvers();
+    const output = join(temporary, "build", pluginName);
+    const options = pluginOptions(output);
+    options.plugins.push({
+      name:"activate-simulator-plugin",
+      // Finish copying this build before the watcher can overwrite the output.
+      async writeBundle() {
+        if (closing) return;
+        const next = join(temporary, randomUUID() + ".sdPlugin");
+        try {
+          await cp(output, next, {recursive:true});
+          await activate(next);
+        } finally {
+          if (active?.directory !== next) await rm(next, {recursive:true, force:true, maxRetries:3});
+        }
+      }
+    });
+    pluginWatcher = watchBundle({...options, watch:{buildDelay:100}});
+    pluginWatcher.on("event", async event => {
+      await event.result?.close();
+      if (event.code === "BUNDLE_END") first.resolve();
+      if (event.code === "ERROR" && !closing) {
+        if (active) onWatchError(event.error);
+        else first.reject(event.error);
+      }
+    });
+    return first.promise;
   }
 
   server.on("upgrade", (req, connection, head) => {
@@ -129,7 +187,8 @@ export async function startSimulator({onFrame} = {}) {
     ws.handleUpgrade(req, connection, head, socket => {
       socket.on("error", () => socket.terminate());
       if (panel) {
-        if (!deck.attachPanel(socket)) return socket.close(1008, "Panel already open");
+        const deck = active?.deck;
+        if (!deck?.attachPanel(socket)) return socket.close(1008, "Panel unavailable");
         socket.on("message", (data, binary) => {
           const message = read(socket, data, binary);
           if (message) deck.input(message);
@@ -143,50 +202,48 @@ export async function startSimulator({onFrame} = {}) {
         const message = read(socket, data, binary);
         if (!message) return;
         const inspector = validOrigin;
-        const accepted = inspector ? deck.registerInspector(socket, message) : deck.registerPlugin(socket, message);
+        const session = inspector ? active : pending;
+        const accepted = inspector ? session?.deck.registerInspector(socket, message) : session?.register(socket, message);
         if (!accepted) return socket.close(1008, "Invalid registration");
-        if (!inspector) {
-          registered.resolve();
-          socket.once("close", () => close(new Error("Plugin WebSocket disconnected")));
-        }
         socket.on("message", (data, binary) => {
+          if (session !== active && session !== pending) return;
           const frame = read(socket, data, binary, inspector ? maxControlFrame : maxPluginFrame);
           if (!frame) return;
-          if (inspector) deck.fromInspector(socket, frame);
-          else deck.fromPlugin(frame);
+          if (inspector) session.deck.fromInspector(socket, frame);
+          else session.deck.fromPlugin(frame);
         });
       });
     });
   });
 
-  let timeout;
   try {
+    // Even with a prebuilt test bundle, each SDK child has its own writable directory.
     const ui = join(temporary, "panel-ui.js");
-    await Promise.all([buildSimulator(directory), buildUI(join(import.meta.dirname, "panel.jsx"), ui)]);
-    files.get("/").html = await readFile(files.get("/").path, "utf8");
+    const index = files.get("/");
+    if (watch) {
+      const inputs = Array.from(files.values(), file => file.path);
+      uiWatcher = await watchUIBundle(panelEntry, ui, inputs, async changed => {
+        if (changed.length && changed.every(file => dirname(resolve(file)) === join(source, "ui"))) {
+          return active?.deck.reloadInspector();
+        }
+        index.html = await readFile(index.path, "utf8");
+        active?.deck.reloadPanel();
+      });
+      await uiWatcher.ready;
+    } else if (bundle) await cp(bundle, temporary, {recursive:true});
+    else await buildSimulatorBundle(temporary);
+    index.html = await readFile(index.path, "utf8");
     files.set("/panel.js", {type:"text/javascript", path:ui});
     files.set("/panel-ui.css", {type:"text/css", path:join(temporary, "panel-ui.css")});
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const port = String(server.address().port);
+    port = String(server.address().port);
     host = "127.0.0.1:" + port;
-    timeout = setTimeout(() => registered.reject(new Error("Timed out waiting for registerPlugin")), 10000);
-    // Keep child-process execution disabled even if the simulated media imports change.
-    // The SDK needs loopback access and sharp loads a native addon.
-    child = spawn(process.execPath, [
-      "--permission", "--allow-addons", "--allow-net", "--allow-fs-read=*", "--allow-fs-write=" + directory,
-      manifest.CodePath, "-port", port, "-pluginUUID", deck.pluginUUID,
-      "-registerEvent", "registerPlugin", "-info", JSON.stringify(deck.info)
-    ], {cwd:directory, windowsHide:true, stdio:["ignore", "inherit", "inherit"]});
-    exited = new Promise(resolve => child.once("close", resolve));
-    child.once("error", error => close(error));
-    exited.then(code => close(new Error(`Plugin exited (${code ?? child.signalCode})`)));
-    await registered.promise;
+    if (watch) await watchPlugin();
+    else await activate(directory);
     return {url:`http://${host}/#${token}`, close:() => close(), done:done.promise};
   } catch (error) {
     await close();
     throw error;
-  } finally {
-    clearTimeout(timeout);
   }
 }

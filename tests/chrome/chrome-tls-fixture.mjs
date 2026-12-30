@@ -1,10 +1,9 @@
 import {join} from 'node:path';
 import {mkdir, writeFile} from 'node:fs/promises';
-import {load} from '../support/load.mjs';
+import {createBridgeIdentity} from '../../app/src/native/bridge-identity.ts';
+import {chromeTlsPolicy} from '../../app/src/chrome/chrome-credentials.ts';
 import {httpsFetch} from '../support/tls-fixture.mjs';
 
-const {createBridgeIdentity} = await load('native/bridge-identity');
-const {chromeTlsPolicy} = await load('chrome/chrome-credentials');
 export const tls = createBridgeIdentity('Trusted Chrome bridge test');
 export const untrustedTls = createBridgeIdentity('Untrusted Chrome bridge test');
 export {chromeTlsPolicy};

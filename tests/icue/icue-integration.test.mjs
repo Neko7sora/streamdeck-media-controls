@@ -1,9 +1,9 @@
-import {expect, test} from 'vitest';
+import {expect, test, vi} from 'vitest';
 import {once} from 'node:events';
-import {load,mockModules} from '../support/load.mjs';
+import {settingsSdk} from '../support/streamdeck-settings.mjs';
 import {tls, httpsFetch as fetch} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
-const {startIcueServer} = await load('icue/icue-server');
+import {startIcueServer} from '../../app/src/icue/icue-server.ts';
 
 async function setup(t, saved = {}) {
   const fixture = icueBackend(), servers = [];
@@ -16,23 +16,19 @@ async function setup(t, saved = {}) {
       const server = startIcueServer(fixture.backend, {tls, token:'c'.repeat(64), port:0});
       servers.push(server); return {server, tokenFile:'test-token-file'};
     }};
-  globalThis.__icueIntegrationTest = driver;
-  const mocks = {sdk:`const d=globalThis.__icueIntegrationTest;export default {
-    settings:{getGlobalSettings:()=>d.read(),setGlobalSettings:v=>d.write(v),
-      onDidReceiveGlobalSettings(fn){d.receive=fn;return {dispose(){d.disposed=true;}};}},
-    logger:{info:s=>d.logs.push(s),error:s=>d.logs.push(s)}};`,
-    runtime:`export const startIcueBridge=()=>globalThis.__icueIntegrationTest.start();`};
-  const ports=mockModules({
-    "@elgato/streamdeck":mocks.sdk,
-    "icue-runtime.js":mocks.runtime
-  });
+  vi.doMock(import('@elgato/streamdeck'),()=>({default:settingsSdk(driver)}));
+  vi.doMock(import('../../app/src/icue/icue-runtime.ts'),()=>({startIcueBridge:()=>driver.start()}));
   const services = [];
-  const fresh = async () => {const service=await load('streamdeck/icue-integration',[ports]); services.push(service); return service;};
+  const fresh = async () => {
+    vi.resetModules();
+    const service=await import('../../app/src/streamdeck/icue-integration.ts');
+    services.push(service);
+    return service;
+  };
   t.onTestFinished(async () => {
     const closing=servers.filter(server=>server.listening).map(server=>once(server,'close'));
     for (const service of services) service.stopIcueIntegration();
     await Promise.all(closing);
-    delete globalThis.__icueIntegrationTest;
   });
   return {driver, fixture, servers, fresh, service:await fresh()};
 }

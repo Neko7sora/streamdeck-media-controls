@@ -2,10 +2,10 @@ import {expect, test} from 'vitest';
 import {once} from 'node:events';
 import {createHmac} from 'node:crypto';
 import {connect} from 'node:tls';
-import {load} from '../support/load.mjs';
+import {startIcueServer} from '../../app/src/icue/icue-server.ts';
+import {createBridgeIdentity} from '../../app/src/native/bridge-identity.ts';
 import {tls, httpsFetch as fetch} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
-const {startIcueServer} = await load('icue/icue-server');
 const token = 'c'.repeat(64);
 async function setup(t, identity = tls) {
   const f = icueBackend(), server = startIcueServer(f.backend, {token, tls:identity, port:0});
@@ -42,7 +42,6 @@ test('iCUE HTTPS requires auth, exact loopback Host and null origin; preflights 
   expect(f.calls.length).toBe(0);
 });
 test('iCUE selects a post-quantum certificate when supported and RSA for legacy clients', async t => {
-  const {createBridgeIdentity} = await load('native/bridge-identity');
   const pq = createBridgeIdentity('iCUE bridge test');
   const ca = [pq.cert, tls.cert];
   const {server} = await setup(t, {cert:ca, key:[pq.key, tls.key]});

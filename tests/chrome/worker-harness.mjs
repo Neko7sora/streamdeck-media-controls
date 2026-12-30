@@ -1,9 +1,8 @@
 import {expect} from 'vitest';
-import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-const source=readFileSync(new URL("../../app/chrome-extension/background.js",import.meta.url),"utf8");
-const localization=readFileSync(new URL("../../app/chrome-extension/localization.js",import.meta.url),"utf8");
+import source from "../../app/chrome-extension/background.js?raw";
+import localization from "../../app/chrome-extension/localization.js?raw";
 export function worker(enabled=true,imageResponse,hooks={}){
   let listener,access,removed,settingsChanged,disconnect,pulse;
   let connections=0,receiveEvent,readState,connectListener;
@@ -27,7 +26,7 @@ export function worker(enabled=true,imageResponse,hooks={}){
     return {ok:true,json:async()=>({ok:true,commands:hooks.protocol2||String(url).endsWith("/result")?[]:[{id:"cmd",tab_id:body.tab_id,frame_id:body.frame_id,document_id:body.document_id,title:"Track",command:"play-pause"}]})};
   };
   chrome.runtime.connectNative=name=>{
-    expect(name).toBe('dev.n7s.media_controls');connections++;
+    expect(name).toBe(hooks.nativeHost??'dev.n7s.media_controls');connections++;
     let receive;
     return {onMessage:{addListener(fn){receive=fn;receiveEvent=fn;}},onDisconnect:{addListener(fn){disconnect=fn;}},postMessage(message){nativeMessages.push(message);
       if(hooks.failStream&&message.path==='/events') {receive({id:message.id,error:'unsupported'});return;}

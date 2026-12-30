@@ -1,8 +1,9 @@
 import {expect, test} from "vitest";
-import {readFileSync} from "node:fs";
+import localization from "../../app/chrome-extension/localization.js?raw";
+import optionsScript from "../../app/chrome-extension/options.js?raw";
 import vm from "node:vm";
 
-const source=readFileSync(new URL("../../app/chrome-extension/localization.js",import.meta.url),"utf8")+'\n'+readFileSync(new URL("../../app/chrome-extension/options.js",import.meta.url),"utf8");
+const source=localization+'\n'+optionsScript;
 const flush=()=>new Promise(setImmediate);
 function deferred(){
   let resolve,reject;

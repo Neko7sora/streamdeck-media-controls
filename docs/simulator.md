@@ -11,6 +11,15 @@ npm ci
 npm run streamdeck:simulate
 ```
 
+### 保存した変更を自動反映する
+
+編集中は `npm run dev` で起動して、表示された URL を開きます。Vite と Rolldown の監視、シミュレーターは Ctrl+C でまとめて終了します。
+
+- プラグインが読み込む TypeScript を保存すると、新しい SDK プロセスが登録を終えた時点で切り替わります。配置ごとの保存済み設定は引き継ぎ、再生状態と通信ログはリセットします。コンパイルや新しいプロセスの登録に失敗した場合は、引き続き直前のビルドを操作できます。
+- `app/src/plugin/ui/` の設定画面を保存すると、開いている「アクション設定」だけを読み直します。選択中の配置と保存済みの設定は維持されます。
+- パネルの JSX・JavaScript・CSS・HTML を保存すると、ビルド後に同じ URL で画面全体を再読み込みします。JSX のビルドに失敗した場合はターミナルでエラーを確認し、修正して保存してください。
+- マニフェスト、レイアウト、シミュレーターのサーバー側を変更した場合は、`npm run dev` を起動し直します。関連テストは [Vitest の監視モード](development.md#vitest-で変更を確認する) で並行して実行できます。
+
 ## ブラウザで操作する
 
 起動時に Node.js が `--allow-addons` や `--allow-net` の警告を出すことがあります。プラグインを動かす子プロセスで、画像処理用の sharp と SDK の WebSocket 通信を使うための指定です。
@@ -75,7 +84,7 @@ node scripts/streamdeck-simulator/index.mjs --demo --trace > streamdeck.jsonl
 | コマンド | 検証内容 |
 |---|---|
 | `npm run test:streamdeck` | ブラウザ不要。SDK 登録、全 12 アクションの表示、キー・ダイヤル・タッチ、設定、切断と再接続を検証します。`npm run check:fast` にも含まれます。 |
-| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、機種切り替え、4 / 6 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。初回は `npm run test:chrome:install` で準備します。 |
+| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、機種切り替え、4 / 6 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。一時コピーで自動更新、設定の保持、コンパイル・SDK 登録失敗からの復旧も検証します。初回は `npm run test:chrome:install` で準備します。 |
 
 ## 表示データの再生成
 

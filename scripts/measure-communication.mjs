@@ -4,17 +4,19 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync} from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {worker} from '../tests/chrome/worker-harness.mjs';
-import {inspector} from '../tests/streamdeck/settings-harness.mjs';
-import {load} from '../tests/support/load.mjs';
-const {InspectorUpdates}=await load('streamdeck/inspector-updates');
+import {importSource} from './import-source.mjs';
+import {InspectorUpdates} from '../app/src/streamdeck/inspector-updates.ts';
 const baseline=process.argv.find(x=>x.startsWith('--baseline='))?.slice(11);
 if(!baseline||!/^[a-f0-9]{40}$/.test(baseline)) throw Error('Use --baseline=<40-character Git commit>');
+const {worker}=await importSource('tests/chrome/worker-harness.mjs');
+const {inspector}=await importSource('tests/streamdeck/settings-harness.mjs');
+// Pre-streaming checkouts also predate the plugin and Native Messaging ID change.
+const legacyPlugin=execFileSync('git',['ls-tree','--name-only',baseline,'--','dev.local.media-controls.sdPlugin'],{encoding:'utf8'}).trim();
 function source(file,before) {
   if(!before) return readFileSync(file,'utf8');
   // Historical measurements predate app/ and the separation of plugin assets.
   const paths=[file,file.replace(/^app\//,'')];
-  if(file.endsWith('/ui/settings.js')) paths.push('dev.n7s.media-controls.sdPlugin/ui/settings.js');
+  if(file.endsWith('/ui/settings.js')) paths.push((legacyPlugin||'dev.n7s.media-controls.sdPlugin')+'/ui/settings.js');
   const files=execFileSync('git',['ls-tree','--name-only',baseline,'--',...paths],{encoding:'utf8'}).split('\n');
   const path=paths.find(candidate=>files.includes(candidate));
   if(!path) throw Error(`Missing baseline source: ${file}`);
@@ -25,7 +27,8 @@ const settled=async w=>{const start=performance.now();do {await flush();if(perfo
 const bytes=value=>Buffer.byteLength(typeof value==='string'?value:JSON.stringify(value));
 function measureInspector(before) {
   const settings='app/src/plugin/ui/settings.js';
-  const pi=inspector({mediaTarget:'a'},{sourceText:source(settings,before)}),updates=new InspectorUpdates();
+  const action=before&&legacyPlugin?'dev.local.media-controls.now-playing-dial':undefined;
+  const pi=inspector({mediaTarget:'a'},{sourceText:source(settings,before),action}),updates=new InspectorUpdates();
   let offset=1,requestBytes=0,responseBytes=0,requests=0,responses=0,full=0;
   const payload=second=>({sessions:[{id:'a',label:second<45?'Track':'Next',details:JSON.stringify({title:second<45?'Track':'Next',artist:'Artist',observed_at:second*1000,subtitle:'x'.repeat(4096)})}],audio:[{id:'master',volume:second<30?0.5:0.6,muted:false}],chromeConnection:{state:'connected',sessions:1,lastSeen:second*1000}});
   const receive=value=>{responseBytes+=bytes(value);responses++;pi.receive('sendToPropertyInspector',value);};
@@ -48,7 +51,7 @@ async function trace(before,active) {
   const element={currentSrc:'https://media.test/audio',tagName:'AUDIO',readyState:4,paused:false,ended:false,seeking:false,currentTime:10,duration:600,playbackRate:1,volume:1,muted:false,loop:false,seekable:{length:1,start:()=>0,end:()=>600},buffered:{length:1,start:()=>0,end:()=>600}};
   const mediaSession={metadata:active?{title:'Track',artist:'Artist',album:'Album',artwork:[{src:'https://cdn.test/album.png',sizes:'512x512',type:'image/png'}]}:null,playbackState:active?'playing':'none',setPositionState(){}};
   const window={origin:'https://site.test',addEventListener(type,fn){if(type==='message') listeners.push(fn);},postMessage(data){for(const fn of listeners) void fn({source:window,origin:window.origin,data});}};
-  const shared={window,location:{origin:'https://site.test'},Date:{now:()=>now},setTimeout(fn,delay){const id=++next;timers.set(id,{at:now+delay,fn});return id;},clearTimeout(id){timers.delete(id);},setInterval(fn,period){intervals.push({fn,period});}};
+  const shared={window,queueMicrotask,URL,location:{origin:'https://site.test'},Date:{now:()=>now},setTimeout(fn,delay){const id=++next;timers.set(id,{at:now+delay,fn});return id;},clearTimeout(id){timers.delete(id);},setInterval(fn,period){intervals.push({fn,period});}};
   vm.runInNewContext(source('app/chrome-extension/bridge-isolated.js',before),{...shared,chrome:{runtime:{onMessage:{addListener(){}},async sendMessage(message){updates.push({at:now,media:message.media});return before?undefined:{protocol:2};}}}});
   vm.runInNewContext(source('app/chrome-extension/page-main.js',before),{...shared,navigator:{mediaSession},document:{querySelectorAll(selector){return selector==='audio,video'&&active?[element]:[];},addEventListener(type,fn){events.set(type,fn);}}});
   await flush();
@@ -64,6 +67,7 @@ async function trace(before,active) {
 async function run(before) {
   const idle=await trace(before,false),playing=await trace(before,true);let now=10000,ui;
   const w=worker(true,async()=>new Response(new Uint8Array(200000),{headers:{'content-type':'image/png'}}),{
+    nativeHost:before&&legacyPlugin?'dev.local.media_controls':undefined,
     source:source('app/chrome-extension/background.js',before),protocol2:!before,now:()=>now,inspect(value){ui=value;},async bridgeResponse(){return {json:async()=>({ok:true,commands:[]})};}
   });await settled(w);
   for(const update of playing) {

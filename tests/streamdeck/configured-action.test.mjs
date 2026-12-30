@@ -1,15 +1,14 @@
 import {expect, afterEach, test, vi} from "vitest";
 import {setImmediate} from "node:timers/promises";
-import {load,mockModules} from "../support/load.mjs";
+import {ConfiguredAction} from "../../app/src/streamdeck/configured-action.ts";
 
-const ports=mockModules({
-    "@elgato/streamdeck":`
-    export class SingletonAction {actions=[];}
-    export default {logger:{warn(){}}};
-  `,
-    "property-inspector.js":"export async function notifySettingsChanged() {}"
-  });
-const {ConfiguredAction}=await load("streamdeck/configured-action",[ports]);
+vi.mock(import("@elgato/streamdeck"),()=>({
+  SingletonAction:class {actions=[];},
+  default:{logger:{warn(){}}}
+}));
+vi.mock(import("../../app/src/streamdeck/property-inspector.ts"),()=>({
+  async notifySettingsChanged(){}
+}));
 
 function setup(t,render) {
   let now=0;

@@ -1,9 +1,8 @@
 import {expect, test} from 'vitest';
 import {createHash} from 'node:crypto';
-import {load} from '../support/load.mjs';
-const {ChromeWire}=await load('chrome/chrome-wire');
-const {NativeWire}=await load('native/native-wire');
-const {InspectorUpdates}=await load('streamdeck/inspector-updates');
+import {ChromeWire} from '../../app/src/chrome/chrome-wire.ts';
+import {NativeWire} from '../../app/src/native/native-wire.ts';
+import {InspectorUpdates} from '../../app/src/streamdeck/inspector-updates.ts';
 const image='data:image/png;base64,AQ==',hash=createHash('sha256').update(image).digest('hex');
 const packet={protocol:2,tab_id:1,frame_id:0,document_id:'doc',sequence:1,base:null,media:{title:'Track',artist:'Artist',artwork_data_url:{image:hash}},images:{[hash]:image}};
 

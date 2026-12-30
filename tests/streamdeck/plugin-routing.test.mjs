@@ -1,44 +1,22 @@
 import {expect, test} from "vitest";
 import sharp from "sharp";
-import {readFileSync} from "node:fs";
-import {load,mockModules} from "../support/load.mjs";
-test("Playback actions operate the session last sent to the display and reject removed sessions",async()=>{
+import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
+import {startPlugin} from "./plugin-harness.mjs";
+
+test("Playback actions operate the session last sent to the display and reject removed sessions",async t=>{
   const a={source:"windows",session_id:"A",title:"Track",controls:{toggle:true}},b={...a,session_id:"B"};
-  const driver={instances:[],commands:[],mediaKeys:[],audioRequests:[],inspectorReplies:[],current:a,sessions:[a,b]};globalThis.__mediaTest=driver;
-  const mocks={
-    sdk:`const d=globalThis.__mediaTest;export class SingletonAction{actions=[];} export function action(){return c=>c;} export default {info:{application:{language:"ja"}},system:{onDidReceiveDeepLink(fn){d.onDeepLink=fn;}},actions:{registerAction(a){d.instances.push(a);}},ui:{get action(){return d.inspectorAction;},onSendToPlugin(fn){d.onSendToPlugin=fn;},async sendToPropertyInspector(payload){d.inspectorReplies.push(payload);}},settings:{async getGlobalSettings(){return d.globalSettings??{};},async setGlobalSettings(value){d.globalSettings=value;},onDidReceiveGlobalSettings(fn){d.onGlobalSettings=fn;return {dispose(){}};}},logger:{warn(){},error(){},info(){}},async connect(){}};`,
-    state:`const d=globalThis.__mediaTest;export function currentMedia(id="auto"){return id==="auto"?d.current:d.sessions.find(x=>x.session_id===id)??null;}export function availableSessions(){return d.sessions;}export function audioTarget(id){d.audioRequests.push(id);return d.audioById?d.audioById[id??"master"]??null:"audio" in d?d.audio:{name:id,volume:0.5,muted:false};}export function audioTargets(){return [];}export function subscribe(){}export function subscribeChanges(fn){d.onStateChanged=fn;}export function startMediaPolling(){return ()=>{};}`,
-    native:`export async function nativeCommand(c){const d=globalThis.__mediaTest;d.commands.push(c);await d.command?.(c);}`,
-    chrome:`import {EventEmitter} from 'node:events';export const PORT=39761;export function chromeConnectionStatus(){return {state:"connected",lastSeen:123,sessions:0};}export function startChromeServer(){const d=globalThis.__mediaTest;const s=new EventEmitter();s.close=callback=>{s.listening=false;d.chromeCloses=(d.chromeCloses??0)+1;callback?.();};s.closeAllConnections=()=>{};queueMicrotask(()=>{s.listening=true;s.emit('listening');});return s;}export async function chromeCommand(...args){const d=globalThis.__mediaTest;if(!d.chromeCommands) throw Error("Unexpected Chrome command");d.chromeCommands.push(args);await d.chromeCommand?.(...args);}`,
-    icue:`import {EventEmitter} from 'node:events';export function startIcueBridge(){const d=globalThis.__mediaTest;d.icueStarts=(d.icueStarts??0)+1;d.icueServer=new EventEmitter();d.icueServer.close=callback=>{d.icueServer.listening=false;d.icueCloses=(d.icueCloses??0)+1;callback?.();};d.icueServer.closeAllConnections=()=>{d.icueConnectionsClosed=true;};queueMicrotask(()=>{d.icueServer.listening=true;d.icueServer.emit('listening');});return {server:d.icueServer,tokenFile:'test-token-path'};}`,
-    registration:`export function registerChromeHost(){const d=globalThis.__mediaTest;d.registrations=(d.registrations??0)+1;return d.registration??Promise.resolve({status:"registered",message:"Registered"});}export function stopChromeRegistration(){}`,
-    art:`export async function sessionArtwork(m){await globalThis.__mediaTest.artwork?.();return m?.artwork_data_url;} export async function applicationIcon(m){return m?.favicon_data_url??m?.app_icon_data_url;}`,
-    keys:`export async function sendMediaKey(command,count=1){globalThis.__mediaTest.mediaKeys.push({command,count});}`
-  };
-  const plugin=mockModules({
-    "@elgato/streamdeck":mocks.sdk,
-    "media-state.js":mocks.state,
-    "native-client.js":mocks.native,
-    "chrome-server.js":mocks.chrome,
-    "icue-runtime.js":mocks.icue,
-    "chrome-registration.js":mocks.registration,
-    "artwork.js":mocks.art,
-    "windows-media.js":mocks.keys
-  });
-  await load("plugin",[plugin,{name:"image-path",transform(code,id){
-    if(/[\\/]control-image\.ts$/.test(id)) return code.replaceAll("import.meta.url",JSON.stringify(new URL("../../app/src/plugin/bin/plugin.js",import.meta.url).href));
-  }}]);
+  const driver=await startPlugin(t,[a,b]);
   expect(driver.icueStarts, "iCUE bridge starts with the plugin without a key or virtual device").toBe(1);
   driver.icueServer.emit('error',Object.assign(new Error('port in use'),{code:'EADDRINUSE'}));
   expect(driver.icueCloses, "a bridge bind failure closes only the iCUE listener").toBe(1);
   expect(driver.icueConnectionsClosed).toBe(true);
-  expect(driver.registrations??0, "startup must not register a Chrome host").toBe(0);
+  expect(driver.registrations, "startup must not register a Chrome host").toBe(0);
   const nextTurn=()=>new Promise(resolve=>setImmediate(resolve));
   const waitForDisplay=visual=>Promise.all(visual.refreshes.values());
   const setupId='a'.repeat(32);
   const setupUrl={href:`/chrome/setup?extensionId=${setupId}`,path:'/chrome/setup',fragment:'',queryParameters:new URLSearchParams({extensionId:setupId})};
   driver.onDeepLink({url:setupUrl});
-  expect(driver.registrations??0, 'deep links must never authorize registration').toBe(0);
+  expect(driver.registrations, 'deep links must never authorize registration').toBe(0);
   // The Stream Deck socket survives a plugin restart, so an already-open PI
   // continues sending alive/watch rather than the initial options request.
   const recoveringInspector={id:'recovering-inspector',async getSettings(){return {mediaTarget:'A'};}};
@@ -57,7 +35,7 @@ test("Playback actions operate the session last sent to the display and reject r
   expect(driver.inspectorReplies.find(reply=>reply.chromeSetupExtensionId)?.chromeSetupExtensionId).toBe(setupId);
   driver.onDeepLink({url:setupUrl});await nextTurn();
   expect(driver.inspectorReplies.at(-1)).toStrictEqual({response:'chromeSetup',extensionId:setupId});
-  expect(driver.registrations??0).toBe(0);
+  expect(driver.registrations).toBe(0);
   driver.sessions=[b];driver.onStateChanged();await nextTurn();
   expect(driver.inspectorReplies.at(-1).response).toBe('optionsChanged');
   expect(driver.inspectorReplies.at(-1).sessions.map(item=>item.id)).toStrictEqual(['B']);
@@ -150,7 +128,6 @@ test("Playback actions operate the session last sent to the display and reject r
   expect(basicImage, 'playback changes must update the operation icon').not.toBe(pausedImage);
   driver.current=a;await basic.render(basicKey,{});
   expect(basicImage).toBe(pausedImage);
-  const manifest=JSON.parse(readFileSync(new URL('../../app/src/plugin/manifest.json',import.meta.url)));
   expect(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.now-playing')).toBe(false);
   expect(manifest.Actions.some(item=>item.UUID==='dev.n7s.media-controls.toggle-pip')).toBe(false);
   for(const name of ['play-pause','playback-time','seek-forward','seek-backward']) {
@@ -1039,6 +1016,4 @@ test("Playback actions operate the session last sent to the display and reject r
   expect(driver.inspectorReplies.length).toBe(1);
   expect(driver.inspectorReplies[0].response).toBe('optionsChanged');
   expect(driver.inspectorReplies[0].sessions.map(item=>item.id)).toStrictEqual(['A','B']);
-
-  delete globalThis.__mediaTest;
 });

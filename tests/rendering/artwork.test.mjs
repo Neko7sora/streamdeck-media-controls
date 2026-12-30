@@ -1,10 +1,10 @@
 import {expect, test, vi} from "vitest";
 import {Hash} from "node:crypto";
 import sharp from "sharp";
-import {load} from "../support/load.mjs";
-const {artwork,applicationIcon,sessionArtwork}=await load("rendering/artwork");
+import {artwork,artworkLoadingImage,applicationIcon,sessionArtwork} from "../../app/src/rendering/artwork.ts";
+import {controlImage} from "../../app/src/rendering/control-image.ts";
 
-test("key and dial share source checks while keeping independent image dimensions",async t=>{
+test("key and dial share source checks while keeping independent image dimensions",async()=>{
   const image=async color=>"data:image/png;base64,"+(await sharp({create:{width:180,height:120,channels:3,background:color}}).png().toBuffer()).toString("base64");
   const cover=await image("green"),icon=await image("purple");
   const media=Object.freeze({source:"windows",title:"Track",artwork_data_url:cover,app_icon_data_url:icon});
@@ -20,6 +20,36 @@ test("key and dial share source checks while keeping independent image dimension
   for(const input of [cover,icon]) {
     expect(update.mock.calls.filter(call=>call[0]===input).length).toBe(1);
   }
+});
+
+test("loading placeholders fit the key and dial and vanish once loading stops",async()=>{
+  const media={artwork_loading:true};
+  for (const [width,height,expected] of [[144,undefined,144],[72,40,40]]) {
+    const url=await sessionArtwork(media,width,height);
+    const info=await sharp(Buffer.from(url.split(",")[1],"base64")).metadata();
+    expect([info.format,info.width,info.height]).toEqual(["png",expected,expected]);
+  }
+  media.artwork_loading=false;
+  expect(await sessionArtwork(media)).toBeUndefined();
+});
+
+test("failed placeholder renders can be retried and successful renders are shared",async()=>{
+  const label='A & B <"loading">';
+  const render=vi.spyOn(sharp.prototype,"toBuffer").mockRejectedValueOnce(Error("render failed"));
+  await expect(artworkLoadingImage(label)).rejects.toThrow("render failed");
+  const retry=artworkLoadingImage(label);
+  expect(artworkLoadingImage(label)).toBe(retry);
+  await expect(retry).resolves.toMatch(/^data:image\/png;base64,/);
+  expect(render).toHaveBeenCalledTimes(2);
+});
+
+test("wide dial artwork has transparent padding balanced to the nearest pixel",async()=>{
+  const png=await sharp({create:{width:144,height:34,channels:3,background:"red"}}).png().toBuffer();
+  const url=await artwork("data:image/png;base64,"+png.toString("base64"),72,40);
+  const {data,info}=await sharp(Buffer.from(url.split(",")[1],"base64")).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  expect([info.width,info.height]).toEqual([72,40]);
+  const alpha=row=>data[row*72*4+3];
+  expect([alpha(10),alpha(11),alpha(27),alpha(28)]).toEqual([0,255,255,0]);
 });
 
 test("changing artwork, fallback and icon fields on the same session invalidates only the old sources",async()=>{
@@ -58,7 +88,6 @@ test("landscape key artwork keeps both edges and its original aspect ratio",asyn
   expect(at(72,36)).toStrictEqual([255,0,0]);
 });
 test("landscape and portrait artwork are centered on the playback key",async()=>{
-  const {controlImage}=await load("rendering/control-image");
   for (const [width,height] of [[144,72],[72,144]]) {
     const source=await sharp({create:{width,height,channels:3,background:"red"}}).png().toBuffer();
     const image=await controlImage("play-pause",undefined,undefined,undefined,false,false,false,{

@@ -4,12 +4,12 @@ import {mkdir, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import sharp from 'sharp';
-import {load} from '../support/load.mjs';
+import {importSource} from '../../scripts/import-source.mjs';
 import {tls} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 import {buildIcueHtml} from '../../scripts/icue-widget-html.mjs';
 import {checkDisplayPreferences} from './icue-display-checks.mjs';
-const {startIcueServer} = await load('icue/icue-server');
+const {startIcueServer} = await importSource('app/src/icue/icue-server.ts');
 const token = 'd'.repeat(64), fixture = icueBackend();
 // Original test artwork at device resolution, rather than an enlarged app icon.
 fixture.windows.artwork_data_url = 'data:image/png;base64,' + (await sharp(Buffer.from(

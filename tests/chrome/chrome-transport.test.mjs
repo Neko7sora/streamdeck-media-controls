@@ -1,13 +1,12 @@
 import {expect, test} from 'vitest';
 import {once} from 'node:events';
 import {spawn} from 'node:child_process';
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {load} from '../support/load.mjs';
+import * as bridge from '../../app/src/chrome/chrome-server.ts';
 import {tls,fetch,installPin} from './chrome-tls-fixture.mjs';
-const bridge=await load('chrome/chrome-server');
-const hostSource=await readFile(new URL('../../scripts/chrome-native-host.mjs',import.meta.url),'utf8');
+import hostSource from '../../scripts/chrome-native-host.mjs?raw';
 
 test('real Native Messaging + pinned HTTPS stream pushes commands, reconnects, and resynchronizes after restart',async t=>{
   const token='b'.repeat(64);let server=bridge.startChromeServer(()=>{},{token,tls,port:0});await once(server,'listening');

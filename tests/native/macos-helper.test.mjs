@@ -1,20 +1,16 @@
-import {expect, test} from 'vitest';
-import {fileURLToPath} from 'node:url';
+import {expect, test, vi} from 'vitest';
 import {PassThrough} from 'node:stream';
 import {setImmediate} from 'node:timers/promises';
-import {build} from 'rolldown';
-import {runInNewContext} from 'node:vm';
+import {stubProcess} from '../support/process.mjs';
 
-test('macOS drains commands received during a snapshot without waiting for another poll',async()=>{
-  const url=new URL('../../app/native/macos/media-info.mjs',import.meta.url);
-  const {output:[{code}]}=await build({input:fileURLToPath(url),platform:'node',write:false,
-    output:{format:'cjs'},transform:{define:{'import.meta.url':JSON.stringify(url.href)}}});
+test('macOS drains commands received during a snapshot without waiting for another poll',async t=>{
   const stdin=new PassThrough(),stdout=new PassThrough(),calls=[];
   const execFile=(_,args,options,done)=>calls.push({request:JSON.parse(args.at(-1)),done});
-  runInNewContext(code,{
-    require:name=>name==='node:child_process'?{execFile}:{fileURLToPath},
-    process:{stdin,stdout,stderr:new PassThrough()},Buffer,URL,setInterval(){}
-  });
+  vi.doMock(import('node:child_process'),()=>({execFile}));
+  stubProcess({stdin,stdout,stderr:new PassThrough(),exit:vi.fn()});
+  vi.useFakeTimers({toFake:['setInterval','clearInterval']});
+  t.onTestFinished(()=>vi.useRealTimers());
+  await import('../../app/native/macos/media-info.mjs');
   expect(calls[0].request.command).toBe('snapshot');
   for(const id of [1,2]) stdin.write(JSON.stringify({id,command:'next',session_id:'test',expires_at:Date.now()+5000})+'\n');
   expect(calls.length).toBe(1);
@@ -30,4 +26,7 @@ test('macOS drains commands received during a snapshot without waiting for anoth
   calls[3].done(null,'{"sessions":[],"current":null}');
   await setImmediate();
   expect(calls.length).toBe(4);
+  const replies=stdout.read(stdout.readableLength).toString().trim().split('\n').map(line=>JSON.parse(line));
+  expect(replies.filter(value=>value.reply)).toStrictEqual([{reply:1,ok:true},{reply:2,ok:true}]);
+  expect(process.exit).not.toHaveBeenCalled();
 });

@@ -33,6 +33,7 @@ Git と Node.js 26 以降を用意します。Volta を使うと、CI と同じ�
 - 説明や手順を直すときは、対象の文書を [ドキュメント一覧](README.md) で探します。
 - 画面の文言は [翻訳カタログ](../app/locales/README.md) を編集し、`npm run locales:build` で再生成したファイルも差分に含めます。
 - 機能の編集先は [ソース構成](source-structure.md)、実行するテストは [変更別の検査一覧](development.md#変更に応じた追加検査) で確認します。
+- 編集中は `npm run test:changed` で変更に関連するテストを実行できます。[監視・UI・カバレッジの使い方](development.md#vitest-で変更を確認する)
 
 ## プルリクエストを送る
 

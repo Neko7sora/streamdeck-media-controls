@@ -1,17 +1,20 @@
 import {expect, afterEach, test, vi} from "vitest";
-import {load,mockModules} from "../support/load.mjs";
-const state=await load("media/media-state"), model=await load("media/media-model"), validation=await load("media/media-validation");
+import * as state from "../../app/src/media/media-state.ts";
+import * as model from "../../app/src/media/media-model.ts";
+import * as validation from "../../app/src/media/media-validation.ts";
+import {startNative} from "../../app/src/native/native-client.ts";
+
+vi.mock(import("../../app/src/native/native-client.ts"), () => ({startNative:vi.fn()}));
 
 async function withNativeSnapshots(...snapshots) {
-  const mock=mockModules({
-    "native-client.js":`export function startNative(receive){
-        const [first,...rest]=${JSON.stringify(snapshots)};
-        receive(first);
-        for(const next of rest) queueMicrotask(()=>receive(next));
-        return ()=>{};
-      }`
+  vi.resetModules();
+  vi.mocked(startNative).mockImplementation(receive=>{
+    const [first,...rest]=snapshots;
+    receive(first);
+    for(const next of rest) queueMicrotask(()=>receive(next));
+    return ()=>{};
   });
-  return load("media/media-state",[mock]);
+  return import("../../app/src/media/media-state.ts");
 }
 
 afterEach(()=>vi.useRealTimers());
@@ -171,9 +174,8 @@ test('Chrome profiles isolate matching tab IDs, sequences, navigation and remova
 });
 
 test("auto target is shared and stable while Chrome tabs publish alternating heartbeats",()=>{
- const originalNow=Date.now;
  let now=100000;
- Date.now=()=>now;
+ vi.spyOn(Date,"now").mockImplementation(()=>now);
  try {
   const a={title:"A",playback_state:"playing"},b={title:"B",playback_state:"playing"};
   state.ingestChrome(10,0,a,1,"doc-a");
@@ -203,7 +205,6 @@ test("auto target is shared and stable while Chrome tabs publish alternating hea
  } finally {
   state.chromeSessions(now+state.CHROME_TTL);
   state.currentMedia();
-  Date.now=originalNow;
  }
 });
 test("timeline distinguishes unavailable from zero and uses start offsets",()=>{

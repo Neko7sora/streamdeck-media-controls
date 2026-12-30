@@ -16,7 +16,7 @@ Stream Deck プラグインの入口は [plugin.ts](../app/src/plugin.ts) です
 
 ルートには2つの起動入口と、共通の翻訳・保存先解決を置きます。Stream Deck固有の設定保存や通知は `streamdeck/` に置き、独立iCUEブリッジがSDKを必要としない境界を維持します。`media-state.ts` はネイティブ受信も開始する状態管理層です。純粋な計算を変更するときは `media-model.ts`、`media-validation.ts`、`media-seek.ts` から確認してください。
 
-内部パスは変更済みで、旧パスの互換モジュールは設けていません。テストの `load()` は `load("media/media-model")` のように `app/src/` からの相対パスを指定します。
+内部パスは変更済みで、旧パスの互換モジュールは設けていません。テストでは `import * as model from "../../app/src/media/media-model.ts"` のように担当モジュールを直接読み込みます。[Vitest で変更を確認する](development.md#vitest-で変更を確認する)
 
 ## 主な編集先
 

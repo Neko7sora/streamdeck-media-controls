@@ -30,7 +30,7 @@ Edit the manifest, images, layouts and settings in `app/src/plugin/`. Builds gen
 
 - Keep startup in `app/src/plugin.ts` and `app/src/icue-bridge.ts`; importing a feature module must not register actions or start a server.
 - Put SDK-facing lifecycle/settings in `app/src/streamdeck/`, media selection/validation in `app/src/media/`, image generation in `app/src/rendering/`, and transport code in `app/src/chrome/`, `app/src/native/`, or `app/src/icue/`.
-- Import the owning module directly; avoid compatibility re-exports at the old flat paths. Tests use explicit paths such as `load("media/media-model")`.
+- Import the owning module directly; avoid compatibility re-exports at the old flat paths. Tests use explicit paths such as `import * as model from "../../app/src/media/media-model.ts"`.
 - Runtime `import.meta.url` asset paths are relative to the bundled `bin/` entry point, not the source directory. Do not add `../` when moving source files.
 
 ## Generated files and invariants

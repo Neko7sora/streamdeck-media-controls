@@ -2,7 +2,10 @@ import {expect, afterEach, test, vi} from "vitest";
 import {EventEmitter} from "node:events";
 import {PassThrough,Writable} from "node:stream";
 import {setImmediate} from "node:timers/promises";
-import {load,mockModules} from "../support/load.mjs";
+import {spawn} from "node:child_process";
+import {stubProcess} from "../support/process.mjs";
+
+vi.mock(import("node:child_process"),()=>({spawn:vi.fn()}));
 
 async function harness(platform="win32") {
   const driver={children:[],spawn(...args){
@@ -17,12 +20,10 @@ async function harness(platform="win32") {
     child.output=value=>child.stdout.write(JSON.stringify(value)+"\n");
     driver.children.push(child);return child;
   }};
-  globalThis.__nativeClientTest=driver;
-  const mocks=mockModules({
-    "node:child_process":"const driver=globalThis.__nativeClientTest;export const spawn=(...args)=>driver.spawn(...args);"
-  });
-  try {return {driver,client:await load("native/native-client",[mocks],{"process.platform":JSON.stringify(platform)})};}
-  finally {delete globalThis.__nativeClientTest;}
+  vi.resetModules();
+  stubProcess({platform});
+  vi.mocked(spawn).mockImplementation(driver.spawn);
+  return {driver,client:await import("../../app/src/native/native-client.ts")};
 }
 
 const snapshot={current:null,sessions:[],audio:null};

@@ -1,7 +1,6 @@
 import {expect, test} from "vitest";
-import {load} from "../support/load.mjs";
+import {mediaCore} from "../../app/src/media/media-core.ts";
 
-const {mediaCore} = await load("media/media-core");
 
 test("each playback class outranks all tie breakers of the preceding class", () => {
   const classes = [

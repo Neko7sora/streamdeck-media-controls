@@ -3,12 +3,12 @@ import {mkdtemp,readFile,stat,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {register} from '../../scripts/register-chrome-native-host-macos.mjs';
+import {stubProcess} from '../support/process.mjs';
 
 test('macOS registration rejects Node.js 24 before creating the host or manifest',async t=>{
   const home=await mkdtemp(join(tmpdir(),'sdmc-old-node-'));
   t.onTestFinished(()=>rm(home,{recursive:true,force:true}));
-  vi.stubGlobal('process', {...process,versions:{...process.versions,node:'24.0.0'}});
-  t.onTestFinished(()=>vi.unstubAllGlobals());
+  stubProcess({versions:{...process.versions,node:'24.0.0'}});
   expect(()=>register('a'.repeat(32),process.execPath,home)).toThrow(/Node\.js 26 or newer is required/);
   await expect(stat(join(home,'Library'))).rejects.toMatchObject({code:'ENOENT'});
 });
@@ -29,14 +29,13 @@ test('macOS registration scopes origins and quotes executable paths',async t=>{
 });
 
 test('macOS migrates Chrome separately from the existing iCUE identity and preserves the token', {skip:process.platform!=='darwin'}, async t=>{
-  const {load}=await import('../support/load.mjs');
   const {createSecureContext}=await import('node:tls');
   const {X509Certificate}=await import('node:crypto');
   const root=await mkdtemp(join(tmpdir(),'sdmc-mac-tls-'));
-  const previous=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=root;
-  t.onTestFinished(async()=>{if(previous===undefined) delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=previous;await rm(root,{recursive:true,force:true});});
-  const {loadIcueTls}=await load('icue/icue-credentials');
-  const {loadChromeCredentials,chromeTlsPolicy}=await load('chrome/chrome-credentials');
+  vi.stubEnv('LOCALAPPDATA',root);
+  t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
+  const {loadIcueTls}=await import('../../app/src/icue/icue-credentials.ts');
+  const {loadChromeCredentials,chromeTlsPolicy}=await import('../../app/src/chrome/chrome-credentials.ts');
   const directory=join(root,'StreamDeckMediaControls');
   const icue=loadIcueTls(), legacyCertificate=await readFile(join(directory,'chrome-server.pem'));
   createSecureContext(icue);

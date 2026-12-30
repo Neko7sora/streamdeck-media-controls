@@ -1,9 +1,9 @@
 import {expect, test} from 'vitest';
-import {readFileSync} from 'node:fs';
+import page from '../../app/chrome-extension/page-main.js?raw';
+import bridge from '../../app/chrome-extension/bridge-isolated.js?raw';
 import vm from 'node:vm';
 
-for(const script of ['page-main.js','bridge-isolated.js']) {
-  const source=readFileSync(new URL(`../../app/chrome-extension/${script}`,import.meta.url),'utf8');
+for(const [script,source] of [['page-main.js',page],['bridge-isolated.js',bridge]]) {
   test(`${script} leaves opaque and mismatched frames untouched`,()=>{
     for(const [origin,urlOrigin] of [
       ['null','https://cdn.platform.openai.com'],

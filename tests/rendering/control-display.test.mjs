@@ -1,7 +1,6 @@
 import {expect, test} from "vitest";
-import {load} from "../support/load.mjs";
+import {mediaTargetName,audioTargetName,playbackDisplay} from "../../app/src/rendering/control-display.ts";
 
-const {mediaTargetName,audioTargetName,playbackDisplay}=await load("rendering/control-display");
 
 test("only a visible, advancing position or progress bar needs interpolation",()=>{
   const timeline={position_sec:35,start_sec:10,end_sec:60,updated_at:10000};

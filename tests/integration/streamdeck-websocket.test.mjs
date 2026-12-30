@@ -1,18 +1,30 @@
-import {expect, test} from "vitest";
+import {test as base} from "vitest";
 import {once} from "node:events";
+import {mkdir, mkdtempDisposable} from "node:fs/promises";
+import {join} from "node:path";
 import WebSocket from "ws";
-import {startSimulator} from "../../scripts/streamdeck-simulator/server.mjs";
+import {buildSimulatorBundle, startSimulator} from "../../scripts/streamdeck-simulator/server.mjs";
 import {openPanel, runDemo} from "../../scripts/streamdeck-simulator/demo.mjs";
 import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
 
-async function openDeck(t) {
-  const simulator = await startSimulator();
-  t.onTestFinished(simulator.close);
-  return openPanel(simulator.url);
-}
+const test = base
+  // oxlint-disable-next-line no-empty-pattern -- Vitest requires destructuring even with no fixture dependencies.
+  .extend("bundle", {scope:"file"}, async ({}, {onCleanup}) => {
+    const parent=join(import.meta.dirname, "../.generated");
+    await mkdir(parent, {recursive:true});
+    const bundle=await mkdtempDisposable(join(parent, "simulator-bundle-"));
+    onCleanup(() => bundle.remove());
+    await buildSimulatorBundle(bundle.path);
+    return bundle.path;
+  })
+  .extend("deck", async ({bundle}, {onCleanup}) => {
+    const simulator = await startSimulator({bundle});
+    onCleanup(simulator.close);
+    return openPanel(simulator.url);
+  });
 
-test("the real SDK registers, gets global settings, and renders all manifest actions on the full XL layout", async t => {
-  const {frames, wait, send, context} = await openDeck(t);
+test.concurrent("the real SDK registers, gets global settings, and renders all manifest actions on the full XL layout", async ({expect, deck}) => {
+  const {frames, wait, send, context} = deck;
   const {uuid} = await wait("registerPlugin");
   expect(frames[0].message.event).toBe("registerPlugin");
   expect(uuid).not.toBe(manifest.UUID);
@@ -68,8 +80,8 @@ test("the real SDK registers, gets global settings, and renders all manifest act
   expect(frames.filter(f => f.message.event === "registerPlugin").length).toBe(1);
 });
 
-test("key, dial and touch gestures reach the plugin and cause targeted feedback", async t => {
-  const {frames, wait, send, context} = await openDeck(t);
+test.concurrent("key, dial and touch gestures reach the plugin and cause targeted feedback", async ({expect, deck}) => {
+  const {frames, wait, send, context} = deck;
   const play = "play-pause", now = "now-playing-dial", volume = "volume-dial";
   const initial = await wait("setImage", play);
   await wait("setFeedback", now);
@@ -106,8 +118,8 @@ test("key, dial and touch gestures reach the plugin and cause targeted feedback"
   expect(!frames.some(f => f.message.event === "showAlert")).toBeTruthy();
 });
 
-test("playback time and the active dial keep advancing between provider samples", async t => {
-  const {frames, wait, send, context} = await openDeck(t);
+test.concurrent("playback time and the active dial keep advancing between provider samples", async ({expect, deck}) => {
+  const {frames, wait, send, context} = deck;
   const dial = "now-playing-dial", radio = "volume-dial XL #1", time = "playback-time";
   const initial = await wait("setFeedback", dial);
   const initialTime = await wait("setImage", time);
@@ -122,8 +134,8 @@ test("playback time and the active dial keep advancing between provider samples"
   expect(!frames.slice(start).some(f => f.target === radio && f.message.event === "setFeedback")).toBeTruthy();
 });
 
-test("alternating the dial and seek keys moves one step from the last paused position", async t => {
-  const {wait, send, context} = await openDeck(t);
+test.concurrent("alternating the dial and seek keys moves one step from the last paused position", async ({expect, deck}) => {
+  const {wait, send, context} = deck;
   const dial = "now-playing-dial";
   async function position(after) {
     const update = await wait("setFeedback", dial, m => !!m.payload.position, after);
@@ -139,8 +151,8 @@ test("alternating the dial and seek keys moves one step from the last paused pos
   expect(await position(turn())).toBe("1:17 / 4:00");
 });
 
-test("consecutive holds advance the selection even before the dial redraws", async t => {
-  const {wait, send, context, inspect} = await openDeck(t);
+test.concurrent("consecutive holds advance the selection even before the dial redraws", async ({expect, deck}) => {
+  const {wait, send, context, inspect} = deck;
   const dial = "now-playing-dial";
   await wait("setFeedback", dial);
   const {post} = await inspect(dial);
@@ -156,8 +168,8 @@ test("consecutive holds advance the selection even before the dial redraws", asy
   await wait("setFeedback", dial, m => m.payload.position === "1:12 / 4:00", start);
 });
 
-test("four encoders keep distinct contexts, feedback and saved settings for repeated actions", async t => {
-  const {frames, wait, send, context, inspect} = await openDeck(t);
+test.concurrent("four encoders keep distinct contexts, feedback and saved settings for repeated actions", async ({expect, deck}) => {
+  const {frames, wait, send, context, inspect} = deck;
   await wait("setFeedback", "volume-dial XL #1");
   const switched = send("switchDevice", {mode:"plus"});
   const names = ["now-playing-dial", "volume-dial", "now-playing-dial #3", "volume-dial #4"];
@@ -192,8 +204,8 @@ test("four encoders keep distinct contexts, feedback and saved settings for repe
   await wait("setFeedback", app, m => m.payload.value === "84%", reconnect);
 });
 
-test("a separate inspector socket exchanges settings, targets, and correlated reads with the SDK", async t => {
-  const {frames, wait, send, context, inspect} = await openDeck(t);
+test.concurrent("a separate inspector socket exchanges settings, targets, and correlated reads with the SDK", async ({expect, deck}) => {
+  const {frames, wait, send, context, inspect} = deck;
   const name = "now-playing-dial";
   await wait("setFeedback", name);
   const {post, info, actionInfo, options} = await inspect(name);
@@ -240,8 +252,8 @@ test("a separate inspector socket exchanges settings, targets, and correlated re
   expect(restored.payload.settings).toStrictEqual({mediaTarget:"missing"});
 });
 
-test("the simulator rejects unregistered peers, unrelated origins, and unauthenticated panels", async t => {
-  const {endpoint, origin} = await openDeck(t);
+test.concurrent("the simulator rejects unregistered peers, unrelated origins, and unauthenticated panels", async ({expect, deck}) => {
+  const {endpoint, origin} = deck;
   await expect(once(new WebSocket(endpoint, {origin:"https://example.invalid"}), "open")).rejects.toThrow(/403/);
   await expect(once(new WebSocket(endpoint + "/panel", "bad-token", {origin}), "open")).rejects.toThrow(/403/);
   for (const options of [{}, {origin}]) {
@@ -261,8 +273,8 @@ test("the simulator rejects unregistered peers, unrelated origins, and unauthent
   }
 });
 
-test("the simulator serves the CAD front and packed body, key and dial without a STEP reader", async t => {
-  const {origin} = await openDeck(t);
+test.concurrent("the simulator serves the CAD front and packed body, key and dial without a STEP reader", async ({expect, deck}) => {
+  const {origin} = deck;
   const image = await fetch(origin + "/plus.webp");
   expect(image.headers.get("content-type")).toBe("image/webp");
   expect(Buffer.from(await image.arrayBuffer()).toString("ascii", 8, 12)).toBe("WEBP");
@@ -278,10 +290,10 @@ test("the simulator serves the CAD front and packed body, key and dial without a
   expect(data[8 + (body+key)*10 + 9], "last part is the instanced metal knob").toBe(4);
 });
 
-test("headless demo emits a complete trace and shuts down without a browser", async t => {
+test.concurrent("headless demo emits a complete trace and shuts down without a browser", async ({expect, bundle, onTestFinished}) => {
   const trace = [];
-  const simulator = await startSimulator({onFrame:frame => trace.push(frame)});
-  t.onTestFinished(simulator.close);
+  const simulator = await startSimulator({bundle, onFrame:frame => trace.push(frame)});
+  onTestFinished(simulator.close);
   await runDemo(simulator.url);
   await simulator.close();
   expect(await simulator.done).toBe(undefined);
@@ -291,8 +303,8 @@ test("headless demo emits a complete trace and shuts down without a browser", as
   expect(!trace.some(f => f.message.event === "showAlert")).toBeTruthy();
 });
 
-test("simulated speed keys and dial update the paused timeline and playback-time resets it", async t => {
-  const {frames, wait, context, send, inspect} = await openDeck(t);
+test.concurrent("simulated speed keys and dial update the paused timeline and playback-time resets it", async ({expect, deck}) => {
+  const {frames, wait, context, send, inspect} = deck;
   const dial = "now-playing-dial", time = "playback-time", key = "rate-up";
   const press = name => {
     const start = send("keyDown", {context:context(name)});

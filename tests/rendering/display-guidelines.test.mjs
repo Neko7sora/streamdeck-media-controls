@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
-import {load} from '../support/load.mjs';
-const {isSeekTouch}=await load('rendering/display-guidelines');
+import {isSeekTouch} from '../../app/src/rendering/display-guidelines.ts';
 
 test('the entire bottom 35 px timeline is touchable, with a separate playback area',()=>{
   for(const x of [0,6,100,194,199]) {

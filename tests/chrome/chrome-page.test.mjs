@@ -1,12 +1,10 @@
 import {expect, test} from "vitest";
-import {readFileSync} from "node:fs";
 import vm from "node:vm";
-import {load} from "../support/load.mjs";
+import {playbackPosition} from "../../app/src/media/media-model.ts";
 import {worker} from './worker-harness.mjs';
 import sharp from 'sharp';
 import {rasterWorkerHooks} from './raster-worker-harness.mjs';
-const {playbackPosition}=await load("media/media-model");
-const source=readFileSync(new URL("../../app/chrome-extension/page-main.js",import.meta.url),"utf8");
+import source from "../../app/chrome-extension/page-main.js?raw";
 function page(players=[],icons=[],modern=true,options={}) {
   const messages=[],events=new Map(),session=options.session??{metadata:null,playbackState:"none",setPositionState(){},setActionHandler:options.register??(()=>{})};
   const address=new URL(options.url??'https://example.test');

@@ -1,9 +1,8 @@
 import {expect, test} from 'vitest';
-import {load} from '../support/load.mjs';
+import {ChromeWire} from '../../app/src/chrome/chrome-wire.ts';
 import {worker} from './worker-harness.mjs';
 import {rasterWorkerHooks} from './raster-worker-harness.mjs';
 import sharp from 'sharp';
-const {ChromeWire}=await load('chrome/chrome-wire');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 const flush=()=>new Promise(setImmediate);
 async function waitForWorkerIdle(worker) {

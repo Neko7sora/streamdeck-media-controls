@@ -82,15 +82,16 @@ export class Deck {
     plugin:{uuid:manifest.UUID, version:manifest.Version}
   };
   #actions = new Map();
-  #settings = new Map();
+  #settings;
   #global = disabled;
   #startup = [];
   #inspector;
   #plugin;
   #panel;
 
-  constructor(onFrame) {
+  constructor(onFrame, settings = new Map()) {
     this.onFrame = onFrame;
+    this.#settings = settings;
   }
 
   #record(direction, message, slot = this.#actions.get(message.context)) {
@@ -133,6 +134,15 @@ export class Deck {
       this.#panel = undefined;
     });
     return true;
+  }
+
+  reloadPanel() {
+    this.#panel?.close(1012, "ui-rebuilt");
+  }
+
+  reloadInspector() {
+    const context = this.#inspector?.slot.address.context;
+    if (context) this.input({event:"inspect", context});
   }
 
   #select(model) {

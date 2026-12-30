@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
-import {load} from '../support/load.mjs';
-const {MediaSeeking,seekPosition}=await load('media/media-seek');
+import {MediaSeeking,seekPosition} from '../../app/src/media/media-seek.ts';
 const media={source:'windows',session_id:'A',title:'Track',playback_state:'paused',controls:{seek:true},
  timeline:{updated_at:10000,start_sec:10,position_sec:50,end_sec:110,min_seek_sec:10,max_seek_sec:110}};
 

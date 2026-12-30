@@ -1,12 +1,11 @@
-import {expect, test} from "vitest";
+import {expect, test, vi} from "vitest";
 import {once} from "node:events";
 import {mkdtemp,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
-import {fileURLToPath} from "node:url";
-import {load} from "../support/load.mjs";
+import * as bridge from "../../app/src/chrome/chrome-server.ts";
 import {tls,fetch,pinPath} from './chrome-tls-fixture.mjs';
-const bridge=await load("chrome/chrome-server");
 test("loopback bridge authenticates, validates, routes exact-frame commands and acknowledges errors",async t=>{
   const token="a".repeat(64),server=bridge.startChromeServer(()=>{},{token,tls,port:0});
   await once(server,"listening");
@@ -42,9 +41,9 @@ test("loopback bridge authenticates, validates, routes exact-frame commands and 
   expect((await post("/chrome",{...update(1),media:null})).status).toBe(200);
 });
 test("Windows pairing token has a restricted DACL and survives bridge restart",{skip:process.platform!=="win32"},async t=>{
-  const root=await mkdtemp(fileURLToPath(new URL("../.generated/token-",import.meta.url)));
-  const original=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=root;
-  t.onTestFinished(async()=>{if(original===undefined) delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=original;await rm(root,{recursive:true,force:true});});
+  const root=await mkdtemp(join(tmpdir(),"sdmc-token-"));
+  vi.stubEnv("LOCALAPPDATA",root);
+  t.onTestFinished(()=>rm(root,{recursive:true,force:true}));
   const path=join(root,"StreamDeckMediaControls/chrome-token.txt");
   for(let i=0;i<2;i++){
     const server=bridge.startChromeServer(()=>{},{port:0});await once(server,"listening");

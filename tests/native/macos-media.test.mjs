@@ -1,23 +1,21 @@
 import {expect, test} from 'vitest';
 import vm from 'node:vm';
-import {readFileSync} from 'node:fs';
-import {load} from '../support/load.mjs';
-const source=readFileSync(new URL('../../app/native/macos/media.js',import.meta.url),'utf8');
+import {validateSnapshot} from '../../app/src/media/media-validation.ts';
+import source from '../../app/native/macos/media.js?raw';
 function harness({running=true,denied=false,track='track-1',pid=42,clock=Date.now,volumeSettings={outputVolume:50,outputMuted:false},position=10,duration=120}={}) {
   const calls=[];
   const app={running:()=>running,playerState:()=>{if(denied) throw Error('Automation denied');return 'playing';},currentTrack:()=>({id:()=>track,name:()=>null,artist:()=>null,album:()=>null,duration:()=>duration}),playerPosition:()=>position};
   for(const name of ['playpause','play','pause','stop','nextTrack','previousTrack']) app[name]=()=>calls.push(name);
   const system={getVolumeSettings:()=>volumeSettings,setVolume:(_,...args)=>calls.push(args)};
-  const Application=id=>app;Application.currentApplication=()=>system;
+  const Application=()=>app;Application.currentApplication=()=>system;
   const context=vm.createContext({Date:{now:clock},Application,ObjC:{import(){}},$:{NSRunningApplication:{runningApplicationsWithBundleIdentifier:id=>({count:running&&id==='com.apple.Music'?1:0,objectAtIndex:()=>({processIdentifier:pid})})}}});
   vm.runInContext(source,context);
   return {calls,run:request=>context.run([JSON.stringify({expires_at:Date.now()+5000,...request})])};
 }
-test('macOS snapshots preserve unknown metadata and identify app process and track',async()=>{
+test('macOS snapshots preserve unknown metadata and identify app process and track',()=>{
   const h=harness(), snapshot=JSON.parse(h.run({command:'snapshot'}));
   expect(snapshot.sessions.length).toBe(1);expect(snapshot.current.title).toBe(null);
   expect(snapshot.current.session_id).toBe('macos:com.apple.Music:42:track-1');
-  const {validateSnapshot}=await load('media/media-validation');
   expect(validateSnapshot(snapshot,'macos').current.source).toBe('macos');
 });
 test('macOS commands reject expired, changed-track and restarted-process targets',()=>{

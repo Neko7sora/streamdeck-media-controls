@@ -1,6 +1,5 @@
 import {expect, test} from 'vitest';
-import {load} from '../support/load.mjs';
-const model=await load('media/media-model');
+import * as model from '../../app/src/media/media-model.ts';
 
 test('explicit selection accepts the OS current session missing from the session list',()=>{
  for(const source of ['windows','macos']) {

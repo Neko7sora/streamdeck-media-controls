@@ -1,8 +1,7 @@
 import {expect, test} from "vitest";
-import {readFile} from "node:fs/promises";
 import vm from "node:vm";
+import source from "../../app/chrome-extension/bridge-isolated.js?raw";
 
-const source=await readFile(new URL("../../app/chrome-extension/bridge-isolated.js",import.meta.url),"utf8");
 function bridge(sendMessage) {
   let listener,now=10000,nextTimer=0;
   const timers=new Map();
