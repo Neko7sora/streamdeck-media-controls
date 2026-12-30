@@ -1,15 +1,14 @@
-import {expect} from 'vitest';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {expect, test} from 'vitest';
+import {mkdtempDisposable} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join,resolve,dirname,basename} from 'node:path';
+import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 
 // A disposable browser with routed fixtures; no real sites or native hosts.
-const profile=await mkdtemp(join(tmpdir(),'media-bridge-frames-'));
-let context;
-try {
+async function checkFrames() {
+  await using profile=await mkdtempDisposable(join(tmpdir(),'media-bridge-frames-'));
   const extension=resolve('app/chrome-extension');
-  context=await chromium.launchPersistentContext(profile,{
+  await using context=await chromium.launchPersistentContext(profile.path,{
     channel:'chromium',headless:true,
     args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]
   });
@@ -144,9 +143,7 @@ try {
   await page.waitForTimeout(1200);
   expect(errors, 'no postMessage origin mismatch or other script errors').toStrictEqual([]);
   console.log('Frame origins and OGP: regular page/iframe metadata and SPA artwork updates work; opaque HTTPS sandbox stays untouched without console errors.');
-} finally {
-  await context?.close();
-  expect(dirname(profile)).toBe(resolve(tmpdir()));
-  expect(basename(profile).startsWith('media-bridge-frames-')).toBeTruthy();
-  await rm(profile,{recursive:true,force:true});
 }
+
+if (import.meta.main) await checkFrames();
+else test('Chrome extension: frame isolation, media handlers and SPA artwork updates', checkFrames);

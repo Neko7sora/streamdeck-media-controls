@@ -1,4 +1,4 @@
-import {expect} from 'vitest';
+import {expect, test} from 'vitest';
 import {mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
@@ -6,11 +6,12 @@ import {checkDisplayPreferences} from './icue-display-checks.mjs';
 
 const entry = new URL('../../app/icue-widget/index.html', import.meta.url).href;
 const output = new URL('../.generated/', import.meta.url);
-await mkdir(output, {recursive:true});
-const browser = await chromium.launch({headless:true,
-  env:{...process.env, CHROME_LOG_FILE:fileURLToPath(new URL('icue-chromium.log', output))}});
-const errors = [], remote = [];
-try {
+
+async function checkWidget() {
+  await mkdir(output, {recursive:true});
+  await using browser = await chromium.launch({headless:true,
+    env:{...process.env, CHROME_LOG_FILE:fileURLToPath(new URL('icue-chromium.log', output))}});
+  const errors = [], remote = [];
   const context = await browser.newContext({viewport:{width:1280, height:360}, hasTouch:true});
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
   context.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()); });
@@ -309,6 +310,7 @@ try {
   expect(errors).toStrictEqual([]);
   expect(remote).toStrictEqual([]);
   console.log('OK iCUE all Edge slots, stable vertical type, personalization, keyboard, loading/empty/error, restore, no remote requests or JS errors');
-} finally {
-  await browser.close();
 }
+
+if (import.meta.main) await checkWidget();
+else test('iCUE widget: display settings, preview scaling, media controls and connection states', checkWidget);

@@ -6,7 +6,7 @@ Windows x64 や macOS でプラグインをビルドし、動作確認用のパ�
 
 初回は `npm ci` で依存関係をインストールし、`npm run build` を実行します。通常版は `dist/dev.n7s.media-controls.sdPlugin/`、`npm run build:no-icue` で作る配布確認用は `dist/no-icue/dev.n7s.media-controls.sdPlugin/` に生成されます。
 
-設定画面や画像は [app/src/plugin/](../app/src/plugin/) で編集します。通常版を Stream Deck で試すには、ビルド後に `npm run link` を実行します。旧ルートをリンクしていた場合はリンク先を更新してください。開発中は `npm run watch` で TypeScript と設定画面・画像の変更を通常版に反映できます。
+設定画面や画像は [app/src/plugin/](../app/src/plugin/) で編集します。通常版を Stream Deck で試すには、ビルド後に `npm run link` を実行します。旧ルートをリンクしていた場合はリンク先を更新してください。開発中は `npm run watch` で TypeScript・設定画面・画像・[翻訳](../app/locales/README.md) の変更を通常版に反映できます。
 
 ## Windows x64 ビルド
 

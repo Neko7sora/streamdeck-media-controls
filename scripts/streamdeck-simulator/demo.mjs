@@ -55,19 +55,20 @@ export async function openPanel(url) {
 }
 
 export async function runDemo(url) {
-  const {wait, send, context, inspect, panel} = await openPanel(url);
+  const {wait, send, context, inspect, panel, frames} = await openPanel(url);
   try {
     const play = "play-pause", now = "now-playing-dial", volume = "volume-dial";
     await wait("setImage", play);
-    await wait("setFeedback", now);
+    // The displayed status and seek label follow the selected Stream Deck language.
+    const {payload:initial} = await wait("setFeedback", now, m => m.payload.status && m.payload.volume);
     await wait("setFeedback", volume);
     const start = send("keyDown", {context:context(play)});
     send("keyUp", {context:context(play)});
     await wait("setImage", play, () => true, start);
-    await wait("setFeedback", now, m => m.payload.status === "Playing", start);
+    await wait("setFeedback", now, m => m.payload.status && m.payload.status !== initial.status, start);
     const pause = send("dialDown", {context:context(now)});
     send("dialUp", {context:context(now)});
-    await wait("setFeedback", now, m => m.payload.status === "Paused", pause);
+    await wait("setFeedback", now, m => m.payload.status === initial.status, pause);
     send("dialRotate", {context:context(volume), ticks:1, pressed:false});
     await wait("setFeedback", volume, m => m.payload.value === "44%");
     send("touchTap", {context:context(now), tapPos:[100,90], hold:false});
@@ -80,8 +81,11 @@ export async function runDemo(url) {
     send("dialRotate", {context:context(app), ticks:-1, pressed:false});
     await wait("setFeedback", app, m => m.payload.value === "78%");
     const {post} = await inspect(now);
+    const settings = frames.length;
     post("setSettings", {seekStep:10});
-    await wait("setFeedback", now, m => m.payload.volume === "±10s");
+    await wait("setFeedback", now, m => m.payload.volume && m.payload.volume !== initial.volume, settings);
+    const seek = send("dialRotate", {context:context(now), ticks:1, pressed:false});
+    await wait("setFeedback", now, m => m.payload.position === "2:10 / 4:00", seek);
     send("closeInspector");
     await wait("propertyInspectorDidDisappear", now);
     await wait("setImage", "volume-up");

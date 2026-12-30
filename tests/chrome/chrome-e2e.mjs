@@ -1,4 +1,4 @@
-import {expect} from 'vitest';
+import {expect, test} from 'vitest';
 import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,basename} from 'node:path';
@@ -7,10 +7,11 @@ import {chromium} from 'playwright';
 // Uses a disposable profile. It never registers a native host or operates Stream
 // Deck. Native messaging and physical device behavior have separate manual checks.
 const extension=resolve('app/chrome-extension'),output=resolve('assets/chrome-web-store');
-const capture=process.argv.includes('--screenshots');
+const capture=import.meta.main && process.argv.includes('--screenshots');
 if(capture) await mkdir(output,{recursive:true});
 const images=[];
-for(const language of ['en','ja']) {
+const languages=['en','ja'];
+async function checkExtension(language) {
   const profile=await mkdtemp(join(tmpdir(),'media-bridge-e2e-'));
   let context;
   try {
@@ -127,6 +128,11 @@ for(const language of ['en','ja']) {
     expect(basename(profile).startsWith('media-bridge-e2e-')).toBeTruthy();
     await rm(profile,{recursive:true,force:true});
   }
+}
+if (import.meta.main) {
+  for (const language of languages) await checkExtension(language);
+} else {
+  test.each(languages)('Chrome extension in %s: first run, privacy, keyboard, saving and reconnecting', checkExtension);
 }
 if(capture) {
   const sources=['app/chrome-extension/manifest.json','app/chrome-extension/options.html','app/chrome-extension/options.css','app/chrome-extension/options.js','app/chrome-extension/localization.js','tests/chrome/chrome-e2e.mjs'];

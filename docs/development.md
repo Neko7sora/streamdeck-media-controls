@@ -4,7 +4,7 @@
 
 ## 日常の検証
 
-プラグイン本体と iCUE ブリッジは Rolldown でバンドルします。`npm run watch` はプラグインのコードとアセットを監視して再ビルドします。翻訳の生成と sharp のパッケージ化にも Rolldown を使います。シミュレーターとサイトの UI は Vite 8 経由で Rolldown を使い、単独の CSS は Lightning CSS で圧縮します。
+プラグイン本体と iCUE ブリッジは Rolldown でバンドルします。`npm run watch` はプラグインのコード、アセット、翻訳カタログを監視して通常版を再ビルドします。翻訳の生成と sharp のパッケージ化にも Rolldown を使います。シミュレーターとサイトの UI は Vite 8 経由で Rolldown を使い、単独の CSS は Lightning CSS で圧縮します。
 
 `npm run lint` は Oxlint で `app/src`、`scripts`、`tests`、`vitest.config.mjs` を検査します。高速チェックではエラーのみを表示します。
 
@@ -32,9 +32,26 @@ npm test -- tests/media/media-model.test.mjs
 npm test -- -t "seek" tests/media/media-seek.test.mjs
 ```
 
-関連テストの選択には Vite が追跡する依存関係を使います。動的なパスや新しいファイルを検出できない場合があるため、提出前は `npm run check:fast` で両方のプロジェクトを検証します。
+関連テストの選択には Vite が追跡する依存関係を使います。動的なパスや新しいファイルを検出できない場合があるため、提出前は `npm run check:fast` で `offline` と `loopback` の両方を検証します。
 
 カバレッジは `tests/.generated/coverage/index.html` と `tests/.generated/coverage/lcov.info` に出力します。対象は `app/src/**/*.ts` のうち生成コードと型宣言を除いたファイルです。別プロセスの SDK、ブラウザ内のスクリプト、Rust の実行分は含みません。V8 の計測を有効にすると Node.js の `vm` で動く iCUE テストの変数参照に差が出たため、Istanbul を使っています。
+
+### ブラウザの E2E を選んで実行する
+
+まず `npm run test:list -- --changed` で、未コミットの変更に関連するテストファイルを確認できます。一覧の表示には Chromium が不要です。実行する場合は、初回と Playwright 更新後に `npm run test:chrome:install` で Chromium を準備します。
+
+| 目的 | コマンド |
+|---|---|
+| Chrome 拡張、iCUE、設定画面、シミュレーター、紹介サイトの E2E | `npm run test:e2e` |
+| 通常のテストに続けて E2E も実行 | `npm run test:all` |
+| 未コミットの変更に関連する E2E | `npm run test:e2e -- --changed` |
+| 指定したソースに関連する通常テストと E2E | `npm run test:related -- --mode all app/chrome-extension/options.css` |
+| 設定画面の E2E だけを監視 | `npm run test:watch -- --mode e2e tests/streamdeck/settings-e2e.mjs` |
+| Vitest UI で全プロジェクトから選択 | `npm run test:ui -- --mode all --standalone` |
+
+`--mode e2e` はブラウザテスト専用、`--mode all` は通常の 2 プロジェクトに `e2e` を加えます。E2E は Node.js から Playwright を操作し、最大 2 ファイルを並行実行します。Chrome 拡張には一時プロファイルを使い、紹介サイトはそのテストが選ばれたときだけ再生成します。素材の更新は [Chrome の画像生成手順](chrome-web-store.md) や `npm run icue:preview` から明示的に行います。
+
+`test:all` の対象は Vitest のテストです。整合性・型検査を含む高速チェック、Rust、配布ファイル、実機は下記の手順で別に確認します。
 
 ### テストの配置
 
@@ -42,7 +59,7 @@ npm test -- -t "seek" tests/media/media-seek.test.mjs
 - 複数機能にまたがる通信テストは `tests/integration/`、ビルド・配布やリポジトリの整合性テストは `tests/tooling/` に置きます。
 - 共通の補助コードは `tests/support/`、固定のテストデータは `tests/fixtures/`、実行時の生成物は `tests/.generated/` にまとめます。
 - Vitest からは `import {seekPosition} from "../../app/src/media/media-seek.ts"` のようにソースを直接読み込みます。依存の差し替えには `vi.mock`、テストごとに初期状態から読み直す場合は `vi.resetModules()` と `await import(...)` を使います。
-- `vm` に渡すスクリプトは Vite の `?raw` で読み込みます。子プロセスやファイル操作だけで参照する入力は [Vitest 設定](../vitest.config.mjs) の `inputs` に、ローカルで待ち受けるテストは `loopback` に追加します。単独の Node.js 計測スクリプトから Vite の変換が必要な場合は [importSource](../scripts/import-source.mjs) を使えます。
+- `vm` に渡すスクリプトは Vite の `?raw` で読み込みます。ブラウザ・子プロセス・ファイル操作だけで参照する入力は [Vitest 設定](../vitest.config.mjs) の `inputs` に、ローカルで待ち受ける単体テストは `loopback` に追加します。単独の Node.js 計測スクリプトから Vite の変換が必要な場合は [importSource](../scripts/import-source.mjs) を使えます。
 
 ## 実機なしで Stream Deck の通信を試す
 
@@ -68,11 +85,11 @@ npm test -- -t "seek" tests/media/media-seek.test.mjs
 | 紹介サイト | `npm run test:website` で再生成とブラウザ検査。[編集元と配布方法](website.md#開発と配布) |
 | アクション・対象選択 | `tests/streamdeck/plugin-routing.test.mjs`、`tests/media/media-model.test.mjs`、`tests/media/media-state.test.mjs` |
 | シーク | `tests/media/media-seek.test.mjs`、`tests/streamdeck/plugin-routing.test.mjs` |
-| 設定画面 | `tests/streamdeck/settings.test.mjs`、`tests/streamdeck/localization.test.mjs`。実ブラウザでの接続解除・再設定・日本語／英語レイアウトは `node tests/streamdeck/settings-e2e.mjs`（初回は `npm run test:chrome:install`） |
+| 設定画面 | `tests/streamdeck/settings.test.mjs`、`tests/streamdeck/localization.test.mjs`。実ブラウザでの接続解除・再設定・日本語／英語レイアウトは `npm run test:settings:e2e`。ビルド済みの iCUE なし版は `node tests/streamdeck/settings-e2e.mjs --no-icue` |
 | 描画・画像 | `tests/rendering/artwork.test.mjs`、`tests/rendering/control-display.test.mjs`、`tests/rendering/scrolling-text.test.mjs`。`npm run marketplace:build` 後に `npm run marketplace:check` |
 | Chrome 通信・権限 | `tests/chrome/*.test.mjs`、`npm run chrome:security:check`。実ブラウザ確認は `npm run test:chrome:e2e` |
 | Rust・ネイティブ通信 | `tests/native/native-client.test.mjs`、`npm run test:native`、`npm run build`、`npm run test:smoke` |
-| 翻訳 | `npm run locales:build` 後に `npm run locales:check`、`tests/streamdeck/localization.test.mjs` |
+| 翻訳 | `npm run dev -- --language en` で保存時に表示を確認できます。変更後は `npm run locales:build`、`npm run locales:check`、`npm run test:related -- --mode all scripts/build-locales.mjs` |
 | iCUE ウィジェット／内蔵・独立ブリッジ | `tests/icue/icue-widget.test.mjs`、`tests/icue/icue-server.test.mjs`、`tests/icue/icue-runtime.test.mjs`、`tests/icue/icue-integration.test.mjs`、`tests/streamdeck/plugin-routing.test.mjs`、`tests/streamdeck/settings.test.mjs`、`npm run icue:check`、`npm run test:icue:e2e`、`npm run icue:pack`、`npm run icue:bridge:pack`。ネイティブ変更時はRustテストとビルドも実施。実機確認は別途 iCUE / XENEON EDGE で実施 |
 | 文書・コマンド・バージョン | `npm run consistency:check` |
 

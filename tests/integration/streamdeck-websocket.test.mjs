@@ -210,6 +210,7 @@ test.concurrent("a separate inspector socket exchanges settings, targets, and co
   await wait("setFeedback", name);
   const {post, info, actionInfo, options} = await inspect(name);
   expect(info.plugin.uuid).toBe(manifest.UUID);
+  expect(info.application.language).toBe("ja");
   expect(actionInfo.context).toBe(context(name));
   expect(options.event).toBe("sendToPropertyInspector");
   expect(options.context).toBe(actionInfo.context);
@@ -290,6 +291,18 @@ test.concurrent("the simulator serves the CAD front and packed body, key and dia
   expect(data[8 + (body+key)*10 + 9], "last part is the instanced metal knob").toBe(4);
 });
 
+test.concurrent("the simulator passes a canonical regional language to the inspector", async ({expect, bundle}) => {
+  await using simulator = await startSimulator({bundle, language:"en-gb"});
+  const {wait, inspect} = await openPanel(simulator.url);
+  await wait("setFeedback", "now-playing-dial");
+  const {info} = await inspect("now-playing-dial");
+  expect(info.application.language).toBe("en-GB");
+});
+
+test("the simulator rejects malformed language tags before creating a session", async ({expect}) => {
+  await expect(startSimulator({language:"en-!"})).rejects.toThrow(RangeError);
+});
+
 test.concurrent("headless demo emits a complete trace and shuts down without a browser", async ({expect, bundle, onTestFinished}) => {
   const trace = [];
   const simulator = await startSimulator({bundle, onFrame:frame => trace.push(frame)});
@@ -298,6 +311,7 @@ test.concurrent("headless demo emits a complete trace and shuts down without a b
   await simulator.close();
   expect(await simulator.done).toBe(undefined);
   expect(trace[0].message.event).toBe("registerPlugin");
+  expect(trace.some(f => f.target === "now-playing-dial" && f.message.payload?.position === "2:10 / 4:00")).toBe(true);
   expect(trace.filter(f => f.message.event === "deviceDidDisconnect").length).toBe(1);
   expect(trace.filter(f => f.message.event === "willDisappear").length).toBe(42);
   expect(!trace.some(f => f.message.event === "showAlert")).toBeTruthy();

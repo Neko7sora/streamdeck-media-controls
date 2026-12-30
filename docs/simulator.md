@@ -15,9 +15,12 @@ npm run streamdeck:simulate
 
 編集中は `npm run dev` で起動して、表示された URL を開きます。Vite と Rolldown の監視、シミュレーターは Ctrl+C でまとめて終了します。
 
+- 翻訳を確認する場合は `npm run dev -- --language en-GB` のように言語タグを指定します。既定は `ja` です。プラグインとアクション設定に同じ言語が渡り、操作パネル自体は日本語のままです。通常起動でも `npm run streamdeck:simulate -- --language en` を使えます。
+- `app/locales/*.json` を追加・変更・削除すると、プラグインとアクション設定の翻訳が一緒に切り替わります。JSON やプレースホルダーに誤りがある間は直前のビルドを使えます。シミュレーターは一時ディレクトリで翻訳を生成するため、コミット前には [翻訳の手順](../app/locales/README.md) に従って `npm run locales:build` を実行してください。
 - プラグインが読み込む TypeScript を保存すると、新しい SDK プロセスが登録を終えた時点で切り替わります。配置ごとの保存済み設定は引き継ぎ、再生状態と通信ログはリセットします。コンパイルや新しいプロセスの登録に失敗した場合は、引き続き直前のビルドを操作できます。
-- `app/src/plugin/ui/` の設定画面を保存すると、開いている「アクション設定」だけを読み直します。選択中の配置と保存済みの設定は維持されます。
-- パネルの JSX・JavaScript・CSS・HTML を保存すると、ビルド後に同じ URL で画面全体を再読み込みします。JSX のビルドに失敗した場合はターミナルでエラーを確認し、修正して保存してください。
+- `scripts/streamdeck-simulator/panel.css` と `app/src/plugin/ui/settings.css` だけを変更した場合は、保存したスタイルだけが反映されます。画面や SDK の接続はそのままで、選択中の機種、通信ログ、開いている設定欄やフォーカスを維持できます。
+- `app/src/plugin/ui/` の HTML や JavaScript を保存すると、開いている「アクション設定」だけを読み直します。選択中の配置と保存済みの設定は維持されます。
+- パネルの JSX・JavaScript・HTML を保存すると、ビルド後に同じ URL で画面全体を再読み込みします。JSX のビルドに失敗した場合はターミナルでエラーを確認し、修正して保存してください。
 - マニフェスト、レイアウト、シミュレーターのサーバー側を変更した場合は、`npm run dev` を起動し直します。関連テストは [Vitest の監視モード](development.md#vitest-で変更を確認する) で並行して実行できます。
 
 ## ブラウザで操作する
@@ -65,7 +68,7 @@ XL の上段で、Radio と Player それぞれの再生時間キーの左の `r
 
 ## 端末での自動操作と通信記録
 
-端末だけで試す場合は `npm run streamdeck:simulate -- --demo` を使います。登録から再生・一時停止、音量変更、タッチシーク、設定変更、切断までを自動実行し、プラグインの応答を確認して終了します。
+端末だけで試す場合は `npm run streamdeck:simulate -- --demo` を使います。登録から再生・一時停止、音量変更、タッチシーク、設定変更、切断までを自動実行します。設定変更後はダイヤルを 1 目盛り回し、再生位置が 2 分 00 秒から 2 分 10 秒に進むことを確認します。言語を指定する場合は `npm run streamdeck:simulate -- --demo --language en-GB` のように実行します。
 
 起動からの通信を記録するには、次のように `--trace` を付けます。手動操作を記録する場合は `--demo` を外します。標準出力は 1 行 1 件の JSON で、`time` は Unix 時間のミリ秒、`direction` はホストから見た送受信方向、`message` は送受信した JSON です。画像データも含むためファイルサイズに注意してください。
 
@@ -84,7 +87,7 @@ node scripts/streamdeck-simulator/index.mjs --demo --trace > streamdeck.jsonl
 | コマンド | 検証内容 |
 |---|---|
 | `npm run test:streamdeck` | ブラウザ不要。SDK 登録、全 12 アクションの表示、キー・ダイヤル・タッチ、設定、切断と再接続を検証します。`npm run check:fast` にも含まれます。 |
-| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、機種切り替え、4 / 6 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。一時コピーで自動更新、設定の保持、コンパイル・SDK 登録失敗からの復旧も検証します。初回は `npm run test:chrome:install` で準備します。 |
+| `npm run test:streamdeck:e2e` | Chromium で正面・拡大・3D 表示、機種切り替え、4 / 6 ダイヤル、タッチ位置、設定画面、再接続、モバイル幅、WebGL 無効時の操作を確認します。一時コピーで翻訳を含む自動更新、設定の保持、翻訳・コンパイル・SDK 登録のエラーからの復旧も検証します。初回は `npm run test:chrome:install` で準備します。 |
 
 ## 表示データの再生成
 

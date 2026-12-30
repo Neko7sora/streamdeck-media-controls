@@ -1,12 +1,11 @@
-import {expect} from "vitest";
+import {expect, test} from "vitest";
 import {chromium} from "playwright";
 import {startSimulator} from "../../scripts/streamdeck-simulator/server.mjs";
 
 // Exercise the browser panel and the unmodified property inspector against the real SDK.
-const simulator = await startSimulator();
-let browser;
-try {
-  browser = await chromium.launch({headless:true, args:["--enable-gpu"]});
+async function checkSimulator() {
+  await using simulator = await startSimulator();
+  await using browser = await chromium.launch({headless:true, args:["--enable-gpu"]});
   const page = await browser.newPage({viewport:{width:1280, height:800}, locale:"ja-JP", hasTouch:true});
   page.setDefaultTimeout(8000);
   const errors = [];
@@ -340,7 +339,7 @@ try {
   await waitForCover("purple");
   expect(errors).toStrictEqual([]);
   console.log("Stream Deck simulator: Plus and Plus XL CAD views, zoom, four and six encoders, live inspector, reconnect, mobile and WebGL fallback OK");
-} finally {
-  await browser?.close();
-  await simulator.close();
 }
+
+if (import.meta.main) await checkSimulator();
+else test("Stream Deck + and + XL: keys, dials, inspector, 3D views and WebGL fallback", checkSimulator);

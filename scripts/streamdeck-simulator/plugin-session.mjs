@@ -4,8 +4,9 @@ import {Deck} from "./deck.mjs";
 
 // Only saved settings cross a rebuild. Each SDK process gets fresh registration
 // credentials, action contexts and a private working directory.
-export function startPluginSession({directory, port, settings, onFrame, onFailure}) {
+export function startPluginSession({directory, port, settings, language, onFrame, onFailure}) {
   const deck = new Deck(onFrame, settings);
+  deck.info.application.language = language;
   const registered = Promise.withResolvers();
   // Keep child-process execution disabled. The SDK needs loopback and sharp loads a native addon.
   const child = spawn(process.execPath, [

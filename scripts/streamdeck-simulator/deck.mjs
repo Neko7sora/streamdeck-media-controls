@@ -140,6 +140,10 @@ export class Deck {
     this.#panel?.close(1012, "ui-rebuilt");
   }
 
+  reloadStylesheet(target) {
+    send(this.#panel, {stylesheet:target});
+  }
+
   reloadInspector() {
     const context = this.#inspector?.slot.address.context;
     if (context) this.input({event:"inspect", context});

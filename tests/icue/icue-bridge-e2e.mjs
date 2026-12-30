@@ -1,4 +1,4 @@
-import {expect} from 'vitest';
+import {expect, test} from 'vitest';
 import {once} from 'node:events';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -9,29 +9,32 @@ import {tls} from '../support/tls-fixture.mjs';
 import {icueBackend} from './icue-backend.mjs';
 import {buildIcueHtml} from '../../scripts/icue-widget-html.mjs';
 import {checkDisplayPreferences} from './icue-display-checks.mjs';
-const {startIcueServer} = await importSource('app/src/icue/icue-server.ts');
-const token = 'd'.repeat(64), fixture = icueBackend();
-// Original test artwork at device resolution, rather than an enlarged app icon.
-fixture.windows.artwork_data_url = 'data:image/png;base64,' + (await sharp(Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#172b48"/><circle cx="730" cy="290" r="180" fill="#edbe76"/><path d="M0 750 330 290 1024 1024H0Z" fill="#66b9ae"/><path d="M0 1024 540 510 1024 820V1024Z" fill="#31597b"/></svg>'
-)).png().toBuffer()).toString('base64');
-fixture.backend.native = async command => {
-  fixture.calls.push(command);
-  if (command.command === 'volume') fixture.backend.audio(command.target).volume = command.value;
-  if (command.command === 'mute') fixture.backend.audio(command.target).muted = !fixture.backend.audio(command.target).muted;
-  if (command.command === 'play-pause') fixture.windows.playback_state = fixture.windows.playback_state === 'playing' ? 'paused' : 'playing';
-  if (command.command === 'seek') {fixture.windows.timeline.position_sec = command.position; fixture.windows.timeline.updated_at = Date.now();}
-  fixture.emit();
-};
-const server = startIcueServer(fixture.backend, {token,tls,port:0});
-await once(server,'listening');
-const testEndpoint = `https://127.0.0.1:${server.address().port}`;
-const isolateBridge = context => context.route('https://127.0.0.1:39762/**',route=>
-  route.continue({url:route.request().url().replace('https://127.0.0.1:39762',testEndpoint)}));
-const browser = await chromium.launch({headless:true});
-const output = new URL('../.generated/',import.meta.url); await mkdir(output,{recursive:true});
-const entry = new URL('../../app/icue-widget/index.html',import.meta.url).href;
-try {
+
+async function checkBridge() {
+  const {startIcueServer} = import.meta.main
+    ? await importSource('app/src/icue/icue-server.ts')
+    : await import('../../app/src/icue/icue-server.ts');
+  const token = 'd'.repeat(64), fixture = icueBackend();
+  // Original test artwork at device resolution, rather than an enlarged app icon.
+  fixture.windows.artwork_data_url = 'data:image/png;base64,' + (await sharp(Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="#172b48"/><circle cx="730" cy="290" r="180" fill="#edbe76"/><path d="M0 750 330 290 1024 1024H0Z" fill="#66b9ae"/><path d="M0 1024 540 510 1024 820V1024Z" fill="#31597b"/></svg>'
+  )).png().toBuffer()).toString('base64');
+  fixture.backend.native = async command => {
+    fixture.calls.push(command);
+    if (command.command === 'volume') fixture.backend.audio(command.target).volume = command.value;
+    if (command.command === 'mute') fixture.backend.audio(command.target).muted = !fixture.backend.audio(command.target).muted;
+    if (command.command === 'play-pause') fixture.windows.playback_state = fixture.windows.playback_state === 'playing' ? 'paused' : 'playing';
+    if (command.command === 'seek') {fixture.windows.timeline.position_sec = command.position; fixture.windows.timeline.updated_at = Date.now();}
+    fixture.emit();
+  };
+  await using server = startIcueServer(fixture.backend, {token,tls,port:0});
+  await once(server,'listening');
+  const testEndpoint = `https://127.0.0.1:${server.address().port}`;
+  const isolateBridge = context => context.route('https://127.0.0.1:39762/**',route=>
+    route.continue({url:route.request().url().replace('https://127.0.0.1:39762',testEndpoint)}));
+  await using browser = await chromium.launch({headless:true});
+  const output = new URL('../.generated/',import.meta.url); await mkdir(output,{recursive:true});
+  const entry = new URL('../../app/icue-widget/index.html',import.meta.url).href;
   // Public test-only TLS identity. Production never disables TLS verification.
   const context = await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:840,height:344}});
   await isolateBridge(context);
@@ -42,7 +45,7 @@ try {
   const page = await context.newPage(); await page.goto(entry);
   await page.waitForFunction(() => document.getElementById('songName').textContent === 'Track A');
   await page.waitForFunction(() => document.getElementById('albumArt').naturalWidth === 1024);
-  if (process.argv.includes('--update-preview')) {
+  if (import.meta.main && process.argv.includes('--update-preview')) {
     // Render the actual UI with public fixture data; preserve its aspect ratio
     // inside the selector's documented 128 × 56 canvas.
     await sharp(await page.screenshot()).resize(128, 56, {fit:'contain', background:'#070b16'})
@@ -343,6 +346,7 @@ try {
   expect(scopedErrors).toStrictEqual([]);
   await scopedContext.close();
   console.log('OK packaged iCUE scripts read host-local credentials and register host-local event handlers');
-} finally {
-  await browser.close(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
 }
+
+if (import.meta.main) await checkBridge();
+else test('iCUE bridge: targeted commands, connection recovery and packaged host scope', checkBridge);

@@ -8,7 +8,8 @@ const licenses = await Promise.all(["react", "@react-spectrum/s2"].map(name =>
 
 export function buildUI(entry, outfile, {plugins = [], define, banner = "", watch = null} = {}) {
   return build({
-    oxc:{decorator:{legacy:true}},configFile:false,publicDir:false,logLevel:"warn",
+    // Match the production React runtime even when Vitest builds with NODE_ENV=test.
+    oxc:{decorator:{legacy:true},jsx:{development:false}},configFile:false,publicDir:false,logLevel:"warn",
     define:{"process.env.NODE_ENV":'"production"',...define},
     build:{
       outDir:dirname(outfile),emptyOutDir:false,target:"es2022",watch,

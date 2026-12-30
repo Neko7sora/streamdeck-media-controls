@@ -4,7 +4,7 @@ import {build as bundle,watch as watchBundle} from "rolldown";
 import {cpSync,readdirSync,mkdirSync,readFileSync,existsSync,rmSync,writeFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createRequire} from "node:module";
-import {buildLocales} from "./build-locales.mjs";
+import {buildLocales,previewLocales} from "./build-locales.mjs";
 import {buildNotices} from "./build-notices.mjs";
 import {checkNoIcue} from "./check-no-icue.mjs";
 import {nowPlayingLayout} from "./now-playing-layout.mjs";
@@ -17,12 +17,14 @@ if(noIcue&&watch) throw new Error("Use npm run build:no-icue to rebuild the iCUE
 const source=resolve("app/src/plugin"),root=resolve(noIcue?"dist/no-icue":"dist",plugin);
 const define={__INCLUDE_ICUE__:String(!noIcue)};
 if(noIcue) mkdirSync(resolve(root,"ui"),{recursive:true});
-const localeData=await buildLocales({noIcueDirectory:noIcue?root:undefined});
+const localeData=watch?previewLocales():await buildLocales({noIcueDirectory:noIcue?root:undefined});
 function copyAssets() {
   const files=["manifest.json","imgs","layouts"];
   if(!noIcue) files.push("ui");
   for(const file of files) {
-    cpSync(resolve(source,file),resolve(root,file),{recursive:true});
+    // The watcher emits fresh translations only after a successful build.
+    cpSync(resolve(source,file),resolve(root,file),{recursive:true,
+      filter:path=>!watch||path!==resolve(source,"ui/localization.js")});
   }
 }
 if(!watch) copyAssets();
@@ -94,7 +96,7 @@ for(const file of ["register-chrome-native-host.ps1","register-chrome-native-hos
 const options={
   input:"app/src/plugin.ts",platform:"node",external:["sharp"],
   transform:{decorator:{legacy:true},target:`node${manifest.Nodejs.Version}`,define},
-  output:{file:resolve(root,"bin/plugin.js"),format:"esm",minify:noIcue,codeSplitting:false},
+  output:{dir:root,entryFileNames:manifest.CodePath,format:"esm",minify:noIcue,codeSplitting:false},
   plugins:localeData?[localeData]:[]
 };
 if(watch) {

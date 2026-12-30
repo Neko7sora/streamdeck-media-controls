@@ -7,6 +7,7 @@ import {dirname, join, resolve} from "node:path";
 import {build, watch as watchBundle} from "rolldown";
 import {WebSocketServer} from "ws";
 import manifest from "../../app/src/plugin/manifest.json" with {type:"json"};
+import {previewLocales} from "../build-locales.mjs";
 import {buildUI, watchUIBundle} from "./build-ui.mjs";
 import {startPluginSession} from "./plugin-session.mjs";
 
@@ -18,10 +19,10 @@ const panelEntry = join(import.meta.dirname, "panel.jsx");
 function pluginOptions(directory) {
   return {
     cwd:root, input:"./app/src/plugin.ts", platform:"node",
-    output:{file:join(directory, manifest.CodePath),format:"esm",codeSplitting:false},
+    output:{dir:directory,entryFileNames:manifest.CodePath,format:"esm",codeSplitting:false},
     external:[/^(@elgato\/|sharp$|ws$)/],
     transform:{decorator:{legacy:true},target:"node" + manifest.Nodejs.Version,define:{__INCLUDE_ICUE__:"true"}},
-    plugins:[{
+    plugins:[previewLocales(), {
       name:"simulated-media",
       async buildStart() {
         await mkdir(directory, {recursive:true});
@@ -46,7 +47,7 @@ function assets() {
   const files = new Map();
   for (const file of ["index.html", "panel.css", "plus.webp", "xl.webp",
     "ui/settings.html", "ui/settings.js",
-    "ui/localization.js", "ui/settings.css", "imgs/actions/play-pause.png"]) {
+    "ui/settings.css", "imgs/actions/play-pause.png"]) {
     const type = {html:"text/html", js:"text/javascript", css:"text/css", png:"image/png", webp:"image/webp"}[file.split(".").at(-1)];
     const path = file.includes("/") ? join(source, file) : join(import.meta.dirname, file);
     files.set(file === "index.html" ? "/" : "/" + file, {type, path});
@@ -74,8 +75,9 @@ function read(socket, bytes, binary, limit = maxControlFrame) {
   socket.close(1008, "Expected a JSON event");
 }
 
-export async function startSimulator({onFrame, bundle, watch = false, onWatchError = console.error} = {}) {
+export async function startSimulator({onFrame, bundle, watch = false, language = "ja", onWatchError = console.error} = {}) {
   if (watch && bundle) throw new Error("Watch mode requires a source build.");
+  const locale = new Intl.Locale(language).toString();
   const files = assets();
   const settings = new Map();
   const token = randomUUID();
@@ -121,7 +123,7 @@ export async function startSimulator({onFrame, bundle, watch = false, onWatchErr
   async function activate(path) {
     if (closing) return;
     const session = startPluginSession({
-      directory:path, port, settings, onFrame,
+      directory:path, port, settings, onFrame, language:locale,
       onFailure(error) { if (session === active) void close(error); }
     });
     pending = session;
@@ -135,6 +137,7 @@ export async function startSimulator({onFrame, bundle, watch = false, onWatchErr
     }
     const previous = active;
     active = session;
+    files.set("/ui/localization.js", {type:"text/javascript", path:join(path, "ui/localization.js")});
     if (previous) {
       previous.deck.reloadPanel();
       await previous.stop();
@@ -222,7 +225,15 @@ export async function startSimulator({onFrame, bundle, watch = false, onWatchErr
     const index = files.get("/");
     if (watch) {
       const inputs = Array.from(files.values(), file => file.path);
+      const styles = new Map([
+        [files.get("/panel.css").path, "panel"],
+        [files.get("/ui/settings.css").path, "inspector"]
+      ]);
       uiWatcher = await watchUIBundle(panelEntry, ui, inputs, async changed => {
+        if (changed.length && changed.every(file => styles.has(resolve(file)))) {
+          for (const file of changed) active?.deck.reloadStylesheet(styles.get(resolve(file)));
+          return;
+        }
         if (changed.length && changed.every(file => dirname(resolve(file)) === join(source, "ui"))) {
           return active?.deck.reloadInspector();
         }
@@ -241,7 +252,8 @@ export async function startSimulator({onFrame, bundle, watch = false, onWatchErr
     host = "127.0.0.1:" + port;
     if (watch) await watchPlugin();
     else await activate(directory);
-    return {url:`http://${host}/#${token}`, close:() => close(), done:done.promise};
+    const stop = () => close();
+    return {url:`http://${host}/#${token}`, close:stop, done:done.promise, [Symbol.asyncDispose]:stop};
   } catch (error) {
     await close();
     throw error;

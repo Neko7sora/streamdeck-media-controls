@@ -19,6 +19,25 @@ function send(event, options = {}) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({event, ...options}));
 }
 
+// Use the same no-store stylesheet URL and keep the previous rules in effect
+// until the replacement loads. A second save supersedes any pending request.
+function reloadStylesheet(target) {
+  const panel = target === "panel";
+  const doc = panel ? document : document.querySelector("#inspector iframe")?.contentDocument;
+  const current = doc?.querySelector(panel ? 'link[href="/panel.css"]' : 'link[href="settings.css"]');
+  if (!current) return;
+  doc.head.querySelector("link[data-reloading]")?.remove();
+  const next = current.cloneNode();
+  next.dataset.reloading = "";
+  next.addEventListener("load", () => {
+    if (!next.isConnected) return;
+    delete next.dataset.reloading;
+    current.remove();
+  }, {once:true});
+  next.onerror = () => next.remove();
+  current.after(next);
+}
+
 const initial = {status:"接続待ち", connected:false, device:"xl", actions:[], inspecting:false, context:null};
 
 function update(state, {event, context, name, deviceInfo, status}) {
@@ -96,6 +115,7 @@ function Panel() {
     socket = openPanel();
     socket.onmessage = ({data}) => {
       const frame = JSON.parse(data);
+      if (frame.stylesheet) return reloadStylesheet(frame.stylesheet);
       if (frame.inspect) return inspector.current?.(frame.inspect);
       stage.current.display(frame);
       if (frame.direction === "toPlugin") {
